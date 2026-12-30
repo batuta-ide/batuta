@@ -644,6 +644,7 @@
 		],
 		"configurationDefaults": {
 			"chat.disableAIFeatures": true,
+			"workbench.welcomePage.extraAnnouncements": false,
 			"workbench.secondarySideBar.defaultVisibility": "visible"
 		},
 		"languages": [

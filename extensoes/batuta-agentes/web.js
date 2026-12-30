@@ -44,8 +44,28 @@ Os agentes leem este arquivo em toda conversa. Escreva aqui o que eles precisam 
 `,
 };
 
+/** Na versao web, sem pasta do computador, o projeto mora no proprio navegador. Cria na primeira vez. */
+async function projetoDoNavegador() {
+	const p = vscode.workspace.workspaceFolders?.[0]?.uri;
+	if (vscode.env.uiKind !== vscode.UIKind.Web || p?.scheme !== 'vscode-userdata') { return; }
+	if (await vscode.workspace.fs.stat(p).then(() => true, () => false)) { return; }
+	const poe = (c, t) => vscode.workspace.fs.writeFile(vscode.Uri.joinPath(p, c), new TextEncoder().encode(t));
+	await vscode.workspace.fs.createDirectory(p);
+	await poe('LEIA-ME.md', `# Meu projeto
+
+Este projeto mora dentro deste navegador. Limpar os dados do site apaga tudo, então baixe o que for importante: botão direito no arquivo, **Baixar**.
+
+- Para trazer arquivos, arraste para a lista da esquerda.
+- No Chrome e no Edge, **Arquivo, Abrir Pasta** abre uma pasta do computador.
+- Aqui não há terminal nem Git. Para isso, use a Batuta no computador.
+`);
+	await poe('index.html', '<!doctype html>\n<html lang="pt-BR">\n<meta charset="utf-8">\n<title>Olá</title>\n<h1>Olá, mundo</h1>\n</html>\n');
+	await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
+}
+
 async function activate(ctx) {
 	const log = vscode.window.createOutputChannel('Batuta', { log: true });
+	await projetoDoNavegador().catch(e => log.warn(String(e)));
 	const host = new Host(), maestro = new Maestro(ctx, host, log), painel = new Painel(ctx, maestro, log), linha = new EdicaoEmLinha(maestro);
 	maestro.antesMudou = new vscode.EventEmitter();
 	const S = ctx.subscriptions, comando = (n, f) => S.push(vscode.commands.registerCommand(`batuta.${n}`, async (...a) => { try { return await f(...a); } catch (e) { log.error(e.stack ?? String(e)); vscode.window.showErrorMessage(`Batuta: ${e.message}`); } }));
@@ -177,6 +197,7 @@ async function activate(ctx) {
 	maestro.atualizaModelos().catch(() => { });
 	// Na primeira vez, mostra a casa.
 	if (!ctx.globalState.get('jaAbriu') && ctx.extensionMode !== vscode.ExtensionMode.Test) { await ctx.globalState.update('jaAbriu', true); setTimeout(() => vscode.commands.executeCommand('workbench.action.openWalkthrough', 'batuta.batuta-agentes#comeco', false), 800); }
+	if (vscode.env.uiKind === vscode.UIKind.Web && !ctx.globalState.get('abriuNaWeb')) { await ctx.globalState.update('abriuNaWeb', true); setTimeout(() => painel.abre().catch(() => { }), 900); }
 	// O idioma do sistema so e lido quando o programa abre: na primeira vez ele ainda esta em ingles.
 	if (vscode.env.language === 'en' && /^pt/i.test(Intl.DateTimeFormat().resolvedOptions().locale) && !ctx.globalState.get('falouIdioma') && maquina.existe) { await ctx.globalState.update('falouIdioma', true); vscode.window.showInformationMessage('A interface fica em português na próxima vez que você abrir a Batuta.'); }
 	return { maestro, host, painel, linha };
@@ -245,8 +266,22 @@ class Host {
 	}
 	async listar(glob, max) {
 		if (!this.pasta) { throw new Error('Nenhuma pasta aberta.'); }
+		// Projeto guardado no navegador: a busca do editor nunca responde ali, entao anda pelas pastas.
+		if (this.pasta.uri.scheme === 'vscode-userdata') { return this.anda(glob, max); }
 		const l = await vscode.workspace.findFiles(new vscode.RelativePattern(this.pasta, glob), this.fora(), max);
 		return l.map(u => vscode.workspace.asRelativePath(u, false)).sort();
+	}
+	async anda(glob, max = 3000) {
+		const o = [], pastas = [''], seletor = { pattern: new vscode.RelativePattern(this.pasta, glob), scheme: this.pasta.uri.scheme };
+		while (pastas.length && o.length < max) {
+			const p = pastas.shift();
+			for (const [n, t] of await vscode.workspace.fs.readDirectory(vscode.Uri.joinPath(this.pasta.uri, p)).then(x => x, () => [])) {
+				const c = p ? `${p}/${n}` : n;
+				if (t & vscode.FileType.Directory) { if (n !== 'node_modules' && n !== '.git') { pastas.push(c); } }
+				else if (vscode.languages.match(seletor, { uri: vscode.Uri.joinPath(this.pasta.uri, c), languageId: '', isUntitled: false, fileName: c })) { o.push(c); }
+			}
+		}
+		return o.slice(0, max).sort();
 	}
 	fora() {
 		const c = vscode.workspace.getConfiguration();

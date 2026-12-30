@@ -58,8 +58,22 @@ class Host {
 	}
 	async listar(glob, max) {
 		if (!this.pasta) { throw new Error('Nenhuma pasta aberta.'); }
+		// Projeto guardado no navegador: a busca do editor nunca responde ali, entao anda pelas pastas.
+		if (this.pasta.uri.scheme === 'vscode-userdata') { return this.anda(glob, max); }
 		const l = await vscode.workspace.findFiles(new vscode.RelativePattern(this.pasta, glob), this.fora(), max);
 		return l.map(u => vscode.workspace.asRelativePath(u, false)).sort();
+	}
+	async anda(glob, max = 3000) {
+		const o = [], pastas = [''], seletor = { pattern: new vscode.RelativePattern(this.pasta, glob), scheme: this.pasta.uri.scheme };
+		while (pastas.length && o.length < max) {
+			const p = pastas.shift();
+			for (const [n, t] of await vscode.workspace.fs.readDirectory(vscode.Uri.joinPath(this.pasta.uri, p)).then(x => x, () => [])) {
+				const c = p ? `${p}/${n}` : n;
+				if (t & vscode.FileType.Directory) { if (n !== 'node_modules' && n !== '.git') { pastas.push(c); } }
+				else if (vscode.languages.match(seletor, { uri: vscode.Uri.joinPath(this.pasta.uri, c), languageId: '', isUntitled: false, fileName: c })) { o.push(c); }
+			}
+		}
+		return o.slice(0, max).sort();
 	}
 	fora() {
 		const c = vscode.workspace.getConfiguration();
