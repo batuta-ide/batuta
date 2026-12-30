@@ -595,7 +595,7 @@ class Maestro {
 	/* ---- conversas ---- */
 	conversa(id = this.atual) { return this.conversas.find(c => c.id === id); }
 	nova(agente = 'Regente', forca) {
-		const vazia = !forca && this.conversas.find(c => !c.itens.length && c.nomeAgente === agente && !c.copia);
+		const vazia = forca ? undefined : this.conversas.find(c => !c.itens.length && c.nomeAgente === agente && !c.copia);
 		const c = vazia ?? { id: novoId('c'), titulo: 'Nova conversa', nomeAgente: agente, modo: cfg().get('modoInicial') ?? 'agente', itens: [], mensagens: [], voltas: [], plano: [], uso: { entrada: 0, saida: 0, contexto: 0 }, quando: Date.now(), fila: [] };
 		if (!vazia) { this.conversas.unshift(c); }
 		this.atual = c.id;

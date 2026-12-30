@@ -22,12 +22,14 @@ e ao lado uma equipe que lê, escreve, testa e revisa o seu projeto. Você rege.
 
 ## O que faz
 
-| Conversa | Código | Controle |
-|---|---|---|
-| Seis agentes prontos, que trabalham ao mesmo tempo | Edição no lugar com `Ctrl+I`, com Manter e Desfazer | Antes e depois de cada arquivo, um por um |
-| Modos Agente, Planejar e Perguntar | Conserto de erro pela lâmpada do editor | Voltar a conversa e os arquivos a qualquer mensagem |
-| Arquivos citados com `@`, imagens e saída do terminal | Completar enquanto digita (opcional) | Licença antes de comandos, segredos e publicações |
-| Agentes seus, em `.batuta/agentes.json` | Mensagem de commit no estilo do repositório | Regras do projeto em um arquivo de texto |
+| Agentes | IA | Código | Controle |
+|---|---|---|---|
+| Seis prontos, que trabalham ao mesmo tempo, e os seus | Entre com a conta que você já tem: Claude, ChatGPT, Gemini, Grok | Edição no lugar com `Ctrl+I` | Antes e depois de cada arquivo |
+| Skills, comandos com `/` e servidores MCP | Ou cole uma chave: 25 provedores na nuvem | Conserto de erro pela lâmpada | Voltar a conversa e os arquivos a qualquer mensagem |
+| Comparar modelos na mesma tarefa | Ou baixe um modelo e use sem internet | Completar enquanto digita (opcional) | Licença antes de comandos, segredos e publicações |
+| Trabalho numa cópia separada do projeto | Uma Central para cuidar de tudo isso | Mensagem de commit no estilo do repositório | Projetos e configurações guardados no seu GitHub |
+
+<img src="docs/telas/modelos.webp" alt="A Central da Batuta procurando modelos para baixar" />
 
 ## Baixar
 
@@ -48,8 +50,8 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 
 | | |
 |---|---|
-| **6** agentes prontos, e quantos você criar | **13** ferramentas dos agentes, mais as do MCP |
-| **10** provedores de IA prontos, **2** deles sem chave | **27** configurações próprias em JSON |
+| **6** agentes e **9** skills prontos, e quantos você criar | **16** ferramentas dos agentes, mais as do MCP |
+| **28** origens de IA prontas, **3** delas no seu computador | **37** configurações próprias em JSON |
 | **8** agentes ao mesmo tempo, no máximo | **0** servidores nossos entre você e a IA |
 
 ## Agentes
@@ -68,6 +70,8 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 ## Segurança
 
 - As chaves ficam no cofre do sistema e só vão para o endereço do provedor delas.
+- Ao entrar com uma conta, quem pede a senha é o programa oficial da empresa. A Batuta não vê.
+- Arquivos com senhas ficam fora do que vai para o GitHub.
 - O código vai direto do seu computador para o provedor escolhido. Com Ollama ou LM Studio, não sai dele.
 - Comandos perigosos e arquivos com segredos sempre pedem licença.
 - Um projeto baixado não consegue dar permissão a si mesmo.
@@ -83,6 +87,8 @@ O que ainda exige o seu cuidado está escrito em [segurança](docs/guia/04-segur
 | [IA no editor](docs/guia/05-editor.md) | [Regras do projeto](docs/guia/06-regras.md) |
 | [MCP](docs/guia/07-mcp.md) | [Provedores](docs/guia/08-provedores.md) |
 | [Configurações](docs/guia/09-configuracoes.md) | [Atalhos](docs/guia/10-atalhos.md) |
+| [Modelos no computador](docs/guia/12-modelos-locais.md) | [Skills e comandos](docs/guia/13-skills.md) |
+| [GitHub](docs/guia/14-github.md) | [Aft](docs/guia/15-aft.md) |
 | [Como é feita](docs/guia/11-desenvolver.md) | [Novidades](NOVIDADES.md) |
 
 ## Como é feita
@@ -104,7 +110,7 @@ A Batuta não é um produto da Microsoft nem do projeto VSCodium.
 
 ## Perguntas
 
-**Preciso pagar?** A Batuta é gratuita. O provedor de IA cobra o uso na sua conta, e os modelos do seu computador não custam nada.
+**Preciso pagar?** A Batuta é gratuita. O uso da IA sai da conta ou da chave que você conectar, e os modelos do seu computador não custam nada.
 
 **Minhas extensões funcionam?** As que estão no [Open VSX](https://open-vsx.org), sim. A loja da Microsoft só pode ser usada pelos produtos dela.
 
