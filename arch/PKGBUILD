@@ -1,0 +1,37 @@
+# Maintainer: Estevam Souza (github.com/estevam5s)
+pkgname=batuta-bin
+pkgver=0
+pkgrel=1
+pkgdesc="Editor de código com agentes de IA, feito sobre o Code - OSS"
+arch=('x86_64')
+url="https://batuta.77-216-203-35.sslip.io"
+license=('MIT')
+depends=('gtk3' 'nss' 'alsa-lib' 'libsecret' 'libxkbfile' 'libxss' 'ripgrep' 'xdg-utils')
+optdepends=('git: controle de versão' 'gnome-keyring: guardar as chaves das IAs')
+provides=('batuta')
+conflicts=('batuta')
+options=('!strip' '!debug')
+source_x86_64=("Batuta-linux-x64-${pkgver}.tar.gz::https://github.com/estevam5s/batuta/releases/download/${pkgver}/Batuta-linux-x64-${pkgver}.tar.gz")
+sha256sums_x86_64=('SKIP')
+noextract=("Batuta-linux-x64-${pkgver}.tar.gz")
+
+package() {
+  install -d "$pkgdir/opt/batuta" "$pkgdir/usr/bin" "$pkgdir/usr/share/applications" "$pkgdir/usr/share/licenses/$pkgname"
+  tar -xzf "$srcdir/Batuta-linux-x64-${pkgver}.tar.gz" -C "$pkgdir/opt/batuta" --no-same-owner
+  chmod 4755 "$pkgdir/opt/batuta/chrome-sandbox"
+  ln -s /opt/batuta/bin/batuta "$pkgdir/usr/bin/batuta"
+  install -Dm644 "$pkgdir/opt/batuta/resources/app/resources/linux/code.png" "$pkgdir/usr/share/pixmaps/batuta.png"
+  install -Dm644 "$pkgdir/opt/batuta/resources/app/LICENSE.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"
+  cat > "$pkgdir/usr/share/applications/batuta.desktop" <<'D'
+[Desktop Entry]
+Name=Batuta
+Comment=Code editor with AI agents
+Comment[pt_BR]=Editor de código com agentes de IA
+Exec=/usr/bin/batuta %F
+Icon=batuta
+Type=Application
+StartupWMClass=Batuta
+Categories=TextEditor;Development;IDE;
+MimeType=text/plain;inode/directory;
+D
+}

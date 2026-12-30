@@ -1,0 +1,9 @@
+vscode*
+VS*/*
+VSCode*
+.DS_Store
+*.env
+assets/
+sourcemaps/
+disco/
+*.p12

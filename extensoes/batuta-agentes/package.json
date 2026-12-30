@@ -1,0 +1,1 @@
+{"name":"batuta-agentes","displayName":"Batuta: agentes","description":"Agentes de IA da Batuta","version":"1.0.0","publisher":"batuta","license":"MIT","engines":{"vscode":"^1.100.0"},"main":"./principal.js","activationEvents":["onStartupFinished"],"contributes":{}}

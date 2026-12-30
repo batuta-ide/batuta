@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop">
+	<id>@@NAME@@.desktop</id>
+	<metadata_license>@@LICENSE@@</metadata_license>
+	<project_license>@@LICENSE@@</project_license>
+	<name>@@NAME_LONG@@</name>
+	<url type="homepage">https://batuta.77-216-203-35.sslip.io</url>
+	<summary>Code editor with AI agents</summary>
+	<summary xml:lang="pt_BR">Editor de código com agentes de IA</summary>
+	<description>
+		<p>Batuta is a code editor built on Code - OSS, with several AI agents working side by side.</p>
+	</description>
+	<screenshots>
+		<screenshot type="default">
+			<image>https://batuta.77-216-203-35.sslip.io/marca/tela.png</image>
+			<caption>Batuta</caption>
+		</screenshot>
+	</screenshots>
+</component>
