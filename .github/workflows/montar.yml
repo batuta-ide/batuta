@@ -175,7 +175,7 @@ jobs:
       matrix:
         include:
           - { runner: macos-15-intel, arq: x64 }
-          - { runner: macos-14, arq: arm64 }
+          - { runner: macos-15, arq: arm64 }
     runs-on: ${{ matrix.runner }}
     env:
       OS_NAME: osx

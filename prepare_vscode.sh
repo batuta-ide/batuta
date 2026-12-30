@@ -6,7 +6,7 @@ set -e
 cp -rp src/stable/* vscode/
 cp -rp extensoes/* vscode/extensions/
 
-cat LICENSE licencas/VSCODIUM-LICENSE.txt licencas/VSCODE-LICENSE.txt > vscode/LICENSE.txt
+cat LICENSE licencas/SCRIPTS-LICENSE.txt licencas/CODE-OSS-LICENSE.txt > vscode/LICENSE.txt
 
 cd vscode || { echo "'vscode' dir not found"; exit 1; }
 
