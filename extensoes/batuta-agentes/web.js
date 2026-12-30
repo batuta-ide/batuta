@@ -643,7 +643,7 @@ class Maestro {
 		}
 	}
 	montaSistema(agente, agentes, delega) {
-		return this.regras().then(regras => sistema({ agente, agentes, delega: delega && !agente.ferramentas, projeto: this.host.pasta?.name, so: typeof process !== 'undefined' && process.platform ? `${process.platform} ${process.arch}` : 'browser', regras, idioma: cfg().get('idiomaDasRespostas') }));
+		return this.regras().then(regras => sistema({ agente, agentes, delega: delega && !agente.ferramentas, projeto: this.host.pasta?.name, so: typeof process !== 'undefined' && process.platform ? `${process.platform} ${process.arch}${process.platform === 'win32' ? ' (run_command uses cmd.exe)' : ''}` : 'browser', regras, idioma: cfg().get('idiomaDasRespostas') }));
 	}
 	saiuDaFila(c, l) { for (const { item } of l) { const i = c.itens.find(x => x.id === item.id); if (i) { delete i.naFila; this.diz({ t: 'muda', c: c.id, item: i }); } } }
 

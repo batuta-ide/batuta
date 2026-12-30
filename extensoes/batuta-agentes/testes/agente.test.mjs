@@ -14,6 +14,7 @@ const { PRONTOS, valida, reune, sistema } = req('../nucleo/agentes.js');
 const maquina = req('../nucleo/maquina.js');
 const { ServidorMcp, leConfig } = req('../nucleo/mcp.js');
 
+const ESPERA = 'node -e "setTimeout(()=>{},30000)"';
 const sse = (r, l) => { r.writeHead(200, { 'content-type': 'text/event-stream' }); for (const x of l) { r.write(`event: ${x.type ?? 'x'}\ndata: ${JSON.stringify(x)}\n\n`); } r.end(); };
 /** Um servidor que responde o roteiro, no formato de cada provedor. */
 async function falso(t, roteiro) {
@@ -36,7 +37,7 @@ const claude = (blocos, parada = 'end_turn') => r => sse(r, [
 	{ type: 'message_delta', delta: { stop_reason: parada }, usage: { output_tokens: 7 } }, { type: 'message_stop' }]);
 
 function projeto(t, arquivos) {
-	const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'batuta-')); t.after(() => fs.rmSync(raiz, { recursive: true, force: true }));
+	const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'batuta-')); t.after(async () => { await new Promise(r => setTimeout(r, process.platform === 'win32' ? 500 : 0)); try { fs.rmSync(raiz, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* o Windows ainda segura a pasta */ } });
 	for (const [k, v] of Object.entries(arquivos)) { fs.mkdirSync(path.dirname(path.join(raiz, k)), { recursive: true }); fs.writeFileSync(path.join(raiz, k), v); }
 	const ler = async c => fs.existsSync(path.join(raiz, c)) ? fs.readFileSync(path.join(raiz, c), 'utf8') : null;
 	return { raiz, ler, listar: async () => fs.readdirSync(raiz), buscar: async () => [], diagnosticos: async () => [], gitDiff: async () => '', comando: (c, o) => maquina.comando(raiz, c, o) };
@@ -120,7 +121,7 @@ test('le, edita, roda e termina (Claude)', async t => {
 	const res = p[1].corpo.messages.at(-1).content;
 	assert.deepEqual(res.map(x => x.tool_use_id), ['t1', 't2']); assert.match(res[0].content, /1\tconst x = 1;/);
 	assert.equal(p[1].corpo.messages.at(-2).content[0].signature, 'assinado');
-	assert.match(p[2].corpo.messages.at(-1).content[1].content, /oi\n\[exit code 0\]/);
+	assert.match(p[2].corpo.messages.at(-1).content[1].content, /oi\r?\n\[exit code 0\]/);
 	assert.deepEqual(itens.filter(i => i.tipo === 'ferramenta').map(i => i.estado), ['feito', 'feito', 'feito', 'feito']);
 });
 test('o mesmo trabalho em um provedor compativel com a OpenAI', async t => {
@@ -171,7 +172,7 @@ test('queda no meio da resposta vira erro claro', async t => {
 });
 test('parar interrompe o pedido e o comando em andamento', async t => {
 	const host = projeto(t, {}); const a = new AbortController();
-	const srv = await falso(t, [claude([{ type: 'tool_use', id: 'a', name: 'run_command', input: { command: 'sleep 30' } }], 'tool_use')]);
+	const srv = await falso(t, [claude([{ type: 'tool_use', id: 'a', name: 'run_command', input: { command: ESPERA } }], 'tool_use')]);
 	const { s, d } = monta(host, srv, { resposta: { sim: true }, d: { sinal: a.signal } }); const ini = Date.now(); setTimeout(() => a.abort(), 400);
 	assert.equal((await roda(s, d)).fim, 'parado'); assert.ok(Date.now() - ini < 5000); assert.equal(s.mensagens.at(-1).content[0].is_error, true);
 	const srv2 = await falso(t, [r => { r.writeHead(200); r.write(': espera\n\n'); }]); const b = new AbortController(); const m = monta(host, srv2, { d: { sinal: b.signal } }); setTimeout(() => b.abort(), 200); assert.equal((await roda(m.s, m.d)).fim, 'parado');
@@ -183,8 +184,10 @@ test('limite de passos segura o agente', async t => {
 test('comando: codigo de saida, tempo e fundo', async t => {
 	const h = projeto(t, {});
 	assert.equal((await h.comando('exit 3', {})).codigo, 3);
-	const e = await h.comando('echo a; sleep 20', { limite: 700 }); assert.ok(e.estourou); assert.match(e.saida, /a/);
-	assert.ok(!(await h.comando('env', {})).saida.includes('VSCODE_'));
+	const e = await h.comando(`echo a && ${ESPERA}`, { limite: 1500 }); assert.ok(e.estourou); assert.match(e.saida, /a/);
+	assert.ok(!(await h.comando(process.platform === 'win32' ? 'set' : 'env', {})).saida.includes('VSCODE_'));
+	assert.match((await h.comando('node -e "console.log(\'maçã\')"', {})).saida, /maçã/);
+	if (process.platform === 'win32') { return; }
 	fs.symlinkSync('/etc', path.join(h.raiz, 'atalho')); assert.ok(maquina.foraDaRaiz(h.raiz, 'atalho/hosts')); assert.ok(!maquina.foraDaRaiz(h.raiz, 'novo/x.js'));
 });
 test('compactar guarda o resumo e recomeca', async t => {
@@ -204,8 +207,8 @@ test('imagem e resultado viram o formato da OpenAI', () => {
 test('MCP por programa e por http', async t => {
 	const h = projeto(t, { 's.js': `const r=require('readline').createInterface({input:process.stdin});r.on('line',l=>{const m=JSON.parse(l);if(m.id===undefined)return;const o={initialize:{},'tools/list':{tools:[{name:'soma',description:'d',inputSchema:{type:'object',properties:{}}}]},'tools/call':{content:[{type:'text',text:String((m.params.arguments||{}).a+1)}]}}[m.method];console.log('ruido');console.log(JSON.stringify({jsonrpc:'2.0',id:m.id,result:o}))})` });
 	const [c] = leConfig({ mcpServers: { x: { command: process.execPath, args: ['s.js'] }, y: { command: 'z', disabled: true } } });
-	const s = await new ServidorMcp(c.nome, c.cfg, h.raiz, maquina).liga(); t.after(() => s.para()); assert.equal(s.estado, 'ligado', s.erro);
-	const [f] = s.comoFerramentas(); assert.equal(f.name, 'mcp_x_soma'); assert.equal(await f.faz({ a: 1 }, null, {}), '2');
+	const s = await new ServidorMcp(c.nome, c.cfg, h.raiz, maquina).liga(); assert.equal(s.estado, 'ligado', s.erro);
+	const [f] = s.comoFerramentas(); assert.equal(f.name, 'mcp_x_soma'); assert.equal(await f.faz({ a: 1 }, null, {}), '2'); s.para();
 	const ruim = await new ServidorMcp('n', { comando: 'programa-que-nao-existe' }, h.raiz, maquina).liga(); assert.equal(ruim.estado, 'erro');
 	const srv = await falso(t, [(r, m) => { if (m.id === undefined) { r.writeHead(202); r.end(); return; } const x = { jsonrpc: '2.0', id: m.id, result: m.method === 'tools/list' ? { tools: [{ name: 'b' }] } : {} }; if (m.method === 'initialize') { r.writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': 's1' }); r.end(JSON.stringify(x)); } else { sse(r, [x]); } }]);
 	const w = await new ServidorMcp('w', { url: srv.url }, '', null).liga(); assert.equal(w.estado, 'ligado', w.erro); assert.equal(srv.pedidos.at(-1).cab['mcp-session-id'], 's1');

@@ -23,7 +23,7 @@ function comando(raiz, texto, { limite = 180000, fundo = false, sinal, aoSair } 
 		delete env.ELECTRON_RUN_AS_NODE;
 		for (const k of Object.keys(env)) { if (k.startsWith('VSCODE_')) { delete env[k]; } }
 		const p = win
-			? cp.spawn(texto, { cwd: raiz, shell: true, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+			? cp.spawn(`chcp 65001>nul & ${texto}`, { cwd: raiz, shell: true, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
 			: cp.spawn(casca, [/sh$/.test(casca) && !casca.endsWith('/sh') ? '-lc' : '-c', texto], { cwd: raiz, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
 		let saida = '', estourou = false, solto = false;
 		const cabe = d => {
