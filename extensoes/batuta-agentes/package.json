@@ -1,1 +1,721 @@
-{"name":"batuta-agentes","displayName":"Batuta: agentes","description":"Agentes de IA da Batuta","version":"1.0.0","publisher":"batuta","license":"MIT","engines":{"vscode":"^1.100.0"},"main":"./principal.js","activationEvents":["onStartupFinished"],"contributes":{}}
+{
+	"name": "batuta-agentes",
+	"displayName": "Batuta: agentes",
+	"description": "Agentes de IA que leem, escrevem, testam e revisam o seu projeto",
+	"version": "1.0.0",
+	"publisher": "batuta",
+	"license": "MIT",
+	"private": true,
+	"icon": "media/icone.png",
+	"engines": {
+		"vscode": "^1.106.0"
+	},
+	"extensionKind": [
+		"workspace",
+		"ui"
+	],
+	"main": "./principal.js",
+	"browser": "./web.js",
+	"activationEvents": [
+		"onStartupFinished"
+	],
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": "limited",
+			"description": "Em pasta não confiável os agentes só leem e editam com a sua aprovação: não rodam comandos, não ligam servidores MCP e não leem os agentes nem as regras do projeto.",
+			"restrictedConfigurations": []
+		},
+		"virtualWorkspaces": {
+			"supported": "limited",
+			"description": "Sem comandos e sem Git."
+		}
+	},
+	"contributes": {
+		"commands": [
+			{
+				"command": "batuta.abrir",
+				"title": "Abrir os agentes",
+				"category": "Batuta",
+				"icon": "$(comment-discussion)"
+			},
+			{
+				"command": "batuta.nova",
+				"title": "Nova conversa",
+				"category": "Batuta",
+				"icon": "$(add)"
+			},
+			{
+				"command": "batuta.perguntar",
+				"title": "Perguntar aos agentes",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.parar",
+				"title": "Parar o agente",
+				"category": "Batuta",
+				"icon": "$(debug-stop)"
+			},
+			{
+				"command": "batuta.compactar",
+				"title": "Resumir a conversa",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.editarEmLinha",
+				"title": "Editar com IA",
+				"category": "Batuta",
+				"icon": "$(sparkle)"
+			},
+			{
+				"command": "batuta.explicar",
+				"title": "Explicar",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.testar",
+				"title": "Escrever testes",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.revisar",
+				"title": "Revisar mudanças do Git",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.consertar",
+				"title": "Consertar os problemas deste arquivo",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.anexarSelecao",
+				"title": "Pôr na conversa",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.anexarArquivo",
+				"title": "Anexar à conversa dos agentes",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.anexarTerminal",
+				"title": "Pôr na conversa dos agentes",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.mensagemDeCommit",
+				"title": "Escrever mensagem de commit com IA",
+				"category": "Batuta",
+				"icon": "$(sparkle)"
+			},
+			{
+				"command": "batuta.completar",
+				"title": "Ligar ou desligar o completar com IA",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.modelo",
+				"title": "Escolher o modelo",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.chaves",
+				"title": "Provedores e chaves",
+				"category": "Batuta",
+				"icon": "$(key)"
+			},
+			{
+				"command": "batuta.agentes",
+				"title": "Agentes do projeto (.batuta/agentes.json)",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.regras",
+				"title": "Regras do projeto (.batuta/regras.md)",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.mcp",
+				"title": "Servidores MCP",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.ajustes",
+				"title": "Configurações dos agentes",
+				"category": "Batuta",
+				"icon": "$(settings-gear)"
+			},
+			{
+				"command": "batuta.registro",
+				"title": "Ver o registro",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.linha.manter",
+				"title": "Manter a edição da IA",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.linha.desfazer",
+				"title": "Desfazer a edição da IA",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.linha.ajustar",
+				"title": "Ajustar o pedido da edição",
+				"category": "Batuta"
+			}
+		],
+		"viewsContainers": {
+			"secondarySidebar": [
+				{
+					"id": "batuta",
+					"title": "Agentes",
+					"icon": "media/barra.svg"
+				}
+			]
+		},
+		"views": {
+			"batuta": [
+				{
+					"type": "webview",
+					"id": "batuta.painel",
+					"name": "Agentes",
+					"icon": "media/barra.svg"
+				}
+			]
+		},
+		"menus": {
+			"view/title": [
+				{
+					"command": "batuta.ajustes",
+					"when": "view == batuta.painel",
+					"group": "navigation@9"
+				},
+				{
+					"command": "batuta.chaves",
+					"when": "view == batuta.painel",
+					"group": "1@1"
+				},
+				{
+					"command": "batuta.agentes",
+					"when": "view == batuta.painel",
+					"group": "2@1"
+				},
+				{
+					"command": "batuta.regras",
+					"when": "view == batuta.painel",
+					"group": "2@2"
+				},
+				{
+					"command": "batuta.mcp",
+					"when": "view == batuta.painel",
+					"group": "2@3"
+				},
+				{
+					"command": "batuta.registro",
+					"when": "view == batuta.painel",
+					"group": "9"
+				}
+			],
+			"editor/context": [
+				{
+					"submenu": "batuta.editor",
+					"group": "1_batuta@1"
+				}
+			],
+			"batuta.editor": [
+				{
+					"command": "batuta.editarEmLinha",
+					"group": "1@1"
+				},
+				{
+					"command": "batuta.anexarSelecao",
+					"group": "1@2"
+				},
+				{
+					"command": "batuta.explicar",
+					"group": "2@1"
+				},
+				{
+					"command": "batuta.testar",
+					"group": "2@2"
+				},
+				{
+					"command": "batuta.consertar",
+					"group": "2@3"
+				}
+			],
+			"explorer/context": [
+				{
+					"command": "batuta.anexarArquivo",
+					"when": "!explorerResourceIsFolder",
+					"group": "5_cutcopypaste@9"
+				}
+			],
+			"terminal/context": [
+				{
+					"command": "batuta.anexarTerminal",
+					"when": "terminalTextSelected",
+					"group": "0_batuta"
+				}
+			],
+			"scm/title": [
+				{
+					"command": "batuta.mensagemDeCommit",
+					"when": "scmProvider == git",
+					"group": "navigation@-1"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "batuta.linha.manter",
+					"when": "batuta.edicaoAberta"
+				},
+				{
+					"command": "batuta.linha.desfazer",
+					"when": "batuta.edicaoAberta"
+				},
+				{
+					"command": "batuta.linha.ajustar",
+					"when": "batuta.edicaoAberta"
+				},
+				{
+					"command": "batuta.parar",
+					"when": "batuta.trabalhando"
+				},
+				{
+					"command": "batuta.anexarTerminal",
+					"when": "false"
+				}
+			]
+		},
+		"submenus": [
+			{
+				"id": "batuta.editor",
+				"label": "Batuta"
+			}
+		],
+		"keybindings": [
+			{
+				"command": "batuta.editarEmLinha",
+				"key": "ctrl+i",
+				"mac": "cmd+i",
+				"when": "editorTextFocus && !editorReadonly"
+			},
+			{
+				"command": "batuta.abrir",
+				"key": "ctrl+alt+i",
+				"mac": "ctrl+cmd+i"
+			},
+			{
+				"command": "batuta.anexarSelecao",
+				"key": "ctrl+shift+l",
+				"mac": "cmd+shift+l",
+				"when": "editorTextFocus && editorHasSelection && !editorHasMultipleSelections && config.batuta.atalhoDeSelecao"
+			},
+			{
+				"command": "batuta.linha.manter",
+				"key": "ctrl+enter",
+				"mac": "cmd+enter",
+				"when": "editorTextFocus && batuta.edicaoAberta"
+			},
+			{
+				"command": "batuta.linha.desfazer",
+				"key": "escape",
+				"when": "editorTextFocus && batuta.edicaoAberta && !suggestWidgetVisible && !findWidgetVisible && !renameInputVisible && !editorHasSelection"
+			},
+			{
+				"command": "batuta.nova",
+				"key": "ctrl+n",
+				"mac": "cmd+n",
+				"when": "focusedView == batuta.painel"
+			}
+		],
+		"configuration": [
+			{
+				"title": "Modelo",
+				"order": 0,
+				"properties": {
+					"batuta.modelo": {
+						"type": "string",
+						"default": "",
+						"markdownDescription": "Modelo dos agentes, no formato `provedor/modelo`, por exemplo `anthropic/claude-opus-5-6` ou `ollama/qwen3-coder`. Vazio usa o que você escolheu no painel.",
+						"scope": "application"
+					},
+					"batuta.esforco": {
+						"type": "string",
+						"default": "padrao",
+						"markdownDescription": "Quanto o modelo pensa antes de responder. Vale para os modelos Claude.",
+						"enum": [
+							"padrao",
+							"low",
+							"medium",
+							"high",
+							"xhigh",
+							"max"
+						],
+						"enumDescriptions": [
+							"O que o modelo já usa",
+							"Baixo: mais rápido e barato",
+							"Médio",
+							"Alto",
+							"Muito alto",
+							"Máximo: pensa mais e gasta mais"
+						]
+					},
+					"batuta.maximoDeSaida": {
+						"type": "integer",
+						"default": 0,
+						"markdownDescription": "Máximo de tokens por resposta. 0 usa o padrão do provedor.",
+						"minimum": 0,
+						"maximum": 128000
+					},
+					"batuta.provedores": {
+						"type": "array",
+						"default": [],
+						"markdownDescription": "Outros provedores, compatíveis com a API da OpenAI ou da Anthropic. Um `id` igual ao de um pronto muda aquele. A chave não vai aqui: use o comando **Batuta: Provedores e chaves**.",
+						"scope": "application",
+						"items": {
+							"type": "object",
+							"required": [
+								"id",
+								"url"
+							],
+							"additionalProperties": false,
+							"properties": {
+								"id": {
+									"type": "string",
+									"pattern": "^[a-z0-9-]+$",
+									"description": "Nome curto, usado em provedor/modelo"
+								},
+								"nome": {
+									"type": "string"
+								},
+								"url": {
+									"type": "string",
+									"pattern": "^https?://",
+									"description": "Endereço da API, por exemplo https://exemplo.com/v1"
+								},
+								"tipo": {
+									"enum": [
+										"openai",
+										"anthropic"
+									],
+									"default": "openai"
+								},
+								"semChave": {
+									"type": "boolean",
+									"description": "Para modelos no próprio computador"
+								},
+								"modelos": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									},
+									"description": "Modelos a mostrar quando o provedor não sabe listar"
+								},
+								"painel": {
+									"type": "string",
+									"description": "Página onde se cria a chave"
+								}
+							}
+						}
+					},
+					"batuta.idiomaDasRespostas": {
+						"type": "string",
+						"default": "",
+						"markdownDescription": "Idioma das respostas, por exemplo `português do Brasil`. Vazio responde no idioma em que você escreve."
+					}
+				}
+			},
+			{
+				"title": "Aprovação",
+				"order": 1,
+				"properties": {
+					"batuta.aprovacao.modo": {
+						"type": "string",
+						"default": "editar",
+						"markdownDescription": "O que os agentes fazem sem perguntar. Comandos perigosos (apagar pastas, `sudo`, forçar envio no Git, publicar) e arquivos com segredos **sempre** perguntam.",
+						"enum": [
+							"perguntar",
+							"editar",
+							"tudo"
+						],
+						"enumDescriptions": [
+							"Pergunta antes de cada edição e de cada comando",
+							"Edita arquivos sozinho e pergunta antes de rodar comandos",
+							"Edita e roda comandos sozinho"
+						],
+						"scope": "application"
+					},
+					"batuta.aprovacao.comandosPermitidos": {
+						"type": "array",
+						"default": [
+							"git status",
+							"git diff",
+							"git log",
+							"git show",
+							"ls",
+							"pwd",
+							"node --version",
+							"npm test",
+							"npm run test",
+							"npm run lint",
+							"npm run build"
+						],
+						"markdownDescription": "Comandos que rodam sem perguntar. `npm test` libera também `npm test -- algo`, mas nunca um comando emendado com `&&`, `;` ou `|`.",
+						"items": {
+							"type": "string"
+						},
+						"uniqueItems": true,
+						"scope": "application"
+					},
+					"batuta.aprovacao.comandosBloqueados": {
+						"type": "array",
+						"default": [],
+						"markdownDescription": "Comandos que os agentes nunca rodam. Basta o comando conter o texto.",
+						"items": {
+							"type": "string"
+						},
+						"uniqueItems": true,
+						"scope": "application"
+					},
+					"batuta.aprovacao.sitesPermitidos": {
+						"type": "array",
+						"default": [
+							"developer.mozilla.org",
+							"nodejs.org",
+							"docs.python.org",
+							"aft-lang.com.br"
+						],
+						"markdownDescription": "Sites que os agentes abrem sem perguntar. Vale também para os subdomínios.",
+						"items": {
+							"type": "string"
+						},
+						"uniqueItems": true,
+						"scope": "application"
+					},
+					"batuta.aprovacao.mcpPermitidos": {
+						"type": "array",
+						"default": [],
+						"markdownDescription": "Ferramentas MCP que rodam sem perguntar, no formato `servidor/ferramenta`.",
+						"items": {
+							"type": "string"
+						},
+						"uniqueItems": true,
+						"scope": "application"
+					}
+				}
+			},
+			{
+				"title": "Agentes",
+				"order": 2,
+				"properties": {
+					"batuta.modoInicial": {
+						"type": "string",
+						"default": "agente",
+						"markdownDescription": "Modo de uma conversa nova.",
+						"enum": [
+							"agente",
+							"planejar",
+							"perguntar"
+						],
+						"enumDescriptions": [
+							"Lê, muda arquivos e roda comandos",
+							"Só lê, e entrega um plano",
+							"Só lê, e responde"
+						]
+					},
+					"batuta.agentes.simultaneos": {
+						"type": "integer",
+						"default": 4,
+						"markdownDescription": "Quantos agentes trabalham ao mesmo tempo quando um divide a tarefa.",
+						"minimum": 1,
+						"maximum": 8
+					},
+					"batuta.agentes.maximoDePassos": {
+						"type": "integer",
+						"default": 80,
+						"markdownDescription": "Depois de quantos passos o agente para e espera você.",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"batuta.regras": {
+						"type": "string",
+						"default": "",
+						"markdownDescription": "Regras suas, válidas em todos os projetos. As regras de cada projeto ficam em `.batuta/regras.md`; `AGENTS.md`, `CLAUDE.md`, `.cursorrules` e `.cursor/rules` também são lidos.",
+						"editPresentation": "multilineText",
+						"scope": "application"
+					},
+					"batuta.contexto.arquivoAberto": {
+						"type": "boolean",
+						"default": true,
+						"markdownDescription": "Conta ao agente qual arquivo está aberto e onde está o cursor."
+					},
+					"batuta.contexto.limite": {
+						"type": "integer",
+						"default": 150000,
+						"markdownDescription": "Quando a conversa passa deste número de tokens, ela é resumida sozinha para caber no modelo.",
+						"minimum": 8000,
+						"maximum": 2000000
+					},
+					"batuta.conversasGuardadas": {
+						"type": "integer",
+						"default": 60,
+						"markdownDescription": "Quantas conversas guardar por projeto.",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"batuta.avisos": {
+						"type": "boolean",
+						"default": true,
+						"markdownDescription": "Avisa quando um agente termina ou espera você fora da tela."
+					},
+					"batuta.mcp": {
+						"type": "object",
+						"default": {},
+						"markdownDescription": "Servidores MCP de todos os projetos. Os de um projeto ficam em `.batuta/mcp.json`.",
+						"scope": "application",
+						"properties": {
+							"servidores": {
+								"type": "object"
+							}
+						}
+					}
+				}
+			},
+			{
+				"title": "Editor",
+				"order": 3,
+				"properties": {
+					"batuta.edicao.modelo": {
+						"type": "string",
+						"default": "",
+						"markdownDescription": "Modelo da edição em linha. Vazio usa o dos agentes.",
+						"scope": "application"
+					},
+					"batuta.completar.ligado": {
+						"type": "boolean",
+						"default": false,
+						"markdownDescription": "Sugere código enquanto você digita. Cada pausa faz um pedido ao modelo, que pode ser cobrado."
+					},
+					"batuta.completar.modelo": {
+						"type": "string",
+						"default": "",
+						"markdownDescription": "Modelo do completar. Prefira um rápido. Vazio usa o dos agentes.",
+						"scope": "application"
+					},
+					"batuta.completar.espera": {
+						"type": "integer",
+						"default": 400,
+						"markdownDescription": "Milissegundos sem digitar antes de pedir uma sugestão.",
+						"minimum": 100,
+						"maximum": 5000
+					},
+					"batuta.completar.linguagensDesligadas": {
+						"type": "array",
+						"default": [
+							"plaintext",
+							"markdown"
+						],
+						"markdownDescription": "Linguagens sem sugestão.",
+						"items": {
+							"type": "string"
+						}
+					},
+					"batuta.commit.modelo": {
+						"type": "string",
+						"default": "",
+						"markdownDescription": "Modelo da mensagem de commit. Vazio usa o dos agentes.",
+						"scope": "application"
+					},
+					"batuta.commit.instrucoes": {
+						"type": "string",
+						"default": "",
+						"markdownDescription": "Como você quer as mensagens de commit, por exemplo `Conventional Commits, em português`."
+					},
+					"batuta.atalhoDeSelecao": {
+						"type": "boolean",
+						"default": false,
+						"markdownDescription": "Faz Ctrl+Shift+L (Cmd+Shift+L) pôr a seleção na conversa. Desligado, o atalho continua sendo o do VS Code: selecionar todas as ocorrências."
+					}
+				}
+			}
+		],
+		"configurationDefaults": {
+			"chat.disableAIFeatures": true,
+			"workbench.secondarySideBar.defaultVisibility": "visible"
+		},
+		"languages": [
+			{
+				"id": "jsonc",
+				"filenamePatterns": [
+					"**/.batuta/*.json"
+				]
+			}
+		],
+		"jsonValidation": [
+			{
+				"fileMatch": "/.batuta/agentes.json",
+				"url": "./esquemas/agentes.json"
+			},
+			{
+				"fileMatch": "/.batuta/mcp.json",
+				"url": "./esquemas/mcp.json"
+			}
+		],
+		"walkthroughs": [
+			{
+				"id": "comeco",
+				"title": "Comece com a Batuta",
+				"description": "Quatro passos para os agentes trabalharem no seu projeto.",
+				"steps": [
+					{
+						"id": "chave",
+						"title": "Escolha de onde vem a IA",
+						"description": "Use a chave que você já tem, de dez provedores, ou um modelo do seu computador com Ollama ou LM Studio. A chave fica no cofre do sistema.\n[Escolher provedor](command:batuta.chaves)",
+						"media": {
+							"markdown": "media/comeco-chave.md"
+						},
+						"completionEvents": [
+							"onCommand:batuta.chaves"
+						]
+					},
+					{
+						"id": "conversa",
+						"title": "Peça a primeira mudança",
+						"description": "Abra uma pasta e diga o que quer. O Regente faz ou divide o trabalho com o Explorador, o Construtor, o Revisor, o Testador e o Documentador.\n[Abrir os agentes](command:batuta.abrir)",
+						"media": {
+							"markdown": "media/comeco-agentes.md"
+						},
+						"completionEvents": [
+							"onCommand:batuta.abrir"
+						]
+					},
+					{
+						"id": "linha",
+						"title": "Mude um trecho sem sair do lugar",
+						"description": "Selecione o código e aperte Ctrl+I (Cmd+I no Mac). Depois escolha Manter ou Desfazer.",
+						"media": {
+							"markdown": "media/comeco-linha.md"
+						},
+						"completionEvents": [
+							"onCommand:batuta.editarEmLinha"
+						]
+					},
+					{
+						"id": "regras",
+						"title": "Conte as regras do projeto",
+						"description": "Um arquivo de texto que os agentes leem sempre. Se você já tem AGENTS.md, CLAUDE.md ou .cursorrules, não precisa refazer.\n[Criar as regras](command:batuta.regras)",
+						"media": {
+							"markdown": "media/comeco-regras.md"
+						},
+						"completionEvents": [
+							"onCommand:batuta.regras"
+						]
+					}
+				]
+			}
+		]
+	}
+}

@@ -1,0 +1,50 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "Servidores MCP da Batuta",
+	"allowComments": true,
+	"allowTrailingCommas": true,
+	"type": "object",
+	"properties": {
+		"servidores": {
+			"type": "object",
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"comando": {
+						"type": "string",
+						"description": "Programa a rodar"
+					},
+					"args": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"env": {
+						"type": "object",
+						"additionalProperties": {
+							"type": "string"
+						}
+					},
+					"url": {
+						"type": "string",
+						"pattern": "^https?://"
+					},
+					"cabecalhos": {
+						"type": "object",
+						"additionalProperties": {
+							"type": "string"
+						}
+					},
+					"desligado": {
+						"type": "boolean"
+					}
+				}
+			}
+		},
+		"mcpServers": {
+			"type": "object",
+			"description": "O formato de outros editores também vale."
+		}
+	}
+}

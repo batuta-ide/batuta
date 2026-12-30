@@ -1,0 +1,78 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "Agentes da Batuta",
+	"allowComments": true,
+	"allowTrailingCommas": true,
+	"type": "object",
+	"required": [
+		"agentes"
+	],
+	"properties": {
+		"agentes": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [
+					"nome"
+				],
+				"additionalProperties": false,
+				"properties": {
+					"nome": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Nome do agente. Igual ao de um pronto, muda aquele."
+					},
+					"descricao": {
+						"type": "string",
+						"description": "Quando chamar este agente. O Regente lê isto para decidir."
+					},
+					"instrucoes": {
+						"type": "string",
+						"description": "O papel do agente e como ele deve trabalhar."
+					},
+					"cor": {
+						"type": "string",
+						"pattern": "^#[0-9a-fA-F]{6}$",
+						"format": "color-hex"
+					},
+					"modelo": {
+						"type": "string",
+						"description": "provedor/modelo. Sem isto, usa o modelo da conversa.",
+						"pattern": "^[^/]+/.+"
+					},
+					"esforco": {
+						"enum": [
+							"padrao",
+							"low",
+							"medium",
+							"high",
+							"xhigh",
+							"max"
+						]
+					},
+					"ferramentas": {
+						"type": "array",
+						"uniqueItems": true,
+						"description": "Só estas ferramentas. Sem isto, todas.",
+						"items": {
+							"type": "string",
+							"examples": [
+								"list_files",
+								"read_file",
+								"search",
+								"edit_file",
+								"write_file",
+								"delete_file",
+								"run_command",
+								"diagnostics",
+								"git_diff",
+								"fetch_url",
+								"update_plan"
+							]
+						}
+					}
+				}
+			}
+		}
+	}
+}

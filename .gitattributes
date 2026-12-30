@@ -1,1 +1,4 @@
 * text=auto eol=lf
+* text=auto
+extensoes/batuta-agentes/** text eol=lf
+extensoes/batuta-agentes/media/*.png binary

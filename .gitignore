@@ -7,3 +7,6 @@ assets/
 sourcemaps/
 disco/
 *.p12
+
+# As extensoes da casa entram inteiras, mesmo com "vscode" no nome.
+!extensoes/**
