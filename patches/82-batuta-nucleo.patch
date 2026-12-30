@@ -1,0 +1,311 @@
+diff --git a/src/vs/code/electron-browser/workbench/workbench.ts b/src/vs/code/electron-browser/workbench/workbench.ts
+index 5b8c2499..8e2c1d30 100644
+--- a/src/vs/code/electron-browser/workbench/workbench.ts
++++ b/src/vs/code/electron-browser/workbench/workbench.ts
+@@ -7,6 +7,8 @@
+ 
+ import { getPartsSplashColors, getPartsSplashLayoutMetrics } from './partsSplash.js';
+ 
++import { tocaAbertura } from '../../../workbench/contrib/batuta/browser/abertura.js';
++
+ (async function () {
+ 
+ 	// Add a perf entry right from the top
+@@ -721,6 +723,9 @@ import { getPartsSplashColors, getPartsSplashLayoutMetrics } from './partsSplash
+ 
+ 				// Show our splash as early as possible
+ 				showSplash(windowConfig);
++				if (!windowConfig.extensionDevelopmentPath && !windowConfig['skip-welcome']) {
++					tocaAbertura(window, () => !!window.document.querySelector('.monaco-workbench .part.editor'));
++				}
+ 
+ 				// Code windows have a `vscodeWindowId` property to identify them
+ 				Object.defineProperty(window, 'vscodeWindowId', {
+diff --git a/src/vs/platform/menubar/electron-main/menubar.ts b/src/vs/platform/menubar/electron-main/menubar.ts
+index a3f53de0..67f98473 100644
+--- a/src/vs/platform/menubar/electron-main/menubar.ts
++++ b/src/vs/platform/menubar/electron-main/menubar.ts
+@@ -353,6 +353,14 @@ export class Menubar extends Disposable {
+ 			menubar.append(terminalMenuItem);
+ 		}
+ 
++		// Batuta
++		if (this.shouldDrawMenu('Batuta')) {
++			const batutaMenu = new Menu();
++			const batutaMenuItem = new MenuItem({ label: this.mnemonicLabel('Age&&ntes'), submenu: batutaMenu });
++			this.setMenuById(batutaMenu, 'Batuta');
++			menubar.append(batutaMenuItem);
++		}
++
+ 		// Mac: Window
+ 		let macWindowMenuItem: MenuItem | undefined;
+ 		if (this.shouldDrawMenu('Window')) {
+diff --git a/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts b/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
+index a63f37ce..fc976c37 100644
+--- a/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
++++ b/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
+@@ -3,15 +3,15 @@
+  *  Licensed under the MIT License. See License.txt in the project root for license information.
+  *--------------------------------------------------------------------------------------------*/
+ 
+-import { $, append, clearNode, h } from '../../../../base/browser/dom.js';
++import { $, addDisposableListener, append, clearNode, EventType, h } from '../../../../base/browser/dom.js';
+ import { KeybindingLabel } from '../../../../base/browser/ui/keybindingLabel/keybindingLabel.js';
+-import { coalesce, shuffle } from '../../../../base/common/arrays.js';
++import { onUnexpectedError } from '../../../../base/common/errors.js';
+ import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
+-import { isMacintosh, isWeb, OS } from '../../../../base/common/platform.js';
++import { isWeb, OS } from '../../../../base/common/platform.js';
+ import { localize } from '../../../../nls.js';
+ import { MenuId } from '../../../../platform/actions/common/actions.js';
+ import { HiddenItemStrategy, MenuWorkbenchToolBar } from '../../../../platform/actions/browser/toolbar.js';
+-import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
++import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
+ import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
+ import { ContextKeyExpr, ContextKeyExpression, IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
+ import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
+@@ -29,50 +29,31 @@ interface WatermarkEntry {
+ 	};
+ }
+ 
+-const showChatContextKey = ContextKeyExpr.and(ContextKeyExpr.equals('chatSetupHidden', false), ContextKeyExpr.equals('chatSetupDisabledInWorkspace', false));
+-
+-const openChat: WatermarkEntry = { text: localize('watermark.openChat', "Open Chat"), id: 'workbench.action.chat.open', when: { native: showChatContextKey, web: showChatContextKey } };
+-const showCommands: WatermarkEntry = { text: localize('watermark.showCommands', "Show All Commands"), id: 'workbench.action.showCommands' };
+-const gotoFile: WatermarkEntry = { text: localize('watermark.quickAccess', "Go to File"), id: 'workbench.action.quickOpen' };
+-const openFile: WatermarkEntry = { text: localize('watermark.openFile', "Open File"), id: 'workbench.action.files.openFile' };
+-const openFolder: WatermarkEntry = { text: localize('watermark.openFolder', "Open Folder"), id: 'workbench.action.files.openFolder' };
+-const openFileOrFolder: WatermarkEntry = { text: localize('watermark.openFileFolder', "Open File or Folder"), id: 'workbench.action.files.openFileFolder' };
+-const openRecent: WatermarkEntry = { text: localize('watermark.openRecent', "Open Recent"), id: 'workbench.action.openRecent' };
+-const newUntitledFile: WatermarkEntry = { text: localize('watermark.newUntitledFile', "New Untitled Text File"), id: 'workbench.action.files.newUntitledFile' };
+-const findInFiles: WatermarkEntry = { text: localize('watermark.findInFiles', "Find in Files"), id: 'workbench.action.findInFiles' };
+-const toggleTerminal: WatermarkEntry = { text: localize({ key: 'watermark.toggleTerminal', comment: ['toggle is a verb here'] }, "Toggle Terminal"), id: 'workbench.action.terminal.toggleTerminal', when: { web: ContextKeyExpr.equals('terminalProcessSupported', true) } };
+-const startDebugging: WatermarkEntry = { text: localize('watermark.startDebugging', "Start Debugging"), id: 'workbench.action.debug.start', when: { web: ContextKeyExpr.equals('terminalProcessSupported', true) } };
+-const openSettings: WatermarkEntry = { text: localize('watermark.openSettings', "Open Settings"), id: 'workbench.action.openSettings' };
+-
+-const baseEntries: WatermarkEntry[] = [
+-	openChat,
+-	showCommands,
+-];
+-
+-const emptyWindowEntries: WatermarkEntry[] = coalesce([
+-	...baseEntries,
+-	openRecent,
+-	...(isMacintosh && !isWeb ? [openFileOrFolder] : [openFile, openFolder]),
+-	isMacintosh && !isWeb ? newUntitledFile : undefined, // fill in one more on macOS to get to 5 entries
+-]);
++const terminal = { web: ContextKeyExpr.equals('terminalProcessSupported', true) };
++const soNoComputador = { web: ContextKeyExpr.false() };
+ 
+-const workspaceEntries: WatermarkEntry[] = [
+-	...baseEntries,
++const emptyWindowEntries: WatermarkEntry[] = [
++	{ text: localize('watermark.batuta.pasta', "Abrir uma pasta"), id: 'workbench.action.files.openFolder' },
++	{ text: localize('watermark.batuta.repositorio', "Trazer um repositório"), id: 'batuta.github' },
++	{ text: localize('watermark.batuta.recente', "Abrir recente"), id: 'workbench.action.openRecent' },
++	{ text: localize('watermark.batuta.agente', "Novo agente"), id: 'batuta.telaCheia' },
++	{ text: localize('watermark.batuta.central', "Contas e modelos de IA"), id: 'batuta.central' },
++	{ text: localize('watermark.batuta.comandos', "Todos os comandos"), id: 'workbench.action.showCommands' },
+ ];
+ 
+-const otherEntries: WatermarkEntry[] = [
+-	gotoFile,
+-	findInFiles,
+-	startDebugging,
+-	toggleTerminal,
+-	openSettings,
++const workspaceEntries: WatermarkEntry[] = [
++	{ text: localize('watermark.batuta.agente', "Novo agente"), id: 'batuta.nova' },
++	{ text: localize('watermark.batuta.arquivos', "Procurar arquivos"), id: 'workbench.action.quickOpen' },
++	{ text: localize('watermark.batuta.terminal', "Mostrar o terminal"), id: 'workbench.action.terminal.toggleTerminal', when: terminal },
++	{ text: localize('watermark.batuta.navegador', "Abrir o navegador"), id: 'workbench.action.browser.open', when: soNoComputador },
++	{ text: localize('watermark.batuta.cheia', "Agentes em tela cheia"), id: 'batuta.telaCheia' },
++	{ text: localize('watermark.batuta.central', "Contas e modelos de IA"), id: 'batuta.central' },
+ ];
+ 
+ export class EditorGroupWatermark extends Disposable {
+ 
+ 	private static readonly CACHED_WHEN = 'editorGroupWatermark.whenConditions';
+ 	private static readonly SETTINGS_KEY = 'workbench.tips.enabled';
+-	private static readonly MINIMUM_ENTRIES = 3;
+ 
+ 	private readonly cachedWhen: { [when: string]: boolean };
+ 
+@@ -91,7 +72,8 @@ export class EditorGroupWatermark extends Disposable {
+ 		@IContextKeyService private readonly contextKeyService: IContextKeyService,
+ 		@IConfigurationService private readonly configurationService: IConfigurationService,
+ 		@IStorageService private readonly storageService: IStorageService,
+-		@IInstantiationService private readonly instantiationService: IInstantiationService
++		@IInstantiationService private readonly instantiationService: IInstantiationService,
++		@ICommandService private readonly commandService: ICommandService
+ 	) {
+ 		super();
+ 
+@@ -142,7 +124,7 @@ export class EditorGroupWatermark extends Disposable {
+ 
+ 		this._register(this.storageService.onWillSaveState(e => {
+ 			if (e.reason === WillSaveStateReason.SHUTDOWN) {
+-				const entries = [...emptyWindowEntries, ...workspaceEntries, ...otherEntries];
++				const entries = [...emptyWindowEntries, ...workspaceEntries];
+ 				for (const entry of entries) {
+ 					const when = isWeb ? entry.when?.web : entry.when?.native;
+ 					if (when) {
+@@ -166,11 +148,6 @@ export class EditorGroupWatermark extends Disposable {
+ 		}
+ 
+ 		const entries = this.filterEntries(this.workbenchState !== WorkbenchState.EMPTY ? workspaceEntries : emptyWindowEntries);
+-		if (entries.length < EditorGroupWatermark.MINIMUM_ENTRIES) {
+-			const additionalEntries = this.filterEntries(otherEntries);
+-			shuffle(additionalEntries);
+-			entries.push(...additionalEntries.slice(0, EditorGroupWatermark.MINIMUM_ENTRIES - entries.length));
+-		}
+ 
+ 		const box = append(this.shortcuts, $('.watermark-box'));
+ 
+@@ -179,19 +156,15 @@ export class EditorGroupWatermark extends Disposable {
+ 			this.keybindingLabels.clear();
+ 
+ 			for (const entry of entries) {
++				const button = append(box, $<HTMLButtonElement>('button.watermark-entry'));
++				button.type = 'button';
++				append(button, $('span')).textContent = entry.text;
++				this.keybindingLabels.add(addDisposableListener(button, EventType.CLICK, () => this.commandService.executeCommand(entry.id).then(undefined, onUnexpectedError)));
++
+ 				const keys = this.keybindingService.lookupKeybinding(entry.id);
+-				if (!keys) {
+-					continue;
++				if (keys) {
++					this.keybindingLabels.add(new KeybindingLabel(append(button, $('span')), OS, { renderUnboundKeybindings: true, ...defaultKeybindingLabelStyles })).set(keys);
+ 				}
+-
+-				const dl = append(box, $('dl'));
+-				const dt = append(dl, $('dt'));
+-				dt.textContent = entry.text;
+-
+-				const dd = append(dl, $('dd'));
+-
+-				const label = this.keybindingLabels.add(new KeybindingLabel(dd, OS, { renderUnboundKeybindings: true, ...defaultKeybindingLabelStyles }));
+-				label.set(keys);
+ 			}
+ 		};
+ 
+@@ -209,8 +182,8 @@ export class EditorGroupWatermark extends Disposable {
+ 				const contextKey = isWeb ? entry.when?.web : entry.when?.native;
+ 				return !contextKey /* works without context */ || this.contextKeyService.contextMatchesRules(contextKey);
+ 			})
+-			.filter(entry => !!CommandsRegistry.getCommand(entry.id))
+-			.filter(entry => !!this.keybindingService.lookupKeybinding(entry.id));
++			// os comandos da Batuta vêm da extensão e só entram no registro quando ela liga
++			.filter(entry => entry.id.startsWith('batuta.') || !!CommandsRegistry.getCommand(entry.id));
+ 
+ 		return filteredEntries;
+ 	}
+diff --git a/src/vs/workbench/browser/parts/editor/media/editorgroupview.css b/src/vs/workbench/browser/parts/editor/media/editorgroupview.css
+index cfe47f50..b9d72702 100644
+--- a/src/vs/workbench/browser/parts/editor/media/editorgroupview.css
++++ b/src/vs/workbench/browser/parts/editor/media/editorgroupview.css
+@@ -100,7 +100,7 @@
+ .monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper > .editor-group-watermark  {
+ 	display: flex;
+ 	height: 100%;
+-	max-width: 272px;
++	max-width: 300px;
+ 	margin: auto;
+ 	flex-direction: column;
+ 	align-items: center;
+@@ -134,7 +134,7 @@
+ 	background-size: contain;
+ 	background-position-x: center;
+ 	background-repeat: no-repeat;
+-	max-width: 256px;
++	max-width: 132px;
+ }
+ 
+ .monaco-workbench.vs-dark .part.editor > .content .editor-group-container .editor-group-watermark .letterpress {
+@@ -164,29 +164,25 @@
+ 	flex-direction: column;
+ }
+ 
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dl {
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-entry {
+ 	display: flex;
+ 	justify-content: space-between;
+-	margin: 4px 0;
+-	cursor: default;
++	align-items: center;
++	gap: 24px;
++	min-height: 28px;
++	padding: 2px 8px;
++	border: 0;
++	border-radius: 5px;
++	background: none;
++	font: inherit;
++	text-align: left;
++	cursor: pointer;
+ 	color: var(--vscode-descriptionForeground);
+ }
+ 
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dl:first-of-type {
+-	margin-top: 0;
+-}
+-
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dl:last-of-type {
+-	margin-bottom: 0;
+-}
+-
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dt {
+-	letter-spacing: 0.04em;
+-}
+-
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dd {
+-	text-align: left;
+-	margin-inline-start: 24px;
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-entry:hover {
++	color: var(--vscode-foreground);
++	background: var(--vscode-list-hoverBackground);
+ }
+ 
+ /* Title */
+diff --git a/src/vs/workbench/browser/parts/globalCompositeBar.ts b/src/vs/workbench/browser/parts/globalCompositeBar.ts
+index d0f5bd1b..ac5cbb61 100644
+--- a/src/vs/workbench/browser/parts/globalCompositeBar.ts
++++ b/src/vs/workbench/browser/parts/globalCompositeBar.ts
+@@ -35,6 +35,7 @@ import { ILogService } from '../../../platform/log/common/log.js';
+ import { IProductService } from '../../../platform/product/common/productService.js';
+ import { ISecretStorageService } from '../../../platform/secrets/common/secrets.js';
+ import { AuthenticationSessionInfo, getCurrentAuthenticationSessionInfo } from '../../services/authentication/browser/authenticationService.js';
++import { contaDaBatuta } from './batutaConta.js';
+ import { ACCOUNTS_AVATAR_SETTING, AuthenticationSessionAccount, IAuthenticationService, INTERNAL_AUTH_PROVIDER_PREFIX } from '../../services/authentication/common/authentication.js';
+ import { IWorkbenchEnvironmentService } from '../../services/environment/common/environmentService.js';
+ import { IHoverService } from '../../../platform/hover/browser/hover.js';
+@@ -406,6 +407,7 @@ export class AccountsActivityActionViewItem extends AbstractGlobalActivityAction
+ 			this.label.classList.remove('has-avatar');
+ 		};
+ 		append(this.label, this.avatarImg);
++		this._register(contaDaBatuta.onDidChange(() => this.updateAvatar()));
+ 
+ 		this.updateAvatar();
+ 	}
+@@ -437,6 +439,10 @@ export class AccountsActivityActionViewItem extends AbstractGlobalActivityAction
+ 			this.avatarImg.src = FileAccess.uriToBrowserUri(avatarIcon).toString(true);
+ 			this.avatarImg.style.display = '';
+ 			this.label.classList.add('has-avatar');
++		} else if (contaDaBatuta.foto && this.configurationService.getValue<boolean>(ACCOUNTS_AVATAR_SETTING)) {
++			this.avatarImg.src = contaDaBatuta.foto;
++			this.avatarImg.style.display = '';
++			this.label.classList.add('has-avatar');
+ 		} else {
+ 			this.avatarImg.removeAttribute('src');
+ 			this.avatarImg.style.display = 'none';
+diff --git a/src/vs/workbench/workbench.common.main.ts b/src/vs/workbench/workbench.common.main.ts
+index b2aaf10f..cb7c9096 100644
+--- a/src/vs/workbench/workbench.common.main.ts
++++ b/src/vs/workbench/workbench.common.main.ts
+@@ -483,4 +483,7 @@ import './contrib/editTelemetry/browser/editTelemetry.contribution.js';
+ // Opener
+ import './contrib/opener/browser/opener.contribution.js';
+ 
++// Batuta
++import './contrib/batuta/browser/batuta.contribution.js';
++
+ //#endregion

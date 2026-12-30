@@ -3,6 +3,7 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { eSegredo } = require('./politica');
 const win = process.platform === 'win32';
 
@@ -13,15 +14,30 @@ function mata(p) {
 	setTimeout(() => { if (p.exitCode === null) { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* ja saiu */ } } }, 3000).unref();
 }
 
+/** O ambiente de um programa de fora: sem os restos do proprio editor. */
+function limpaEnv(mais) {
+	const env = { ...process.env, ...mais };
+	delete env.ELECTRON_RUN_AS_NODE;
+	for (const k of Object.keys(env)) { if (k.startsWith('VSCODE_') || k === 'CLAUDECODE') { delete env[k]; } }
+	return env;
+}
+/** Onde esta um programa: no PATH e nos lugares de sempre, que o editor aberto pelo Finder nao enxerga. */
+function qual(nome) {
+	if (nome.includes('/') || nome.includes('\\')) { return fs.existsSync(nome) ? nome : ''; }
+	const casa = os.homedir(), nvm = path.join(casa, '.nvm', 'versions', 'node');
+	const lugares = [...(process.env.PATH ?? '').split(path.delimiter), '/opt/homebrew/bin', '/usr/local/bin', path.join(casa, '.local', 'bin'), path.join(casa, '.cargo', 'bin'), path.join(casa, '.volta', 'bin'), path.join(casa, '.bun', 'bin')];
+	try { lugares.push(...fs.readdirSync(nvm).sort((a, b) => b.localeCompare(a, undefined, { numeric: true })).map(v => path.join(nvm, v, 'bin'))); } catch { /* sem nvm */ }
+	for (const l of lugares) { if (!l) { continue; } for (const e of win ? ['.exe', '.cmd', '.bat'] : ['']) { const p = path.join(l, nome + e); try { if (fs.statSync(p).isFile()) { return p; } } catch { /* nao esta aqui */ } } }
+	return '';
+}
+
 const fundos = new Set();
 const semCor = t => t.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, '');
 
 function comando(raiz, texto, { limite = 180000, fundo = false, sinal, aoSair } = {}) {
 	return new Promise((ok, nao) => {
 		const casca = win ? undefined : (process.env.SHELL && /\/(zsh|bash)$/.test(process.env.SHELL) ? process.env.SHELL : '/bin/sh');
-		const env = { ...process.env, CI: '1', NO_COLOR: '1', FORCE_COLOR: '0', GIT_TERMINAL_PROMPT: '0', PAGER: 'cat', GIT_PAGER: 'cat' };
-		delete env.ELECTRON_RUN_AS_NODE;
-		for (const k of Object.keys(env)) { if (k.startsWith('VSCODE_')) { delete env[k]; } }
+		const env = limpaEnv({ CI: '1', NO_COLOR: '1', FORCE_COLOR: '0', GIT_TERMINAL_PROMPT: '0', PAGER: 'cat', GIT_PAGER: 'cat' });
 		const p = win
 			? cp.spawn(`chcp 65001>nul & ${texto}`, { cwd: raiz, shell: true, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
 			: cp.spawn(casca, [/sh$/.test(casca) && !casca.endsWith('/sh') ? '-lc' : '-c', texto], { cwd: raiz, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -46,14 +62,49 @@ function comando(raiz, texto, { limite = 180000, fundo = false, sinal, aoSair } 
 	});
 }
 
-function git(raiz, args) {
-	return new Promise((ok, nao) => cp.execFile('git', ['-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', '-c', 'diff.external=', ...args], { cwd: raiz, maxBuffer: 2e7, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' } }, (e, o, x) => e && !o ? nao(new Error((x || e.message).trim())) : ok(o)));
+function git(raiz, args, { env = {}, entra } = {}) {
+	return new Promise((ok, nao) => { const p = cp.execFile('git', ['-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', '-c', 'diff.external=', ...args], { cwd: raiz, maxBuffer: 2e7, windowsHide: true, env: limpaEnv({ GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', ...env }) }, (e, o, x) => e && !o ? nao(new Error((x || e.message).trim())) : ok(o)); p.stdin.on('error', () => { }); p.stdin.end(entra ?? ''); });
 }
 async function gitDiff(raiz, alvo, preparado) {
 	const c = alvo ? ['--', alvo] : [];
 	const s = await git(raiz, ['status', '--short', ...c]);
 	const d = await git(raiz, ['diff', '--no-ext-diff', '--no-textconv', ...(preparado ? ['--cached'] : []), ...c]);
 	return `${s || '(clean)'}\n${d}`.trim();
+}
+
+/**
+ * Um retrato do projeto antes de um programa de fora mexer, para mostrar e desfazer o que ele fez.
+ * No Git usa os proprios objetos dele (sem tocar em nada); fora do Git, le os arquivos de texto.
+ */
+async function retrato(raiz, listar) {
+	const le = async c => { try { const f = path.join(raiz, c), s = await fs.promises.stat(f); if (!s.isFile() || s.size > 1.5e6) { return undefined; } const b = await fs.promises.readFile(f); return b.includes(0) ? undefined : b.toString('utf8'); } catch (e) { return e.code === 'ENOENT' ? null : undefined; } };
+	const linhas = t => t.split('\0').filter(Boolean);
+	let base = '';
+	try { await git(raiz, ['rev-parse', '--verify', 'HEAD']); base = (await git(raiz, ['stash', 'create'])).trim() || 'HEAD'; if (base === 'HEAD') { base = (await git(raiz, ['rev-parse', 'HEAD'])).trim(); } } catch { /* sem Git ou sem nenhum commit */ }
+	const soltos = new Map();
+	const naoGuardados = async () => base ? linhas(await git(raiz, ['ls-files', '-o', '-z', '--exclude-standard'])) : await listar();
+	for (const c of (await naoGuardados()).slice(0, 4000)) { if (!eSegredo(c)) { const t = await le(c); if (t !== undefined) { soltos.set(c, t); } } }
+	return {
+		/** O que mudou desde o retrato: [{caminho, antes, depois}] */
+		async mudou() {
+			const o = [], vistos = new Set();
+			if (base) {
+				for (const c of linhas(await git(raiz, ['diff', '--name-only', '-z', '--relative', '--no-renames', base]))) {
+					vistos.add(c); if (eSegredo(c)) { continue; }
+					const depois = await le(c); if (depois === undefined) { continue; }
+					const antes = soltos.has(c) ? soltos.get(c) : await git(raiz, ['cat-file', '--filters', `${base}:./${c}`]).catch(() => null);
+					if (antes !== null && antes.includes('\0')) { continue; }
+					if (antes !== depois) { o.push({ caminho: c, antes, depois }); }
+				}
+			}
+			for (const c of new Set([...soltos.keys(), ...(await naoGuardados()).slice(0, 6000)])) {
+				if (vistos.has(c) || eSegredo(c)) { continue; }
+				const antes = soltos.get(c) ?? null, depois = await le(c);
+				if (depois !== undefined && antes !== depois) { o.push({ caminho: c, antes, depois }); }
+			}
+			return o;
+		},
+	};
 }
 
 /** Segue os atalhos: um link dentro do projeto que aponta para fora conta como fora. */
@@ -99,7 +150,10 @@ function achaRg(raizDoEditor) {
 }
 
 function processoMcp(raiz, { comando: c, args = [], env = {} }, { aoLer, aoFim }) {
-	const p = cp.spawn(c, args, { cwd: raiz, env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, shell: win && !/\.exe$/i.test(c), detached: !win });
+	const programa = qual(c) || c, casca = win && !/\.exe$/i.test(programa);
+	// Programa achado fora do PATH (nvm, Homebrew) precisa dos vizinhos dele: o npx chama o node.
+	const completo = limpaEnv(env); if (programa !== c || path.isAbsolute(programa)) { const k = Object.keys(completo).find(x => x.toUpperCase() === 'PATH') ?? 'PATH'; completo[k] = `${path.dirname(programa)}${path.delimiter}${completo[k] ?? ''}`; }
+	const p = cp.spawn(casca && programa.includes(' ') ? `"${programa}"` : programa, args, { cwd: raiz, env: completo, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, shell: casca, detached: !win });
 	let sobra = '', erro = '';
 	p.stdout.setEncoding('utf8').on('data', d => {
 		sobra += d;
@@ -113,4 +167,4 @@ function processoMcp(raiz, { comando: c, args = [], env = {} }, { aoLer, aoFim }
 	return { envia: m => p.stdin.write(JSON.stringify(m) + '\n'), para: () => mata(p) };
 }
 const encerra = () => { for (const p of fundos) { mata(p); } };
-module.exports = { existe: true, comando, git, gitDiff, foraDaRaiz, rg, achaRg, processoMcp, encerra };
+module.exports = { existe: true, casa: () => os.homedir(), limpaEnv, qual, retrato, comando, git, gitDiff, foraDaRaiz, rg, achaRg, processoMcp, encerra };

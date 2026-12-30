@@ -1,0 +1,114 @@
+/*---------------------------------------------------------------------------------------------
+ *  Batuta. Licença MIT.
+ *--------------------------------------------------------------------------------------------*/
+
+import './media/batuta.css';
+import { Codicon } from '../../../../base/common/codicons.js';
+import { Disposable } from '../../../../base/common/lifecycle.js';
+import { mainWindow } from '../../../../base/browser/window.js';
+import { localize } from '../../../../nls.js';
+import { MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
+import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
+import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
+import { Extensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
+import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
+import { IsWebContext } from '../../../../platform/contextkey/common/contextkeys.js';
+import { Registry } from '../../../../platform/registry/common/platform.js';
+import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
+import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
+import { registerIcon } from '../../../../platform/theme/common/iconRegistry.js';
+import { contaDaBatuta } from '../../../browser/parts/batutaConta.js';
+import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
+import { ViewContainerLocation } from '../../../common/views.js';
+import { IExtensionService } from '../../../services/extensions/common/extensions.js';
+import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
+import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
+import { CHAVE_DA_ABERTURA } from './abertura.js';
+
+const FOTO = 'batuta.fotoDaConta', PAINEL = 'batuta.painelMostrado', ABERTURA = 'batuta.animacaoDeAbertura';
+const icone = registerIcon('batuta-agentes', Codicon.commentDiscussion, localize('batuta.icone', "Ícone do botão dos agentes."));
+
+/* ---- botão na barra de cima e menu próprio ao lado de Terminal ---- */
+
+MenuRegistry.appendMenuItem(MenuId.TitleBar, { command: { id: 'batuta.abrir', title: localize('batuta.agentes', "Abrir os agentes"), icon: icone }, group: 'navigation', order: 100 });
+
+const menu = new MenuId('MenubarBatutaMenu');
+MenuRegistry.appendMenuItem(MenuId.MenubarMainMenu, { submenu: menu, title: { value: 'Agentes', original: 'Batuta', mnemonicTitle: localize({ key: 'batuta.menu', comment: ['&& denotes a mnemonic'] }, "Age&&ntes") }, order: 8 });
+const naWeb = IsWebContext.negate();
+const itens: [string, string, string, typeof naWeb?][] = [
+	['1', 'batuta.abrir', localize('batuta.m.abrir', "Abrir os agentes")],
+	['1', 'batuta.nova', localize('batuta.m.nova', "Nova conversa")],
+	['1', 'batuta.telaCheia', localize('batuta.m.cheia', "Agentes em tela cheia")],
+	['2', 'batuta.modelo', localize('batuta.m.modelo', "Escolher o modelo...")],
+	['2', 'batuta.contas', localize('batuta.m.contas', "Conectar contas de IA...")],
+	['2', 'batuta.modelos', localize('batuta.m.modelos', "Baixar e gerenciar modelos...")],
+	['2', 'batuta.skills', localize('batuta.m.skills', "Skills e comandos...")],
+	['2', 'batuta.central', localize('batuta.m.central', "Central da Batuta")],
+	['3', 'batuta.comparar', localize('batuta.m.comparar', "Comparar modelos na mesma tarefa..."), naWeb],
+	['3', 'batuta.separar', localize('batuta.m.separar', "Trabalhar numa cópia separada"), naWeb],
+	['4', 'batuta.github', localize('batuta.m.github', "GitHub: conta e repositórios...")],
+	['4', 'batuta.salvarNoGitHub', localize('batuta.m.salvar', "Salvar o projeto no GitHub..."), naWeb],
+	['4', 'batuta.copiar', localize('batuta.m.copia', "Guardar cópia das configurações")],
+	['5', 'batuta.aftNovo', localize('batuta.m.aft', "Novo projeto em Aft..."), ContextKeyExpr.has('batuta.aft')],
+	['6', 'batuta.primeirosPassos', localize('batuta.m.passos', "Primeiros passos")],
+];
+itens.forEach(([group, id, title, when], order) => MenuRegistry.appendMenuItem(menu, { group, order, when, command: { id, title } }));
+
+/* ---- opção da abertura ---- */
+
+Registry.as<IConfigurationRegistry>(Extensions.Configuration).registerConfiguration({
+	id: 'batuta.janela', title: 'Batuta', type: 'object',
+	properties: { [ABERTURA]: { type: 'boolean', default: true, description: localize('batuta.abertura', "Mostra a animação quando a Batuta abre. Quem pede menos movimento ao sistema nunca vê.") } }
+});
+
+// Padrões que o editor lê antes de as extensões existirem.
+Registry.as<IConfigurationRegistry>(Extensions.Configuration).registerDefaultConfigurations([{ overrides: { 'workbench.startupEditor': 'none', 'window.menuBarVisibility': 'classic', 'workbench.secondarySideBar.defaultVisibility': 'hidden' } }]);
+
+/* ---- foto da conta ---- */
+
+CommandsRegistry.registerCommand('_batuta.fotoDaConta', (accessor, foto: unknown) => {
+	const f = typeof foto === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]{1,400000}$/.test(foto) ? foto : '';
+	accessor.get(IStorageService).store(FOTO, f, StorageScope.APPLICATION, StorageTarget.MACHINE);
+	contaDaBatuta.poe(f);
+});
+
+class JanelaDaBatuta extends Disposable implements IWorkbenchContribution {
+	static readonly ID = 'workbench.contrib.batuta.janela';
+	constructor(
+		@IConfigurationService configuracao: IConfigurationService,
+		@IStorageService guardado: IStorageService
+	) {
+		super();
+		contaDaBatuta.poe(guardado.get(FOTO, StorageScope.APPLICATION, ''));
+		// A abertura toca antes de as configurações existirem: a escolha fica anotada para a próxima vez.
+		const anota = () => { try { mainWindow.localStorage.setItem(CHAVE_DA_ABERTURA, configuracao.getValue<boolean>(ABERTURA) === false ? 'nao' : 'sim'); } catch { /* sem armazenamento */ } };
+		anota();
+		this._register(configuracao.onDidChangeConfiguration(e => { if (e.affectsConfiguration(ABERTURA)) { anota(); } }));
+	}
+}
+registerWorkbenchContribution2(JanelaDaBatuta.ID, JanelaDaBatuta, WorkbenchPhase.BlockRestore);
+
+
+
+/* ---- o painel dos agentes vem de uma extensão, e a janela é montada antes dela: sem isto a lateral abre vazia ---- */
+
+class PainelDosAgentes implements IWorkbenchContribution {
+	static readonly ID = 'workbench.contrib.batuta.painel';
+	constructor(
+		@IExtensionService extensoes: IExtensionService,
+		@IWorkbenchLayoutService janela: IWorkbenchLayoutService,
+		@IPaneCompositePartService paineis: IPaneCompositePartService,
+		@IWorkspaceContextService projeto: IWorkspaceContextService,
+		@IStorageService guardado: IStorageService
+	) {
+		extensoes.whenInstalledExtensionsRegistered().then(() => {
+			// Na primeira vez em cada projeto o painel já aparece. Depois vale o que a pessoa deixou.
+			const primeira = projeto.getWorkbenchState() !== WorkbenchState.EMPTY && !guardado.getBoolean(PAINEL, StorageScope.WORKSPACE, false);
+			if (primeira) { guardado.store(PAINEL, true, StorageScope.WORKSPACE, StorageTarget.MACHINE); }
+			if ((primeira || janela.isVisible(Parts.AUXILIARYBAR_PART)) && !paineis.getActivePaneComposite(ViewContainerLocation.AuxiliaryBar)) {
+				paineis.openPaneComposite('workbench.view.extension.batuta', ViewContainerLocation.AuxiliaryBar, false);
+			}
+		});
+	}
+}
+registerWorkbenchContribution2(PainelDosAgentes.ID, PainelDosAgentes, WorkbenchPhase.AfterRestored);

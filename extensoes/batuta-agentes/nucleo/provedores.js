@@ -4,15 +4,33 @@ const { eventos } = require('./sse');
 /** Provedores que ja vem prontos. A chave de cada um fica no cofre do sistema, nunca em arquivo. */
 const PRONTOS = [
 	{ id: 'anthropic', nome: 'Anthropic (Claude)', tipo: 'anthropic', url: 'https://api.anthropic.com', painel: 'https://platform.claude.com/settings/keys', modelos: ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'] },
-	{ id: 'openai', nome: 'OpenAI', tipo: 'openai', url: 'https://api.openai.com/v1', painel: 'https://platform.openai.com/api-keys' },
-	{ id: 'google', nome: 'Google Gemini', tipo: 'openai', url: 'https://generativelanguage.googleapis.com/v1beta/openai', painel: 'https://aistudio.google.com/apikey' },
-	{ id: 'openrouter', nome: 'OpenRouter', tipo: 'openai', url: 'https://openrouter.ai/api/v1', painel: 'https://openrouter.ai/keys' },
-	{ id: 'nvidia', nome: 'NVIDIA NIM', tipo: 'openai', url: 'https://integrate.api.nvidia.com/v1', painel: 'https://build.nvidia.com' },
-	{ id: 'groq', nome: 'Groq', tipo: 'openai', url: 'https://api.groq.com/openai/v1', painel: 'https://console.groq.com/keys' },
+	{ id: 'openai', nome: 'OpenAI (GPT)', tipo: 'openai', url: 'https://api.openai.com/v1', painel: 'https://platform.openai.com/api-keys' },
+	{ id: 'google', nome: 'Google (Gemini)', tipo: 'openai', url: 'https://generativelanguage.googleapis.com/v1beta/openai', painel: 'https://aistudio.google.com/apikey' },
+	{ id: 'xai', nome: 'xAI (Grok)', tipo: 'openai', url: 'https://api.x.ai/v1', painel: 'https://console.x.ai' },
 	{ id: 'deepseek', nome: 'DeepSeek', tipo: 'openai', url: 'https://api.deepseek.com/v1', painel: 'https://platform.deepseek.com/api_keys' },
+	{ id: 'openrouter', nome: 'OpenRouter', tipo: 'openai', url: 'https://openrouter.ai/api/v1', painel: 'https://openrouter.ai/keys', conta: true, resumo: 'Uma conta só para centenas de modelos, alguns grátis' },
 	{ id: 'mistral', nome: 'Mistral', tipo: 'openai', url: 'https://api.mistral.ai/v1', painel: 'https://console.mistral.ai/api-keys' },
-	{ id: 'ollama', nome: 'Ollama (neste computador)', tipo: 'openai', url: 'http://localhost:11434/v1', semChave: true },
-	{ id: 'lmstudio', nome: 'LM Studio (neste computador)', tipo: 'openai', url: 'http://localhost:1234/v1', semChave: true },
+	{ id: 'groq', nome: 'Groq', tipo: 'openai', url: 'https://api.groq.com/openai/v1', painel: 'https://console.groq.com/keys' },
+	{ id: 'nvidia', nome: 'NVIDIA NIM', tipo: 'openai', url: 'https://integrate.api.nvidia.com/v1', painel: 'https://build.nvidia.com' },
+	{ id: 'moonshot', nome: 'Moonshot (Kimi)', tipo: 'openai', url: 'https://api.moonshot.ai/v1', painel: 'https://platform.moonshot.ai/console/api-keys' },
+	{ id: 'qwen', nome: 'Alibaba (Qwen)', tipo: 'openai', url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', painel: 'https://modelstudio.console.alibabacloud.com' },
+	{ id: 'zai', nome: 'Z.ai (GLM)', tipo: 'openai', url: 'https://api.z.ai/api/paas/v4', painel: 'https://z.ai/manage-apikey/apikey-list' },
+	{ id: 'minimax', nome: 'MiniMax', tipo: 'openai', url: 'https://api.minimax.io/v1', painel: 'https://platform.minimax.io' },
+	{ id: 'cerebras', nome: 'Cerebras', tipo: 'openai', url: 'https://api.cerebras.ai/v1', painel: 'https://cloud.cerebras.ai' },
+	{ id: 'together', nome: 'Together AI', tipo: 'openai', url: 'https://api.together.ai/v1', painel: 'https://api.together.ai/settings/api-keys' },
+	{ id: 'fireworks', nome: 'Fireworks', tipo: 'openai', url: 'https://api.fireworks.ai/inference/v1', painel: 'https://app.fireworks.ai/settings/users/api-keys' },
+	{ id: 'huggingface', nome: 'Hugging Face', tipo: 'openai', url: 'https://router.huggingface.co/v1', painel: 'https://huggingface.co/settings/tokens' },
+	{ id: 'cohere', nome: 'Cohere', tipo: 'openai', url: 'https://api.cohere.ai/compatibility/v1', painel: 'https://dashboard.cohere.com/api-keys' },
+	{ id: 'sambanova', nome: 'SambaNova', tipo: 'openai', url: 'https://api.sambanova.ai/v1', painel: 'https://cloud.sambanova.ai/apis' },
+	{ id: 'deepinfra', nome: 'DeepInfra', tipo: 'openai', url: 'https://api.deepinfra.com/v1/openai', painel: 'https://deepinfra.com/dash/api_keys' },
+	{ id: 'nebius', nome: 'Nebius', tipo: 'openai', url: 'https://api.tokenfactory.nebius.com/v1', painel: 'https://tokenfactory.nebius.com' },
+	{ id: 'novita', nome: 'Novita', tipo: 'openai', url: 'https://api.novita.ai/openai/v1', painel: 'https://novita.ai/settings/key-management' },
+	{ id: 'stepfun', nome: 'StepFun', tipo: 'openai', url: 'https://api.stepfun.ai/v1', painel: 'https://platform.stepfun.ai' },
+	{ id: 'vercel', nome: 'Vercel AI Gateway', tipo: 'openai', url: 'https://ai-gateway.vercel.sh/v1', painel: 'https://vercel.com/dashboard/ai' },
+	{ id: 'ollamanuvem', nome: 'Ollama na nuvem', tipo: 'openai', url: 'https://ollama.com/v1', painel: 'https://ollama.com/settings/keys' },
+	{ id: 'local', nome: 'Baixados na Batuta', tipo: 'openai', url: 'http://127.0.0.1:0/v1', semChave: true, local: true, interno: true },
+	{ id: 'ollama', nome: 'Ollama (neste computador)', tipo: 'openai', url: 'http://localhost:11434/v1', semChave: true, local: true },
+	{ id: 'lmstudio', nome: 'LM Studio (neste computador)', tipo: 'openai', url: 'http://localhost:1234/v1', semChave: true, local: true },
 ];
 
 class ErroDoModelo extends Error {
@@ -27,7 +45,7 @@ class ErroDoModelo extends Error {
 
 function explica(status, detalhe, provedor) {
 	const d = detalhe ? ` Resposta: ${detalhe}` : '';
-	if (status === 401 || status === 403) { return `${provedor.nome} recusou a chave. Confira em "Batuta: Chaves e modelos".${d}`; }
+	if (status === 401 || status === 403) { return `${provedor.nome} recusou a chave. Confira na Central da Batuta, em Contas.${d}`; }
 	if (status === 402) { return `${provedor.nome} avisou que faltam créditos na conta.${d}`; }
 	if (status === 404) { return `O modelo ou o endereço não existe em ${provedor.nome}.${d}`; }
 	if (status === 413) { return `A conversa ficou grande demais para um pedido. Use /compactar.${d}`; }
@@ -262,9 +280,19 @@ async function listaModelos(provedor, chave, sinal) {
 	const url = provedor.tipo === 'anthropic' ? junta(provedor.url, '/v1/models?limit=100') : junta(provedor.url, '/models');
 	const r = await pede(url, { headers: cabecalhos(provedor, chave), signal: sinal }, provedor, { tentativas: 1 });
 	const j = await r.json();
-	const l = (j.data ?? j.models ?? []).map(m => String(m.id ?? m.name ?? '').replace(/^models\//, '')).filter(Boolean);
-	const fora = /embed|whisper|tts|dall-e|moderation|rerank|guard|image|audio|realtime|transcri/i;
+	const l = (Array.isArray(j) ? j : j.data ?? j.models ?? []).map(m => String(m.id ?? m.name ?? '').replace(/^models\//, '')).filter(Boolean);
+	const fora = /embed|whisper|tts|dall-e|moderation|rerank|guard|image|audio|realtime|transcri|detector|nvclip|riva|translate|gliner|decider|-pii|starcoder|calibration/i;
 	return l.filter(m => !fora.test(m));
 }
 
-module.exports = { PRONTOS, ErroDoModelo, conversa, listaModelos, paraOpenAI, dorme };
+/** Catalogo da nuvem com preco e tamanho, da pagina publica do OpenRouter. Nao precisa de conta. */
+async function catalogo(sinal) {
+	const r = await fetch('https://openrouter.ai/api/v1/models', { signal: sinal ?? AbortSignal.timeout(20000) });
+	if (!r.ok) { throw new Error(`O catálogo respondeu ${r.status}.`); }
+	return (await r.json()).data.filter(m => (m.architecture?.output_modalities ?? ['text']).every(x => x === 'text' || x === 'image') && (m.architecture?.output_modalities ?? ['text']).includes('text')).map(m => ({
+		id: m.id, nome: m.name, contexto: m.context_length ?? 0, entra: Number(m.pricing?.prompt) * 1e6 || 0, sai: Number(m.pricing?.completion) * 1e6 || 0, criado: m.created ?? 0,
+		ferramentas: (m.supported_parameters ?? []).includes('tools'), imagem: (m.architecture?.input_modalities ?? []).includes('image'), pensa: (m.supported_parameters ?? []).includes('reasoning'),
+	})).filter(m => m.entra >= 0);
+}
+
+module.exports = { PRONTOS, ErroDoModelo, conversa, listaModelos, catalogo, paraOpenAI, dorme };

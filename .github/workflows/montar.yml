@@ -109,6 +109,7 @@ jobs:
       - id: build
         env: { npm_config_arch: "${{ matrix.arq }}" }
         run: ./build/linux/package_bin.sh
+      - run: OS_NAME=linux ./motor.sh
       - run: tar -czf vscode-bin.tar.gz -C "VSCode-linux-${VSCODE_ARCH}" .
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with: { name: "binario-${{ matrix.arq }}", path: ./vscode-bin.tar.gz, retention-days: 2 }
@@ -192,6 +193,7 @@ jobs:
         if: matrix.arq == 'x64'
       - run: . get_repo.sh
       - run: ./build.sh
+      - run: ./motor.sh
       - run: ./prepare_assets.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with: { name: "pronto-macos-${{ matrix.arq }}", path: assets/, retention-days: 7 }
@@ -255,6 +257,7 @@ jobs:
           npm_config_arch: ${{ matrix.arq }}
           npm_config_target_arch: ${{ matrix.arq }}
         run: ./build/windows/package.sh
+      - run: ./motor.sh
       - run: ./prepare_assets.sh
       - run: ./prepare_checksums.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

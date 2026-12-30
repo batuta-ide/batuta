@@ -46,6 +46,10 @@ class Painel {
 			case 'manda': return M.manda(m.texto, { anexos: (m.anexos ?? []).slice(0, 20), conversa: c });
 			case 'para': return M.para(c);
 			case 'nova': M.nova(m.agente); return;
+			case 'separa': return vscode.commands.executeCommand('batuta.separar');
+			case 'traz': return vscode.commands.executeCommand('batuta.trazer');
+			case 'entra': return vscode.commands.executeCommand('batuta.central', 'contas');
+			case 'modelo': if (!c.trabalhando) { c.modelo = m.modelo || undefined; } return M.resumo();
 			case 'troca': M.atual = m.id; return M.resumo(true);
 			case 'apaga': return M.apaga(m.id);
 			case 'modo': c.modo = m.modo; return M.resumo();
@@ -64,7 +68,7 @@ class Painel {
 				const p = dentro(m.caminho);
 				if (!p) { return; }
 				const l = Math.max(0, (m.linha ?? 1) - 1);
-				return vscode.window.showTextDocument(M.host.uri(p), { selection: new vscode.Range(l, 0, l, 0), preview: true }).then(undefined, () => vscode.window.showInformationMessage(`${p} não existe mais.`));
+				return vscode.window.showTextDocument(M.hostDe(c).uri(p), { selection: new vscode.Range(l, 0, l, 0), preview: true }).then(undefined, () => vscode.window.showInformationMessage(`${p} não existe mais.`));
 			}
 			case 'link': { const u = vscode.Uri.parse(m.url, true); if (/^https?$/.test(u.scheme)) { await vscode.env.openExternal(u); } return; }
 			case 'copia': return vscode.env.clipboard.writeText(m.texto);
@@ -78,7 +82,9 @@ class Painel {
 				const glob = '**/*' + q.split('').map(x => /[a-z]/i.test(x) ? `[${x.toLowerCase()}${x.toUpperCase()}]` : x).join('*').replace(/\*?\/\*?/g, '*/**/*') + '*';
 				let l = M.host.pasta ? await M.host.listar(q ? glob : '**/*', 400).catch(() => []) : [];
 				const nota = x => { const b = x.split('/').pop().toLowerCase(), t = q.toLowerCase(); return (b.startsWith(t) ? 0 : b.includes(t) ? 1 : x.toLowerCase().includes(t) ? 2 : 3) * 1000 + x.length; };
-				return this.posta({ t: 'achados', texto: m.texto, lista: l.sort((a, b) => nota(a) - nota(b)).slice(0, 12) });
+				const fixos = [['git', 'Mudanças ainda não commitadas'], ['problemas', 'Erros e avisos do editor']].filter(x => x[0].startsWith(q.toLowerCase())).map(x => ({ nome: x[0], sub: x[1] }));
+				const pastas = q ? [...new Set(l.flatMap(x => { const p = x.split('/').slice(0, -1); return p.map((_y, i) => p.slice(0, i + 1).join('/') + '/'); }))].filter(x => x.split('/').at(-2).toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.length - b.length).slice(0, 3) : [];
+				return this.posta({ t: 'achados', texto: m.texto, lista: [...fixos, ...pastas, ...l.sort((a, b) => nota(a) - nota(b)).slice(0, 12)] });
 			}
 			case 'solta': {
 				const l = [];
@@ -93,7 +99,7 @@ class Painel {
 	async ver(c, caminho) {
 		const antes = vscode.Uri.from({ scheme: 'batuta-antes', path: '/' + caminho, query: c.id });
 		const m = this.maestro.mudancas(c).find(x => x.caminho === caminho);
-		const depois = m?.apagado ? vscode.Uri.from({ scheme: 'batuta-antes', path: '/' + caminho, query: 'vazio' }) : this.maestro.host.uri(caminho);
+		const depois = m?.apagado ? vscode.Uri.from({ scheme: 'batuta-antes', path: '/' + caminho, query: 'vazio' }) : this.maestro.hostDe(c).uri(caminho);
 		this.maestro.antesMudou.fire(antes);
 		await vscode.commands.executeCommand('vscode.diff', antes, depois, `${caminho.split('/').pop()} (mudança do agente)`, { preview: true });
 	}

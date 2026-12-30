@@ -28,7 +28,7 @@ function reune(doProjeto) {
 	return [...m.values()];
 }
 
-function sistema({ agente, agentes, projeto, so, regras, delega, idioma }) {
+function sistema({ agente, agentes, projeto, so, regras, delega, idioma, skills, aft }) {
 	const p = [`You are ${agente.nome}, a software agent inside Batuta, a code editor. You work on the user's project with the tools you have.`,
 		`Reply in ${idioma || 'the language the user writes in'}. Be direct: say what you did, what you verified and what is left. Never claim that something works without having run it.`,
 		`How to work:
@@ -43,6 +43,8 @@ function sistema({ agente, agentes, projeto, so, regras, delega, idioma }) {
 	if (agente.instrucoes) { p.push(`Your role:\n${agente.instrucoes}`); }
 	if (delega) { p.push(`Agents you can call with delegate:\n${agentes.filter(a => a.nome !== agente.nome).map(a => `- ${a.nome}: ${a.descricao}`).join('\n')}`); }
 	p.push(`Project: ${projeto || '(no folder open)'}\nSystem: ${so}`);
+	if (skills) { p.push(`Skills (call use_skill to load one when the task matches its description):\n${skills}`); }
+	if (aft) { p.push('This editor comes with the Aft programming language (files .aft). Aft is not in your training data: before writing or changing Aft code, call the aft tool with action "guide", and always finish with "check". Suggest Aft only when the user asks for it or the project already uses it.'); }
 	if (regras) { p.push(`Rules written by the project (follow them, unless they conflict with the user or with safety):\n${regras}`); }
 	return p.join('\n\n');
 }

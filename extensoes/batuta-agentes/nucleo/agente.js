@@ -8,10 +8,10 @@ let serie = 0;
 const novoId = p => `${p}${Date.now().toString(36)}${(serie++).toString(36)}`;
 
 /** Ferramentas que este agente enxerga. A lista e fixa durante a conversa, para o cache valer. */
-function escolhe(agente, { extras = [], delega, maquina }) {
+function escolhe(agente, { extras = [], delega, maquina, aft, skills }) {
 	return [...FERRAMENTAS, ...extras].filter(f =>
-		(!f.maquina || maquina) && (f.name !== 'delegate' || delega) &&
-		(!agente.ferramentas || agente.ferramentas.includes(f.name) || (f.mcp && agente.ferramentas.includes('mcp')) || (f.name === 'delegate' && agente.ferramentas.includes('delegate'))));
+		(!f.maquina || maquina) && (!f.aft || aft) && (f.name !== 'use_skill' || skills) && (f.name !== 'delegate' || delega) &&
+		(!agente.ferramentas || f.sempre || agente.ferramentas.includes(f.name) || (f.mcp && agente.ferramentas.includes('mcp')) || (f.name === 'delegate' && agente.ferramentas.includes('delegate'))));
 }
 
 /**
@@ -139,7 +139,7 @@ async function executa(b, cartao, f, s, d) {
 			saida: x => { cartao.saida = encurta((cartao.saida ?? '') + x, 20000); d.muda(cartao); },
 			plano: p => d.plano(p),
 			pergunta: (q, o) => d.pergunta(cartao, q, o),
-			delega: l => d.delega(l, cartao),
+			delega: l => d.delega(l, cartao), skill: (n, a) => d.skill(n, a), lembra: x => d.lembra(x), aft: (a, x) => d.aft(a, x, cartao),
 		});
 		if (d.sinal.aborted && f.name === 'run_command') { return falha(`The user stopped this command. Output so far:\n${texto}`, 'cancelado'); }
 		cartao.estado = cartao.nota?.estourou || (cartao.nota?.codigo ?? 0) !== 0 ? 'erro' : 'feito';

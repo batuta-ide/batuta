@@ -1,8 +1,8 @@
 {
 	"name": "aft-language",
 	"displayName": "Aft Language",
-	"description": "Suporte completo à linguagem Aft (.aft): cores, autocompletar, 177 snippets, erros e riscos sublinhados, depurador, testes, tarefas, Big-O acima de cada ação e 83 comandos.",
-	"version": "2.4.0",
+	"description": "Suporte completo à linguagem Aft (.aft): cores, snippets, erros sublinhados, Big-O acima de cada ação, custo de import, botão de rodar com cronômetro, criação de projetos e painel de bancos de dados.",
+	"version": "2.5.0",
 	"publisher": "EstevamSouza",
 	"license": "MIT",
 	"engines": {

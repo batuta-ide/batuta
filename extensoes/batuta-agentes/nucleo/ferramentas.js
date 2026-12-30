@@ -146,6 +146,27 @@ const FERRAMENTAS = [
 		acao: () => ({ tipo: 'ler', alvo: '' }), resumo: e => e.tasks.map(x => x.agent).join(', '),
 		async faz(e, _h, ctx) { return ctx.delega(e.tasks); },
 	},
+	{
+		name: 'use_skill', rotulo: 'Skill', leitura: true, interna: true, sempre: true,
+		description: 'Load the full instructions of a skill listed in the system prompt, before doing the kind of task it covers. With "file", read another file of that skill.',
+		input_schema: S({ name: t('Name of the skill.'), file: t('Optional file inside the skill folder.') }, ['name']),
+		acao: () => ({ tipo: 'ler', alvo: '' }), resumo: e => e.name + (e.file ? `/${e.file}` : ''),
+		async faz(e, _h, ctx) { return ctx.skill(e.name, e.file); },
+	},
+	{
+		name: 'remember', rotulo: 'Guardar na memória', escreve: false,
+		description: 'Save one short fact about this project for future conversations: a decision of the user, a command that works, a trap. Only what is not obvious from the code. Never secrets.',
+		input_schema: S({ fact: t('The fact, in one or two sentences, in the language of the user.') }, ['fact']),
+		acao: () => ({ tipo: 'editar', alvo: 'memoria' }), resumo: e => e.fact,
+		async faz(e, _h, ctx) { await ctx.lembra(e.fact); return 'Saved to .batuta/memoria.md.'; },
+	},
+	{
+		name: 'aft', rotulo: 'Aft', aft: true, maquina: true,
+		description: 'The Aft programming language (files .aft), which comes with this editor. guide: how to write Aft (call it without topic before writing any Aft; with a topic or module name, e.g. "Arcane.Database", for details). check: static analysis of a file. fmt: format. run: execute a file. test: run the *_test.aft files. explain: what an error code means. new: create a project (target = folder name).',
+		input_schema: S({ action: t('', { enum: ['guide', 'check', 'fmt', 'run', 'test', 'explain', 'new'] }), target: t('File, folder, topic, module or error code.') }, ['action']),
+		acao: e => ['guide', 'check', 'explain'].includes(e.action) ? { tipo: 'ler', alvo: '' } : { tipo: 'comando', alvo: `aft ${e.action}${e.target ? ` ${e.target}` : ''}` }, resumo: e => `${e.action}${e.target ? ` ${e.target}` : ''}`,
+		async faz(e, host, ctx) { const r = await ctx.aft(e.action, e.target ?? ''); ctx.nota({ codigo: r.codigo }); return `${encurta(r.saida.trimEnd(), 60000)}\n[exit code ${r.codigo}]`; },
+	},
 ];
 
 /** Endireita o caminho de toda ferramenta que recebe "path". */

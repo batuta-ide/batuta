@@ -8,6 +8,13 @@ const { FERRAMENTAS } = require('./nucleo/ferramentas');
 const { ServidorMcp, leConfig } = require('./nucleo/mcp');
 const { leJson } = require('./nucleo/texto');
 const { dentro, eSegredo } = require('./nucleo/politica');
+const { usaComando, paraOPrompt, nomeBom } = require('./nucleo/skills');
+const { Locais } = require('./nucleo/locais');
+const { Acervo } = require('./acervo');
+const { Contas } = require('./contas');
+const { Externos } = require('./externo');
+const { HostCopia, criaCopia, trazCopia, apagaCopia } = require('./copias');
+const { Aft } = require('./aft');
 
 const cfg = () => vscode.workspace.getConfiguration('batuta');
 const MODOS = { agente: 'Agente', planejar: 'Planejar', perguntar: 'Perguntar' };
@@ -15,7 +22,11 @@ const MODOS = { agente: 'Agente', planejar: 'Planejar', perguntar: 'Perguntar' }
 /** Guarda as conversas, roda os agentes e conta tudo ao painel. */
 class Maestro {
 	constructor(ctx, host, log) {
-		Object.assign(this, { ctx, host, log, conversas: [], atual: '', mcp: [], esperas: new Map(), travas: new Map(), modelos: ctx.globalState.get('modelos', {}) });
+		Object.assign(this, { ctx, host, log, conversas: [], atual: '', mcp: [], esperas: new Map(), travas: new Map(), modelos: ctx.globalState.get('modelos', {}), copias: new Map() });
+		this.acervo = new Acervo(ctx, host); this.contas = new Contas(ctx, log); this.externos = Externos ? new Externos(this.contas, log) : { solta() { }, fecha() { } }; this.aft = new Aft(ctx, log);
+		if (Locais) {
+			this.locais = new Locais(cfg().get('locais.pasta') || vscode.Uri.joinPath(ctx.globalStorageUri, 'locais').fsPath, { log: t => log.info(t), aoMudar: d => this.localMudou(d), opcoes: () => ({ contexto: cfg().get('locais.contexto'), minutosParado: cfg().get('locais.minutosParado'), simultaneos: cfg().get('locais.simultaneos'), vulkan: cfg().get('locais.placaDeVideo') === 'vulkan', argumentos: cfg().get('locais.argumentos') }) });
+		}
 		this.mudou = new vscode.EventEmitter();
 		this.evento = this.mudou.event;
 		this.pronto = this.carrega();
@@ -25,9 +36,10 @@ class Maestro {
 	/* ---- provedores, chaves e modelos ---- */
 	provedores() {
 		const meus = (cfg().get('provedores') ?? []).filter(p => p?.id && p?.url).map(p => ({ tipo: 'openai', nome: p.id, ...p }));
-		return [...PROVEDORES.filter(p => !meus.some(m => m.id === p.id)), ...meus];
+		return [...PROVEDORES.filter(p => !meus.some(m => m.id === p.id) && (!p.interno || this.locais)), ...meus];
 	}
-	chaveDe(p) { return this.ctx.secrets.get(`batuta.chave.${p.id}.${new URL(p.url).host}`); }
+	localMudou(d) { this.diz({ t: 'local', d: d && { ...d, controle: undefined } }); if (!d || d.estado === 'pronto') { if (this.locais) { this.modelos.local = this.locais.lista().map(m => m.id); if (!this.modelos.local.length) { delete this.modelos.local; } void this.ctx.globalState.update('modelos', this.modelos); } this.resumo(); } }
+	chaveDe(p) { return p.interno ? Promise.resolve('') : this.ctx.secrets.get(`batuta.chave.${p.id}.${new URL(p.url).host}`); }
 	async guardaChave(p, valor) {
 		const k = `batuta.chave.${p.id}.${new URL(p.url).host}`;
 		if (valor) { await this.ctx.secrets.store(k, valor); } else { await this.ctx.secrets.delete(k); }
@@ -35,11 +47,26 @@ class Maestro {
 	async acha(modelo) {
 		const m = modelo || cfg().get('modelo') || this.ctx.globalState.get('modelo') || '';
 		const i = m.indexOf('/');
+		if (m.startsWith('conta/')) { const [, id, ...resto] = m.split('/'), conta = this.contas.acha(id); return conta ? { externo: true, conta, modelo: resto.join('/'), nome: m } : null; }
 		const p = this.provedores().find(x => x.id === m.slice(0, i));
 		if (!p) { return null; }
 		const chave = await this.chaveDe(p);
 		if (!chave && !p.semChave) { return null; }
 		return { provedor: p, modelo: m.slice(i + 1), chave: chave ?? '', nome: m };
+	}
+	/** O motor dos modelos locais so abre quando alguem vai usar. */
+	async prepara(m, estado) {
+		if (!m?.provedor?.interno) { return m; }
+		if (!this.locais.url) { estado?.('Abrindo o motor local'); }
+		return { ...m, provedor: { ...m.provedor, url: `${await this.locais.liga()}/v1` }, chave: this.locais.chave };
+	}
+	/** Nome curto de um modelo, como a pessoa ve. */
+	nomeDoModelo(n) { if (!n) { return ''; } if (n.startsWith('conta/')) { const [, id, ...x] = n.split('/'), c = this.contas.acha(id); return `${c?.nome ?? id}${x.length ? `: ${c?.modelos?.find(y => y.id === x.join('/'))?.nome ?? x.join('/')}` : ''}`; } return n.split('/').pop(); }
+	gastou(nome, u) {
+		const t = { ...this.ctx.globalState.get('gasto', {}) }, dia = new Date().toLocaleDateString('sv'), d = { ...t[dia] }, x = d[nome] ?? [0, 0, 0];
+		d[nome] = [x[0] + (u.entrada || 0), x[1] + (u.saida || 0), x[2] + 1]; t[dia] = d;
+		for (const k of Object.keys(t).sort().slice(0, -90)) { delete t[k]; }
+		void this.ctx.globalState.update('gasto', t);
 	}
 	async usaModelo(m) {
 		await this.ctx.globalState.update('modelo', m);
@@ -50,6 +77,7 @@ class Maestro {
 	async atualizaModelos(so) {
 		const erros = [];
 		await Promise.all(this.provedores().filter(p => !so || p.id === so).map(async p => {
+			if (p.interno) { const l = this.locais.lista().map(m => m.id); if (l.length) { this.modelos.local = l; } else { delete this.modelos.local; } return; }
 			const chave = await this.chaveDe(p);
 			if (!chave && !p.semChave) { delete this.modelos[p.id]; return; }
 			try { this.modelos[p.id] = await listaModelos(p, chave, AbortSignal.timeout(p.semChave ? 1500 : 15000)); }
@@ -63,22 +91,23 @@ class Maestro {
 	/* ---- agentes, regras e MCP do projeto ---- */
 	async leDoProjeto(c) { if (!this.host.pasta || !vscode.workspace.isTrusted) { return null; } try { return await this.host.ler(c); } catch { return null; } }
 	async agentes() {
+		const md = (await this.acervo.tudo()).agentes, junta = l => reune([...md, ...l]);
 		const t = await this.leDoProjeto('.batuta/agentes.json');
-		if (!t) { this.erroAgentes = ''; return reune([]); }
+		if (!t) { this.erroAgentes = ''; return junta([]); }
 		try {
 			const j = leJson(t), { bons, erros } = valida(Array.isArray(j) ? j : j.agentes ?? []);
 			this.erroAgentes = erros.join(' ');
-			return reune(bons);
-		} catch (e) { this.erroAgentes = `.batuta/agentes.json não é um JSON válido: ${e.message}`; return reune([]); }
+			return junta(bons);
+		} catch (e) { this.erroAgentes = `.batuta/agentes.json não é um JSON válido: ${e.message}`; return junta([]); }
 	}
-	async regras() {
+	async regras(soNossas) {
 		const o = [], minhas = cfg().get('regras');
 		if (minhas) { o.push(`## Rules of the user\n${minhas}`); }
-		for (const c of ['.batuta/regras.md', 'AGENTS.md', 'CLAUDE.md', '.cursorrules']) {
+		for (const c of ['.batuta/regras.md', '.batuta/memoria.md', ...(soNossas ? [] : ['AGENTS.md', 'CLAUDE.md', '.cursorrules'])]) {
 			const t = await this.leDoProjeto(c);
 			if (t?.trim()) { o.push(`## ${c}\n${t.slice(0, 40000)}`); }
 		}
-		if (vscode.workspace.isTrusted && this.host.pasta) {
+		if (!soNossas && vscode.workspace.isTrusted && this.host.pasta) {
 			for (const c of (await this.host.listar('.cursor/rules/*.mdc', 20).catch(() => []))) {
 				const t = await this.leDoProjeto(c);
 				if (t && /alwaysApply:\s*true/.test(t)) { o.push(`## ${c}\n${t.slice(0, 20000)}`); }
@@ -90,7 +119,7 @@ class Maestro {
 		for (const s of this.mcp) { s.para(); }
 		this.mcp = [];
 		const fontes = [cfg().get('mcp') ?? {}];
-		const t = await this.leDoProjeto('.batuta/mcp.json');
+		this.mcpConfig = []; const t = await this.leDoProjeto('.batuta/mcp.json');
 		if (t) {
 			let j;
 			try { j = leJson(t); } catch (e) { this.diz({ t: 'aviso', texto: `.batuta/mcp.json não é um JSON válido: ${e.message}` }); }
@@ -107,16 +136,18 @@ class Maestro {
 				} else { this.mcpEspera = true; }
 			}
 		}
-		const l = fontes.flatMap(leConfig);
-		this.mcp = await Promise.all(l.map(({ nome, cfg: c }) => new ServidorMcp(nome, c, this.host.raiz || undefined, this.host.podeRodar || !this.host.raiz ? maquina : null).liga()));
+		const l = this.mcpConfig = fontes.flatMap((f, i) => leConfig(f).map(x => ({ ...x, deQuem: i ? 'projeto' : 'pessoa' })));
+		// Senhas ficam no cofre: "${chave:nome}" so e trocada na lista da propria pessoa, nunca na de um projeto.
+		for (const x of l.filter(y => y.deQuem === 'pessoa')) { for (const k of ['env', 'headers']) { for (const [n, v] of Object.entries(x.cfg[k] ?? {})) { const m = /\$\{chave:([\w./-]+)\}/.exec(v); if (m) { x.cfg[k] = { ...x.cfg[k], [n]: v.replace(m[0], await this.ctx.secrets.get(m[1] === 'github' ? 'batuta.github' : `batuta.mcp.${m[1]}`) ?? '') }; } } } }
+		this.mcp = await Promise.all(l.map(({ nome, cfg: c, deQuem }) => Object.assign(new ServidorMcp(nome, c, this.host.raiz || undefined, this.host.podeRodar || !this.host.raiz ? maquina : null), { deQuem }).liga()));
 		for (const s of this.mcp.filter(x => x.estado === 'erro')) { this.log.warn(`MCP ${s.nome}: ${s.erro}`); }
 		this.resumo();
 	}
 
 	/* ---- conversas ---- */
 	conversa(id = this.atual) { return this.conversas.find(c => c.id === id); }
-	nova(agente = 'Regente') {
-		const vazia = this.conversas.find(c => !c.itens.length && c.nomeAgente === agente);
+	nova(agente = 'Regente', forca) {
+		const vazia = !forca && this.conversas.find(c => !c.itens.length && c.nomeAgente === agente && !c.copia);
 		const c = vazia ?? { id: novoId('c'), titulo: 'Nova conversa', nomeAgente: agente, modo: cfg().get('modoInicial') ?? 'agente', itens: [], mensagens: [], voltas: [], plano: [], uso: { entrada: 0, saida: 0, contexto: 0 }, quando: Date.now(), fila: [] };
 		if (!vazia) { this.conversas.unshift(c); }
 		this.atual = c.id;
@@ -147,13 +178,16 @@ class Maestro {
 			await vscode.workspace.fs.writeFile(this.arquivo, new TextEncoder().encode(JSON.stringify({ atual: this.atual, conversas: l })));
 		}).catch(e => this.log.error(`Não consegui guardar as conversas: ${e.message}`));
 	}
+	/** Onde esta conversa trabalha: na pasta aberta ou numa copia separada. */
+	hostDe(c) { if (!c?.copia) { return this.host; } let h = this.copias.get(c.copia.pasta); if (!h) { h = new HostCopia(c.copia); this.copias.set(c.copia.pasta, h); } return h; }
 	async resumo(cheio) {
-		const c = this.conversa(), agentes = await this.agentes(), m = await this.acha();
+		const c = this.conversa(), agentes = await this.agentes(), m = await this.acha(c?.modelo), acervo = await this.acervo.tudo();
 		this.diz({
 			t: 'estado', cheio: !!cheio, atual: this.atual,
-			conversas: this.conversas.map(x => ({ id: x.id, titulo: x.titulo, agente: x.nomeAgente, trabalhando: !!x.trabalhando, espera: x.itens.some(i => i.estado === 'esperando'), quando: x.quando, vazia: !x.itens.length })),
-			conversa: c && { id: c.id, titulo: c.titulo, agente: c.nomeAgente, modo: c.modo, trabalhando: !!c.trabalhando, passo: c.passo ?? '', uso: c.uso, plano: c.plano, mudancas: this.mudancas(c), itens: cheio ? c.itens : undefined, modelo: c.modelo, fila: c.fila.length },
-			agentes: agentes.map(a => ({ nome: a.nome, cor: a.cor, descricao: a.descricao })), erroAgentes: this.erroAgentes, modos: MODOS, modelo: m?.nome ?? '', temChave: !!m,
+			conversas: this.conversas.map(x => ({ id: x.id, titulo: x.titulo, agente: x.nomeAgente, trabalhando: !!x.trabalhando, espera: x.itens.some(i => i.estado === 'esperando'), quando: x.quando, vazia: !x.itens.length, copia: !!x.copia })),
+			conversa: c && { id: c.id, titulo: c.titulo, agente: c.nomeAgente, modo: c.modo, trabalhando: !!c.trabalhando, passo: c.passo ?? '', uso: c.uso, plano: c.plano, mudancas: this.mudancas(c), itens: cheio ? c.itens : undefined, modelo: c.modelo, fila: c.fila.length, copia: c.copia && { ramo: c.copia.ramo, pasta: c.copia.pasta } },
+			agentes: agentes.map(a => ({ nome: a.nome, cor: a.cor, descricao: a.descricao })), erroAgentes: this.erroAgentes, modos: MODOS, modelo: m?.nome ?? '', modeloNome: this.nomeDoModelo(m?.nome), temChave: !!m, externo: !!m?.externo, eu: this.eu && { login: this.eu.login, foto: this.eu.foto }, podeCopiar: this.host.podeRodar,
+			atalhos: [...acervo.comandos.map(x => ['/' + x.nome, x.descricao]), ...acervo.skills.filter(x => x.ligada).map(x => ['/' + x.nome, x.descricao.slice(0, 160)])].slice(0, 200),
 			esforco: cfg().get('esforco'), aprovacao: cfg().get('aprovacao.modo'), pasta: this.host.pasta?.name ?? '', confia: vscode.workspace.isTrusted,
 			mcp: this.mcp.map(s => ({ nome: s.nome, estado: s.estado, erro: s.erro, total: s.ferramentas.length })), mcpEspera: !!this.mcpEspera, limite: cfg().get('contexto.limite'),
 		});
@@ -166,7 +200,7 @@ class Maestro {
 		texto = String(texto ?? '').trim();
 		if (!texto && !anexos.length) { return; }
 		if (/^\/compactar\b/.test(texto)) { return this.compacta(c); }
-		const partes = await this.monta(texto, anexos, c);
+		const partes = await this.monta(await this.atalho(texto, anexos), anexos, c);
 		const item = { id: novoId('i'), tipo: 'usuario', texto, anexos: anexos.map(a => a.nome) };
 		if (c.trabalhando) { c.fila.push({ partes, item }); this.poe(c, { ...item, naFila: true }); this.resumo(); return; }
 		if (!c.itens.length) { c.titulo = texto.split('\n')[0].slice(0, 60) || anexos[0]?.nome || 'Conversa'; }
@@ -177,15 +211,24 @@ class Maestro {
 		this.poe(c, item);
 		return this.trabalha(c, volta);
 	}
+	/** "/nome resto": um comando vira o texto dele; uma skill entra inteira junto do pedido. */
+	async atalho(texto, anexos) {
+		const m = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(texto); if (!m) { return texto; }
+		const { comandos, skills } = await this.acervo.tudo(), c = comandos.find(x => x.nome === m[1]);
+		if (c) { return usaComando(c, m[2] ?? ''); }
+		const s = skills.find(x => x.nome === m[1]); if (!s) { return texto; }
+		anexos.push({ tipo: 'texto', nome: `skill ${s.nome}`, texto: await this.acervo.usa(s.nome) });
+		return m[2]?.trim() || `Use a skill ${s.nome} neste projeto.`;
+	}
 	/** Junta ao texto o modo, os arquivos citados com @ e os anexos. */
 	async monta(texto, anexos, c) {
-		const p = [], vistos = new Set();
+		const p = [], vistos = new Set(), host = this.hostDe(c);
 		const cita = async (caminho, linhas) => {
 			const k = dentro(caminho);
 			if (!k || vistos.has(k + (linhas ?? ''))) { return; }
 			vistos.add(k + (linhas ?? ''));
 			if (eSegredo(k)) { p.push({ type: 'text', text: `<file path="${k}">Not attached: it usually holds secrets. Use read_file, and the user will be asked.</file>` }); return; }
-			let t = await this.host.ler(k).catch(() => null);
+			let t = await host.ler(k).catch(() => null);
 			if (t === null || t.includes('\0')) { return; }
 			if (linhas) { const [a, b] = linhas; t = t.split(/\r?\n/).slice(a - 1, b).join('\n'); }
 			p.push({ type: 'text', text: `<file path="${k}"${linhas ? ` lines="${linhas.join('-')}"` : ''}>\n${t.slice(0, 80000)}${t.length > 80000 ? '\n[cut: use read_file for the rest]' : ''}\n</file>` });
@@ -195,9 +238,16 @@ class Maestro {
 			else if (a.tipo === 'arquivo') { await cita(a.caminho, a.linhas); }
 			else if (a.tipo === 'texto') { p.push({ type: 'text', text: `<context name="${a.nome}">\n${a.texto.slice(0, 80000)}\n</context>` }); }
 		}
-		for (const m of texto.matchAll(/(?:^|\s)@([^\s@]+)/g)) { await cita(m[1].replace(/[.,;:!?)]+$/, '')); }
+		const junto = (nome, t) => { if (t) { p.push({ type: 'text', text: `<context name="${nome}">\n${t.slice(0, 60000)}\n</context>` }); } };
+		for (const m of texto.matchAll(/(?:^|\s)@([^\s@]+)/g)) {
+			const x = m[1].replace(/[.,;:!?)]+$/, '');
+			if (x === 'git') { junto('git', host.podeRodar ? await maquina.gitDiff(host.raiz).catch(e => e.message) : ''); }
+			else if (x === 'problemas') { junto('problems', (await host.diagnosticos().catch(() => [])).join('\n') || 'No problems reported.'); }
+			else if (x.endsWith('/')) { const k = dentro(x); if (k) { junto(`folder ${k}`, (await host.listar(`${k}/**/*`, 400).catch(() => [])).join('\n')); } }
+			else { await cita(x); }
+		}
 		const ed = vscode.window.activeTextEditor;
-		if (ed && cfg().get('contexto.arquivoAberto') && this.host.pasta && vscode.workspace.getWorkspaceFolder(ed.document.uri)) {
+		if (ed && !c.copia && cfg().get('contexto.arquivoAberto') && this.host.pasta && vscode.workspace.getWorkspaceFolder(ed.document.uri)) {
 			const k = vscode.workspace.asRelativePath(ed.document.uri, false), s = ed.selection;
 			p.push({ type: 'text', text: `<editor open="${k}" cursor_line="${s.active.line + 1}"${s.isEmpty ? '' : ` selected_lines="${s.start.line + 1}-${s.end.line + 1}"`}/>` });
 		}
@@ -217,24 +267,29 @@ class Maestro {
 	async trabalha(c, volta) {
 		const agentes = await this.agentes();
 		const agente = agentes.find(a => a.nome === c.nomeAgente) ?? agentes[0];
-		const m = await this.acha(c.modelo || agente.modelo);
+		let m = await this.acha(c.modelo || agente.modelo);
 		if (!m) {
 			c.mensagens.length = volta.mensagens; c.voltas.pop();
-			this.poe(c, { id: novoId('i'), tipo: 'semchave', texto: 'Para conversar, escolha um provedor de IA e guarde a sua chave. Também dá para usar um modelo do próprio computador, com o Ollama ou o LM Studio.' });
+			this.poe(c, { id: novoId('i'), tipo: 'semchave', texto: 'Para conversar, entre com a conta de IA que você já tem (Claude, ChatGPT, Gemini, Grok e outras), cole uma chave, ou baixe um modelo que roda neste computador.' });
 			this.resumo(); return;
 		}
 		c.trabalhando = true; c.controle = new AbortController(); c.passo = 'Pensando'; this.resumo();
 		vscode.commands.executeCommand('setContext', 'batuta.trabalhando', true);
 		try {
-			if (c.uso.contexto > (cfg().get('contexto.limite') ?? 150000) && c.mensagens.length > 4) { await this.resume(c, m, volta); }
-			if (!c.sistema || c.sistemaDe !== agente.nome) {
-				c.sistema = await this.montaSistema(agente, agentes, true); c.sistemaDe = agente.nome;
+			m = await this.prepara(m, x => this.passo(c, x));
+			if (!m.externo && c.uso.contexto > (cfg().get('contexto.limite') ?? 150000) && c.mensagens.length > 4) { await this.resume(c, m, volta); }
+			if (!m.externo && (!c.sistema || c.sistemaDe !== agente.nome)) {
+				c.sistema = await this.montaSistema(agente, agentes, true, c); c.sistemaDe = agente.nome;
 			}
 			const d = this.dependencias(c, agente, agentes, m, volta, { delega: true, sinal: c.controle.signal });
-			let r;
+			let r, voltas = 0;
 			for (;;) {
-				r = await roda(c, d);
-				if (!c.fila.length || r.fim === 'parado') { break; }
+				r = m.externo ? await this.rodaExterno(c, d) : await roda(c, d);
+				if (r.fim === 'parado') { break; }
+				if (!c.fila.length) {
+					const falhou = voltas < 3 && await this.confereNoFim(c, volta, d); if (!falhou) { break; }
+					voltas++; c.mensagens.push({ role: 'user', content: [{ type: 'text', text: falhou }] }); continue;
+				}
 				const f = c.fila.splice(0); this.saiuDaFila(c, f);
 				c.mensagens.push({ role: 'user', content: f.flatMap(x => x.partes) });
 			}
@@ -242,7 +297,7 @@ class Maestro {
 			if (r.fim === 'parado') { this.poe(c, { id: novoId('i'), tipo: 'aviso', texto: 'Parado por você.' }); }
 		} catch (e) {
 			this.log.error(e.stack ?? String(e));
-			this.poe(c, { id: novoId('i'), tipo: 'erro', texto: e.message ?? String(e), repetir: true });
+			this.poe(c, { id: novoId('i'), tipo: 'erro', texto: e.message ?? String(e), repetir: true, entrar: e.entrar });
 		} finally {
 			this.remenda(c);
 			c.trabalhando = false; c.controle = undefined; c.passo = '';
@@ -251,23 +306,56 @@ class Maestro {
 			if (c.id !== this.atual || !vscode.window.state.focused) { this.diz({ t: 'terminou', c: c.id, titulo: c.titulo }); }
 		}
 	}
-	montaSistema(agente, agentes, delega) {
-		return this.regras().then(regras => sistema({ agente, agentes, delega: delega && !agente.ferramentas, projeto: this.host.pasta?.name, so: typeof process !== 'undefined' && process.platform ? `${process.platform} ${process.arch}${process.platform === 'win32' ? ' (run_command uses cmd.exe)' : ''}` : 'browser', regras, idioma: cfg().get('idiomaDasRespostas') }));
+	/** Uma volta com o programa de uma conta (Claude, Gemini, Grok...). A conversa continua sendo da Batuta. */
+	async rodaExterno(c, d) {
+		const partes = c.mensagens.at(-1).content, feito = c.externoAte ?? 0;
+		const r = await this.externos.roda(c, typeof partes === 'string' ? [{ type: 'text', text: partes }] : partes, { ...d, contexto: novo => this.contextoExterno(c, d, novo ? 0 : feito, novo) });
+		c.mensagens.push({ role: 'assistant', content: [{ type: 'text', text: r.texto || '(sem texto)' }] }); c.externoAte = c.mensagens.length;
+		return r;
+	}
+	async contextoExterno(c, d, desde, novo) {
+		const o = [], diz = b => b.type === 'text' ? b.text : b.type === 'tool_use' ? `[${b.name} ${JSON.stringify(b.input).slice(0, 300)}]` : '';
+		if (novo) {
+			const papel = d.agente.instrucoes, regras = await this.regras(true), idioma = cfg().get('idiomaDasRespostas');
+			const l = [papel && `Your role in this session (${d.agente.nome}): ${papel}`, idioma && `Reply in ${idioma}.`, regras && `Rules of the user and of the project:\n${regras}`].filter(Boolean); if (l.length) { o.push({ type: 'text', text: `<instructions>\n${l.join('\n\n')}\n</instructions>` }); }
+		}
+		const antes = c.mensagens.slice(desde, -1).map(m => `${m.role === 'user' ? 'User' : 'Agent'}: ${typeof m.content === 'string' ? m.content : m.content.map(diz).filter(Boolean).join('\n')}`).join('\n\n');
+		if (antes.trim()) { o.push({ type: 'text', text: `<earlier_in_this_conversation>\n${antes.slice(-60000)}\n</earlier_in_this_conversation>` }); }
+		return o;
+	}
+	/** Gancho "aoTerminar": roda a conferencia da pessoa e, se falhar, devolve o resultado ao agente. */
+	async confereNoFim(c, volta, d) {
+		const t = cfg().get('ganchos')?.aoTerminar, host = this.hostDe(c);
+		if (!t || c.modo !== 'agente' || !host.podeRodar || d.sinal.aborted || !Object.keys(volta.arquivos).length || volta.conferido === JSON.stringify(volta.arquivos)) { return ''; }
+		volta.conferido = undefined;
+		const i = { id: novoId('i'), tipo: 'ferramenta', nome: 'run_command', rotulo: 'Conferir no fim', resumo: t, estado: 'rodando' }; this.poe(c, i); this.passo(c, 'Conferindo');
+		const x = await host.comando(t, { limite: 900000, sinal: d.sinal, aoSair: y => { i.saida = ((i.saida ?? '') + y).slice(-20000); this.diz({ t: 'muda', c: c.id, item: i }); } });
+		i.nota = { codigo: x.codigo }; i.estado = x.codigo ? 'erro' : 'feito'; this.diz({ t: 'muda', c: c.id, item: i });
+		volta.conferido = JSON.stringify(volta.arquivos);
+		return x.codigo && !d.sinal.aborted ? `The check the user runs at the end failed.\n$ ${t}\n${x.saida.slice(-20000)}\n[exit code ${x.codigo}]\nFix the cause.` : '';
+	}
+	async montaSistema(agente, agentes, delega, c) {
+		const skills = paraOPrompt(await this.acervo.skills());
+		return this.regras().then(regras => sistema({ agente, agentes, skills, aft: this.aft.existe && this.hostDe(c).podeRodar, delega: delega && !agente.ferramentas, projeto: this.host.pasta?.name, so: typeof process !== 'undefined' && process.platform ? `${process.platform} ${process.arch}${process.platform === 'win32' ? ' (run_command uses cmd.exe)' : ''}` : 'browser', regras, idioma: cfg().get('idiomaDasRespostas') }));
 	}
 	saiuDaFila(c, l) { for (const { item } of l) { const i = c.itens.find(x => x.id === item.id); if (i) { delete i.naFila; this.diz({ t: 'muda', c: c.id, item: i }); } } }
 
 	/** Tudo que o laco do agente precisa. "pai" existe quando e um agente chamado por outro. */
 	dependencias(c, agente, agentes, m, volta, { delega, sinal, pai }) {
+		const host = this.hostDe(c);
 		return {
-			...m, esforco: agente.esforco ?? cfg().get('esforco'), maximo: cfg().get('maximoDeSaida') || 0, sinal, host: this.host,
+			...m, agente, esforco: agente.esforco ?? cfg().get('esforco'), maximo: cfg().get('maximoDeSaida') || 0, sinal, host, mcp: this.mcpConfig ?? [],
 			maxPassos: cfg().get('agentes.maximoDePassos') ?? 80,
-			ferramentas: escolhe(agente, { extras: this.mcp.flatMap(s => s.estado === 'ligado' ? s.comoFerramentas() : []), delega, maquina: this.host.podeRodar }).filter(f => !pai || !['ask_user', 'update_plan'].includes(f.name)),
+			ferramentas: escolhe(agente, { extras: this.mcp.flatMap(s => s.estado === 'ligado' ? s.comoFerramentas() : []), delega, maquina: host.podeRodar, aft: this.aft.existe, skills: !!this.acervo.guardado?.skills.some(x => x.ligada) }).filter(f => !pai || !['ask_user', 'update_plan'].includes(f.name)),
 			modo: () => c.modo, politica: () => this.politica(),
 			item: i => { this.poe(c, i); if (i.tipo === 'ferramenta') { this.passo(c, i.rotulo); } },
 			delta: (i, texto) => { this.diz({ t: 'delta', c: c.id, id: i.id, texto }); if (i.tipo === 'texto') { this.passo(c, 'Escrevendo'); } },
 			fecha: i => { if (!pai) { this.diz({ t: 'fecha', c: c.id, id: i.id }); } },
 			muda: i => this.diz({ t: 'muda', c: c.id, item: i }),
-			uso: u => { c.uso.entrada += u.entrada; c.uso.saida += u.saida; if (!pai) { c.uso.contexto = u.entrada + u.saida; } this.diz({ t: 'uso', c: c.id, uso: c.uso }); },
+			uso: u => { this.gastou(m.nome, u); c.uso.entrada += u.entrada; c.uso.saida += u.saida; if (!pai) { c.uso.contexto = u.entrada + u.saida; } this.diz({ t: 'uso', c: c.id, uso: c.uso }); },
+			medida: u => { if (!pai) { c.uso.contexto = u.used; c.uso.tamanho = u.size; c.uso.custo = u.cost; this.diz({ t: 'uso', c: c.id, uso: c.uso }); } },
+			registra: (k, antes, depois) => this.registra(c, volta, k, antes, depois), skill: (n, a) => this.acervo.usa(n, a), lembra: x => this.memoriza(host, c, volta, x),
+			aft: (a, x) => this.aft.usa(a, x, host.raiz, sinal),
 			estado: x => this.passo(c, x), guarda: () => this.guarda(),
 			plano: p => { c.plano = p; this.diz({ t: 'plano', c: c.id, plano: p }); },
 			recados: () => { if (pai || !c.fila.length) { return []; } const f = c.fila.splice(0); this.saiuDaFila(c, f); return f.flatMap(x => x.partes); },
@@ -293,10 +381,10 @@ class Maestro {
 				const n = prox++, sub = cartao.equipe[n], a = agentes.find(x => x.nome === sub.nome);
 				sub.estado = 'rodando'; this.mudaEquipe(c, cartao);
 				try {
-					const s = { agente: a, sistema: await this.montaSistema(a, agentes, false), mensagens: [{ role: 'user', content: [{ type: 'text', text: tarefas[n].task + (c.modo === 'agente' ? '' : '\n<mode>read only</mode>') }] }] };
-					const dep = this.dependencias(c, a, agentes, await this.acha(a.modelo) ?? m, volta, { delega: false, sinal, pai: sub });
+					const mm = await this.prepara(await this.acha(a.modelo) ?? m), s = { id: novoId('s'), agente: a, sistema: await this.montaSistema(a, agentes, false, c), mensagens: [{ role: 'user', content: [{ type: 'text', text: tarefas[n].task + (c.modo === 'agente' ? '' : '\n<mode>read only</mode>') }] }] };
+					const dep = this.dependencias(c, a, agentes, mm, volta, { delega: false, sinal, pai: sub });
 					Object.assign(dep, { item: i => { sub.itens.push(i); this.mudaEquipe(c, cartao); }, delta: () => this.mudaEquipe(c, cartao), muda: () => this.mudaEquipe(c, cartao) });
-					const r = await roda(s, dep);
+					const r = mm.externo ? await this.externos.roda(s, s.mensagens[0].content, { ...dep, umaVez: true, contexto: () => this.contextoExterno(s, dep, 0, true) }) : await roda(s, dep);
 					sub.estado = r.fim === 'fim' ? 'feito' : 'erro';
 					respostas[n] = `## ${sub.nome} (task ${n + 1})\n${r.texto || `Stopped: ${r.fim}. ${sub.itens.filter(i => i.tipo === 'texto').at(-1)?.texto ?? ''}`}`;
 				} catch (e) { sub.estado = 'erro'; sub.erro = e.message; respostas[n] = `## ${sub.nome} (task ${n + 1})\nFailed: ${e.message}`; }
@@ -337,17 +425,30 @@ class Maestro {
 	/* ---- arquivos: gravar, mostrar o que mudou e desfazer ---- */
 	/** Dois agentes nunca gravam o mesmo arquivo ao mesmo tempo, nem por cima de uma versao que nao leram. */
 	async grava(c, volta, k, antes, depois) {
-		const anterior = this.travas.get(k) ?? Promise.resolve();
+		const host = this.hostDe(c), trava = `${c.copia?.pasta ?? ''}|${k}`, anterior = this.travas.get(trava) ?? Promise.resolve();
 		const vez = anterior.catch(() => { }).then(async () => {
-			const agora = await this.host.ler(k);
+			const agora = await host.ler(k);
 			if (agora !== antes) { throw new Error(`${k} mudou enquanto você trabalhava. Leia de novo.`); }
 			if (!(k in volta.arquivos)) { volta.arquivos[k] = { antes }; }
-			await this.host.escrever(k, depois);
+			await host.escrever(k, depois);
 			volta.arquivos[k].depois = depois;
+			const g = cfg().get('ganchos')?.depoisDeEditar;
+			if (g && depois !== null && host.podeRodar) { await host.comando(g.replaceAll('{arquivo}', process.platform === 'win32' ? `"${k.replace(/["%]/g, '')}"` : `'${k.replaceAll("'", "'\\''")}'`), { limite: 60000 }).catch(e => this.log.warn(`depoisDeEditar: ${e.message}`)); volta.arquivos[k].depois = await host.ler(k); }
 		});
-		this.travas.set(k, vez);
+		this.travas.set(trava, vez);
 		await vez;
 		this.diz({ t: 'mudancas', c: c.id, mudancas: this.mudancas(c) });
+	}
+	/** O que um programa de fora mudou sem passar por nos. Se outra conversa fez a mesma mudanca, e dela. */
+	registra(c, volta, k, antes, depois) {
+		if (this.conversas.some(x => x !== c && x.trabalhando && x.copia?.pasta === c.copia?.pasta && x.voltas.at(-1)?.arquivos[k]?.depois === depois)) { return; }
+		if (volta.arquivos[k]) { volta.arquivos[k].depois = depois; } else { volta.arquivos[k] = { antes, depois }; }
+		this.diz({ t: 'mudancas', c: c.id, mudancas: this.mudancas(c) });
+	}
+	async memoriza(host, c, volta, fato) {
+		const k = '.batuta/memoria.md', antes = await host.ler(k), t = String(fato).replace(/\s+/g, ' ').trim().slice(0, 600);
+		if (!t || antes?.includes(t)) { return; }
+		await this.grava(c, volta, k, antes, `${antes ?? '# Memória do projeto\n\nO que os agentes aprenderam e precisam lembrar. Pode editar à vontade.\n'}${antes && !antes.endsWith('\n') ? '\n' : ''}\n- ${t}\n`);
 	}
 	/** Soma das voltas ainda nao aceitas: o antes da primeira e o depois da ultima. */
 	mudancas(c) {
@@ -359,12 +460,12 @@ class Maestro {
 	antesDe(c, k) { for (const v of c.voltas) { const a = v.arquivos[k]; if (a && !a.aceito) { return a.antes; } } return null; }
 	async desfaz(c, caminhos, desde = 0) {
 		if (c.trabalhando) { return false; }
-		const alvo = new Map();
+		const alvo = new Map(), host = this.hostDe(c);
 		for (const v of c.voltas.slice(desde)) { for (const [k, a] of Object.entries(v.arquivos)) { if (a.aceito || (caminhos && !caminhos.includes(k))) { continue; } const x = alvo.get(k); alvo.set(k, { antes: x ? x.antes : a.antes, depois: a.depois }); } }
 		const mexidos = [];
-		for (const [k, a] of alvo) { if (await this.host.ler(k) !== a.depois) { mexidos.push(k); } }
+		for (const [k, a] of alvo) { if (await host.ler(k) !== a.depois) { mexidos.push(k); } }
 		if (mexidos.length && await vscode.window.showWarningMessage('Estes arquivos mudaram depois que o agente mexeu neles. Desfazer apaga também essas mudanças.', { modal: true, detail: mexidos.join('\n') }, 'Desfazer mesmo assim') !== 'Desfazer mesmo assim') { return false; }
-		for (const [k, a] of alvo) { if (a.antes === null && await this.host.ler(k) === null) { continue; } await this.host.escrever(k, a.antes); }
+		for (const [k, a] of alvo) { if (a.antes === null && await host.ler(k) === null) { continue; } await host.escrever(k, a.antes); }
 		for (const v of c.voltas.slice(desde)) { for (const k of Object.keys(v.arquivos)) { if (alvo.has(k)) { delete v.arquivos[k]; } } }
 		if (alvo.size && !desde) { c.mensagens.push({ role: 'user', content: [{ type: 'text', text: `<note>The user undid your changes in: ${[...alvo.keys()].join(', ')}</note>` }] }); }
 		await this.guarda(); this.resumo();
@@ -380,6 +481,7 @@ class Maestro {
 		const i = c.itens.findIndex(x => x.id === item), texto = c.itens[i]?.texto ?? '';
 		c.mensagens.length = Math.min(c.mensagens.length, c.voltas[n].mensagens);
 		c.itens.length = i; c.voltas.length = n; c.modoDito = undefined; c.plano = [];
+		c.sessaoExterna = undefined; c.externoAte = 0; this.externos.solta(c.id, true);
 		await this.guarda(); this.resumo(true);
 		return texto;
 	}
@@ -402,15 +504,17 @@ class Maestro {
 		this.poe(c, { id: novoId('i'), tipo: 'resumo', texto: r });
 	}
 	async compacta(c) {
-		const m = await this.acha(c.modelo);
+		const m = await this.acha(c.modelo).then(x => this.prepara(x));
+		if (m?.externo) { vscode.window.showInformationMessage(`${m.conta.nome} cuida do tamanho da conversa sozinho.`); return; }
 		if (!m || c.trabalhando || c.mensagens.length < 2) { return; }
 		c.trabalhando = true; c.controle = new AbortController(); this.resumo();
 		try { await this.resume(c, m, null); } catch (e) { this.poe(c, { id: novoId('i'), tipo: 'erro', texto: e.message }); }
 		finally { c.trabalhando = false; c.controle = undefined; c.passo = ''; await this.guarda(); this.resumo(); }
 	}
 	async apaga(id) {
-		const c = this.conversa(id);
-		this.para(c);
+		const c = this.conversa(id); if (!c) { return; }
+		if (c.copia && await vscode.window.showWarningMessage('Apagar esta conversa e a cópia separada dela?', { modal: true, detail: `${this.mudancas(c).length ? 'O que não foi trazido para o projeto se perde.\n' : ''}${c.copia.pasta}` }, 'Apagar') !== 'Apagar') { return; }
+		this.para(c); this.externos.solta(c.id, true); if (c.copia) { await apagaCopia(c.copia); this.copias.delete(c.copia.pasta); }
 		this.conversas = this.conversas.filter(x => x.id !== id);
 		if (this.atual === id) { this.atual = this.conversas[0]?.id ?? ''; }
 		if (!this.conversas.length) { this.nova(); }
@@ -419,11 +523,52 @@ class Maestro {
 	/** Um pedido solto, sem ferramentas: edicao em linha, mensagem de commit, completar. */
 	async pedeSo({ sistema: s, texto, modelo, sinal, aoReceber, maximo, esforco = 'low' }) {
 		const { conversa } = require('./nucleo/provedores');
-		const m = await this.acha(modelo);
-		if (!m) { throw new Error('Escolha um provedor e guarde a chave em "Batuta: Chaves e modelos".'); }
+		const m = await this.prepara(await this.acha(modelo) ?? (modelo ? await this.acha() : null));
+		if (!m) { throw new Error('Escolha de onde vem a IA na Central da Batuta, em Contas.'); }
+		if (m.externo) { return this.pedeSoExterno(m, s, texto, sinal, aoReceber); }
 		const r = await conversa({ ...m, sistema: s, mensagens: [{ role: 'user', content: texto }], sinal, aoReceber, maximo, esforco });
+		this.gastou(m.nome, r.uso ?? {});
 		return r.conteudo.filter(b => b.type === 'text').map(b => b.text).join('');
 	}
-	fecha() { for (const c of this.conversas) { this.para(c); } for (const s of this.mcp) { s.para(); } maquina.encerra?.(); }
+	/** Pedido solto pela conta: nenhuma permissao e dada, so o texto interessa. */
+	async pedeSoExterno(m, s, texto, sinal, aoReceber) {
+		const raiz = this.host.raiz; if (!raiz) { throw new Error('Abra uma pasta para usar esta conta, ou escolha outro modelo para este pedido.'); }
+		let o = '';
+		const e = await this.contas.abre(m.conta, raiz, { atualiza: (_i, u) => { if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') { o += u.content.text; aoReceber?.({ tipo: 'texto', texto: u.content.text }); } }, permite: async (_i, p) => { const n = p.options.find(x => x.kind.startsWith('reject')); return { outcome: n ? { outcome: 'selected', optionId: n.optionId } : { outcome: 'cancelled' } }; } });
+		try {
+			const n = await e.sessao(), om = n.configOptions?.find(x => x.category === 'model'); if (m.modelo && om) { await e.ajusta(n.sessionId, om.id, m.modelo).catch(() => { }); }
+			const plano = n.modes?.availableModes?.find(x => /plan|ask|read/i.test(x.id)); if (plano) { await e.modo(n.sessionId, plano.id).catch(() => { }); }
+			await e.manda(n.sessionId, [{ type: 'text', text: `<instructions>\n${s}\nDo not use tools: answer directly.\n</instructions>\n\n${texto}` }], sinal);
+			if (sinal?.aborted) { throw new Error('parado'); } return o;
+		} finally { e.para(); }
+	}
+
+	/* ---- copias separadas e varios modelos na mesma tarefa ---- */
+	async separa(c, titulo) {
+		if (c.copia) { return c; } if (c.trabalhando) { throw new Error('Espere o agente terminar para separar.'); }
+		if (this.mudancas(c).length) { throw new Error('Mantenha ou desfaça as mudanças desta conversa antes de separar.'); }
+		c.copia = await criaCopia(this.host, titulo || c.titulo); c.sessaoExterna = undefined; c.externoAte = 0; this.externos.solta(c.id, true);
+		await this.guarda(); await this.resumo(); return c;
+	}
+	async traz(c) {
+		if (!c.copia || c.trabalhando) { return 0; }
+		await vscode.workspace.saveAll(false); const n = await trazCopia(c.copia);
+		await this.aceita(c); await apagaCopia(c.copia); this.copias.delete(c.copia.pasta); c.copia = undefined; c.sessaoExterna = undefined; c.externoAte = 0; this.externos.solta(c.id, true);
+		c.mensagens.push({ role: 'user', content: [{ type: 'text', text: '<note>Your changes were merged into the main project folder. From now on you work there.</note>' }] });
+		await this.guarda(); await this.resumo(); return n;
+	}
+	/** A mesma tarefa em varios modelos, cada um na sua copia. A pessoa compara e fica com o melhor. */
+	async compara(texto, modelos) {
+		const l = [];
+		for (const m of modelos) { const c = this.nova('Regente', true); c.modelo = m; c.titulo = `${this.nomeDoModelo(m)}: ${texto}`.slice(0, 70); await this.separa(c, `${this.nomeDoModelo(m)}`); l.push(c); }
+		this.atual = l[0].id; await this.resumo(true);
+		return Promise.all(l.map(c => { const t = c.titulo; const p = this.manda(texto, { conversa: c }); setTimeout(() => { c.titulo = t; this.resumo(); }, 300); return p; }));
+	}
+	async renomeia(id, nome) { const c = this.conversa(id); if (c && nome.trim()) { c.titulo = nome.trim().slice(0, 80); await this.guarda(); this.resumo(); } }
+	emTexto(c) {
+		const p = i => i.tipo === 'usuario' ? `## Você\n\n${i.texto}` : i.tipo === 'texto' ? i.texto : i.tipo === 'ferramenta' ? `> ${i.rotulo}: ${i.resumo ?? ''}${i.estado === 'feito' ? '' : ` (${i.estado})`}` : i.tipo === 'pensando' ? '' : `> ${i.texto ?? ''}`;
+		return `# ${c.titulo}\n\n${c.itens.map(p).filter(Boolean).join('\n\n')}\n`;
+	}
+	fecha() { for (const c of this.conversas) { this.para(c); } for (const s of this.mcp) { s.para(); } this.externos.fecha(); this.locais?.fecha(); maquina.encerra?.(); }
 }
-module.exports = { Maestro, MODOS, cfg, FERRAMENTAS };
+module.exports = { Maestro, MODOS, cfg, FERRAMENTAS, nomeBom };

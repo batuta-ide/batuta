@@ -1,0 +1,13 @@
+/* O botão dos agentes na barra de cima mostra o nome, não só o desenho. */
+.monaco-workbench .part.titlebar .action-toolbar-container .action-label.codicon-batuta-agentes {
+	display: flex;
+	align-items: center;
+	width: auto;
+	padding: 0 8px;
+	gap: 5px;
+}
+
+.monaco-workbench .part.titlebar .action-toolbar-container .action-label.codicon-batuta-agentes::after {
+	content: 'Agentes';
+	font: 12px/16px var(--monaco-font, inherit);
+}

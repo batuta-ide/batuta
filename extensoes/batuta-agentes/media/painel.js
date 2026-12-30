@@ -5,11 +5,12 @@
 	const manda = (t, x) => api.postMessage({ t, ...x });
 	const $ = (s, r = document) => r.querySelector(s);
 	const I = {
+		central: 'M2.500 2.500h4.500V7H2.500zM9 2.500h4.500V7H9zM2.500 9H7v4.500H2.500zM9 9h4.500v4.500H9z', skill: 'M3 2.500h8.500L13 4v9.500H3zM5.500 6h5M5.500 8.500h5M5.500 11h3', copia: 'M5.500 5.500h8v8h-8zM10.500 5.500v-3h-8v8h3',
 		mais: 'M8 3v10M3 8h10', enviar: 'M8 13V3M4 7l4-4 4 4', para: 'M4.5 4.500h7v7h-7z', relogio: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 5v3.300l2 1.200', seta: 'M4 6l4 4 4-4', lado: 'M6 4l4 4-4 4', certo: 'M3 8.500l3.200 3L13 4.500', x: 'M4 4l8 8M12 4l-8 8',
 		arquivo: 'M4 2h5l3 3v9H4zM9 2v3h3', ler: 'M2 3.500h5c.6 0 1 .4 1 1V13c0-.6-.4-1-1-1H2zM14 3.500H9c-.6 0-1 .4-1 1V13c0-.6.4-1 1-1h5z', busca: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.700 10.700L14 14', lapis: 'M3 13l.7-2.800L11 3l2 2-7.200 7.300z', term: 'M2 3h12v10H2zM4.500 6l2 2-2 2M8.500 10H11', rede: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM2 8h12M8 2c2 2 2 10 0 12M8 2C6 4 6 12 8 14', equipe: 'M8 2v4M8 6L4 10M8 6l4 4M8 6v4M2.500 10h3v3h-3zM6.500 10h3v3h-3zM10.500 10h3v3h-3z', clipe: 'M11 5.500L6.500 10a1.500 1.500 0 0 1-2-2l5-5a2.500 2.500 0 0 1 3.500 3.500l-5.500 5.500', plug: 'M5 2v3M11 2v3M3.500 5h9v2.500a4.500 4.500 0 0 1-9 0zM8 12v2', volta: 'M5 4L2 7l3 3M2 7h8a4 4 0 0 1 0 8', lista: 'M6 4h8M6 8h8M6 12h8M2 4l.8.8L4.300 3.200M2 8l.8.8 1.500-1.600M2 12l.8.8 1.500-1.600', chave: 'M10 9a3.500 3.500 0 1 0-3.300-2.300L2 11.300V14h2.700v-1.700h1.700V10.600H8L8.700 9.300M11 5h.01', lixo: 'M3 4h10M6 4V2.500h4V4M4.500 4l.5 9.500h6l.5-9.500', repete: 'M13 3v4H9M12.700 7A5 5 0 1 0 13 9.500', cerebro: 'M8 2a4 4 0 0 0-2 7.500V12h4V9.500A4 4 0 0 0 8 2zM6.500 14h3',
 	};
 	const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 16 16" aria-hidden="true"><path d="${I[n]}"/></svg>`;
-	const icDe = { read_file: 'ler', list_files: 'arquivo', search: 'busca', edit_file: 'lapis', write_file: 'lapis', delete_file: 'lixo', run_command: 'term', fetch_url: 'rede', delegate: 'equipe', update_plan: 'lista', diagnostics: 'certo', git_diff: 'ler', ask_user: 'mais' };
+	const icDe = { read_file: 'ler', list_files: 'arquivo', search: 'busca', edit_file: 'lapis', write_file: 'lapis', delete_file: 'lixo', run_command: 'term', fetch_url: 'rede', delegate: 'equipe', update_plan: 'lista', diagnostics: 'certo', git_diff: 'ler', ask_user: 'mais', use_skill: 'skill', remember: 'cerebro', aft: 'term' };
 	const mil = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1000 ? Math.round(n / 1000) + ' mil' : String(n || 0);
 	const quando = t => { const d = (Date.now() - t) / 6e4; return d < 1 ? 'agora' : d < 60 ? `${Math.floor(d)} min` : d < 1440 ? `${Math.floor(d / 60)} h` : new Date(t).toLocaleDateString('pt-BR'); };
 
@@ -17,8 +18,8 @@
 	const nos = new Map(), abertos = new Set();
 
 	$('#app').innerHTML = `
-<header><button id="hist" class="titulo" aria-haspopup="true" title="Conversas"><span></span>${ic('seta')}</button>
-<button id="nova" class="bt" title="Nova conversa" aria-label="Nova conversa">${ic('mais')}</button></header>
+<header><button id="eu" class="bt" hidden></button><button id="hist" class="titulo" aria-haspopup="true" title="Conversas"><span></span>${ic('seta')}</button>
+<button id="cen" class="bt" title="Central: contas, modelos, skills, MCP e GitHub" aria-label="Abrir a Central">${ic('central')}</button><button id="nova" class="bt" title="Nova conversa" aria-label="Nova conversa">${ic('mais')}</button></header>
 <div id="faixa"></div>
 <main id="msgs" tabindex="-1" aria-live="polite"></main>
 <button id="desce" title="Ir para o fim" aria-label="Ir para o fim">${ic('seta')}</button>
@@ -87,8 +88,8 @@
 			case 'texto': return `<div class="tex">${md(i.texto)}</div>`;
 			case 'pensando': return `<div class="pen"><div class="fl" data-abre="${i.id}" tabindex="0" role="button" aria-expanded="${abertos.has(i.id)}">${i.fechado || !fazendo() ? ic('cerebro') : '<span class="gira"></span>'}<span>${i.fechado || !fazendo() ? 'Raciocínio' : 'Pensando'}</span>${i.texto ? ic('lado', 'vira') : ''}</div>${abertos.has(i.id) && i.texto ? `<div class="den">${md(i.texto)}</div>` : ''}</div>`;
 			case 'ferramenta': return ferramenta(i);
-			case 'erro': return `<div class="avi erro"><p>${esc(i.texto)}</p>${i.repetir ? `<button class="b2" data-repete="1">${ic('repete')}Tentar de novo</button>` : ''}</div>`;
-			case 'semchave': return `<div class="avi"><p>${esc(i.texto)}</p><button class="b1" data-cmd="batuta.chaves">Escolher provedor e chave</button></div>`;
+			case 'erro': return `<div class="avi erro"><p>${esc(i.texto)}</p>${i.entrar ? '<button class="b1" data-cmd="batuta.contas">Entrar de novo</button> ' : ''}${i.repetir ? `<button class="b2" data-repete="1">${ic('repete')}Tentar de novo</button>` : ''}</div>`;
+			case 'semchave': return `<div class="avi"><p>${esc(i.texto)}</p><button class="b1" data-cmd="batuta.contas">Conectar uma IA</button></div>`;
 			case 'resumo': return `<div class="avi res"><div class="fl" data-abre="${i.id}" tabindex="0" role="button">${ic('lista')}<span>Conversa resumida para caber no modelo</span>${ic('lado', 'vira')}</div>${abertos.has(i.id) ? `<div class="den">${md(i.texto)}</div>` : ''}</div>`;
 			default: return `<div class="avi"><p>${esc(i.texto ?? '')}</p></div>`;
 		}
@@ -111,7 +112,7 @@
 		const s = [['Entender o projeto', 'Explique como este projeto está organizado e por onde começar.', 'ler'], ['Achar e consertar um defeito', 'Procure defeitos reais neste projeto, comece pelo mais grave, conserte e prove com um teste.', 'busca'], ['Dividir entre agentes', 'Peça ao Explorador e ao Revisor, ao mesmo tempo, um retrato do código e dos riscos. Depois junte tudo em um plano.', 'equipe']];
 		msgs.innerHTML = `<div class="vaz"><svg class="logo" viewBox="0 0 256 256" aria-hidden="true"><path fill-rule="evenodd" d="M58 22a11 11 0 0 1 21.500-4.200L104.300 95A76 76 0 1 1 64 162ZM140 126a14 14 0 0 0-14 14v44a14 14 0 0 0 28 0v-44a14 14 0 0 0-14-14Z"/><rect x="126" y="126" width="28" height="72" rx="14"/></svg>
 <h2>O que vamos fazer?</h2><p>${E?.pasta ? `Os agentes trabalham em <b>${esc(E.pasta)}</b>.` : 'Abra uma pasta para os agentes lerem e mudarem arquivos.'} Cite arquivos com <b>@</b>.</p>
-${E && !E.temChave ? `<button class="b1" data-cmd="batuta.chaves">${ic('chave')}Escolher provedor e chave</button>` : ''}<div class="sug">${(E?.pasta ? s : []).map(([a, b, c]) => `<button data-sug="${esc(b)}">${ic(c)}<span>${esc(a)}</span></button>`).join('')}</div></div>`;
+${E && !E.temChave ? `<div class="ops"><button class="b1" data-cmd="batuta.contas">${ic('chave')}Conectar uma IA</button><button class="b2" data-cmd="batuta.modelos">Ver modelos</button></div>` : ''}<div class="sug">${(E?.pasta ? s : []).map(([a, b, c]) => `<button data-sug="${esc(b)}">${ic(c)}<span>${esc(a)}</span></button>`).join('')}</div></div>`;
 	}
 	const rola = () => { if (fim) { msgs.scrollTop = msgs.scrollHeight; } };
 	msgs.addEventListener('scroll', () => { fim = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60; $('#desce').className = fim ? '' : 'on'; });
@@ -127,22 +128,24 @@ ${E && !E.temChave ? `<button class="b1" data-cmd="batuta.chaves">${ic('chave')}
 		const a = ag();
 		$('#bAgente').innerHTML = `<i class="cor" data-cor="${esc(a.cor)}"></i><span>${esc(a.nome)}</span>`; pinta($('#bAgente')); $('#bAgente').disabled = c.trabalhando;
 		$('#bModo').innerHTML = `<span>${esc(E.modos[c.modo] ?? c.modo)}</span>`;
-		$('#bModelo').innerHTML = `<span>${E.modelo ? esc(E.modelo.split('/').pop()) : 'Escolher modelo'}</span>`; $('#bModelo').title = E.modelo || 'Escolher modelo';
-		$('#bEsf').innerHTML = `<span>${esf[E.esforco] ?? 'Padrão'}</span>`; $('#bEsf').hidden = !/claude/.test(E.modelo);
+		$('#bModelo').innerHTML = `<span>${E.modelo ? esc(E.modeloNome) : 'Escolher modelo'}</span>`; $('#bModelo').title = E.modelo || 'Escolher modelo';
+		$('#bEsf').innerHTML = `<span>${esf[E.esforco] ?? 'Padrão'}</span>`; $('#bEsf').hidden = E.externo || !/claude/.test(E.modelo);
+		const eu = $('#eu'); eu.hidden = !E.eu; if (E.eu && eu.dataset.l !== E.eu.login) { eu.dataset.l = E.eu.login; eu.title = `GitHub: ${E.eu.login}`; eu.setAttribute('aria-label', eu.title); eu.innerHTML = E.eu.foto ? `<img src="${esc(E.eu.foto)}" alt="">` : esc(E.eu.login[0].toUpperCase()); }
 		const tem = txt.value.trim() || anexos.length;
 		$('#env').innerHTML = ic(c.trabalhando && !tem ? 'para' : 'enviar'); $('#env').title = c.trabalhando && !tem ? 'Parar (Esc)' : c.trabalhando ? 'Mandar para a fila' : 'Enviar (Enter)'; $('#env').setAttribute('aria-label', $('#env').title); $('#env').classList.toggle('pare', !!c.trabalhando && !tem);
 		txt.placeholder = c.trabalhando ? 'Escreva: entra no próximo passo' : c.modo === 'agente' ? 'Peça uma mudança. @ cita um arquivo, / abre comandos' : c.modo === 'planejar' ? 'Peça um plano. Nada será mudado' : 'Pergunte sobre o código. Nada será mudado';
 		const f = [];
 		if (!E.confia) { f.push(`<p>Pasta no modo restrito: sem comandos, sem MCP e sem os agentes do projeto. <a href="#" data-confia="1">Confiar na pasta</a></p>`); }
 		if (E.erroAgentes) { f.push(`<p class="erro">${esc(E.erroAgentes)}</p>`); }
+		if (c.copia) { f.push(`<p>Trabalha numa cópia separada. <a href="#" data-cmd="batuta.trazer">Trazer para o projeto</a> <a href="#" data-cmd="batuta.abrirCopia">Abrir a cópia</a></p>`); }
 		if (E.mcpEspera) { f.push(`<p>O projeto tem servidores MCP desligados. <a href="#" data-cmd="batuta.mcp">Ver e ligar</a></p>`); }
 		for (const m of E.mcp.filter(x => x.estado === 'erro')) { f.push(`<p class="erro">MCP ${esc(m.nome)}: ${esc(m.erro.slice(0, 160))}</p>`); }
 		$('#faixa').innerHTML = f.join('');
 		plano(c.plano); mudancas(c.mudancas); uso(c.uso);
 	}
 	function uso(u) {
-		const c = E.conversa, p = Math.min(100, Math.round((u.contexto || 0) / (E.limite || 150000) * 100));
-		$('#uso').innerHTML = `<span class="ps">${c.trabalhando ? `<span class="gira"></span>${esc(c.passo || 'Trabalhando')}` : { perguntar: 'Pergunta antes de editar e de rodar comandos', editar: 'Edita sozinho, pergunta antes de rodar comandos', tudo: 'Edita e roda sozinho' }[E.aprovacao] ?? ''}</span>${u.entrada ? `<span title="Tokens que entraram e saíram nesta conversa, e quanto da memória do modelo ela ocupa">${mil(u.entrada)} / ${mil(u.saida)} · ${p}%</span>` : ''}`;
+		const c = E.conversa, p = Math.min(100, Math.round((u.contexto || 0) / (u.tamanho || E.limite || 150000) * 100));
+		$('#uso').innerHTML = `<span class="ps">${c.trabalhando ? `<span class="gira"></span>${esc(c.passo || 'Trabalhando')}` : { perguntar: 'Pergunta antes de editar e de rodar comandos', editar: 'Edita sozinho, pergunta antes de rodar comandos', tudo: 'Edita e roda sozinho' }[E.aprovacao] ?? ''}</span>${u.entrada || u.contexto ? `<span title="Tokens que entraram e saíram nesta conversa, e quanto da memória do modelo ela ocupa">${u.entrada ? `${mil(u.entrada)} / ${mil(u.saida)} · ` : ''}${p}%</span>` : ''}`;
 	}
 	function plano(p) {
 		if (!p?.length) { $('#plano').innerHTML = ''; return; }
@@ -165,7 +168,8 @@ ${E && !E.temChave ? `<button class="b1" data-cmd="batuta.chaves">${ic('chave')}
 	function envia() {
 		const t = txt.value.trim();
 		if (!t && !anexos.length) { if (fazendo()) { manda('para'); } return; }
-		if (t === '/nova') { txt.value = ''; cresce(); manda('nova'); return; }
+		const so = { '/nova': ['nova'], '/compactar': ['comando', { nome: 'batuta.compactar' }], '/comparar': ['comando', { nome: 'batuta.comparar' }], '/separar': ['separa'], '/trazer': ['traz'], '/exportar': ['comando', { nome: 'batuta.exportar' }], '/modelo': ['comando', { nome: 'batuta.modelo' }], '/central': ['comando', { nome: 'batuta.central' }] }[t];
+		if (so) { txt.value = ''; cresce(); guarda(); fechaLista(); manda(...so); return; }
 		manda('manda', { texto: t, anexos, c: E.conversa.id });
 		txt.value = ''; anexos = []; verAnexos(); cresce(); fechaLista(); fim = true; guarda();
 	}
@@ -182,27 +186,27 @@ ${E && !E.temChave ? `<button class="b1" data-cmd="batuta.chaves">${ic('chave')}
 		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); envia(); }
 		else if (e.key === 'Escape' && fazendo()) { manda('para'); }
 	};
-	const COMANDOS = [['/nova', 'Começar outra conversa'], ['/compactar', 'Resumir a conversa para liberar espaço'], ['/revisar', 'Revisar as mudanças do Git'], ['/testes', 'Escrever testes para o arquivo aberto'], ['/explicar', 'Explicar o arquivo aberto'], ['/documentar', 'Documentar o arquivo aberto']];
+	const COMANDOS = [['/nova', 'Começar outra conversa'], ['/compactar', 'Resumir a conversa para liberar espaço'], ['/revisar', 'Revisar as mudanças do Git'], ['/testes', 'Escrever testes para o arquivo aberto'], ['/explicar', 'Explicar o arquivo aberto'], ['/documentar', 'Documentar o arquivo aberto'], ['/comparar', 'A mesma tarefa em vários modelos'], ['/separar', 'Trabalhar numa cópia separada do projeto'], ['/trazer', 'Trazer a cópia para o projeto'], ['/exportar', 'Abrir a conversa em Markdown'], ['/modelo', 'Trocar o modelo'], ['/central', 'Contas, modelos, skills, MCP e GitHub']];
 	const TEXTOS = { '/revisar': 'Revise as mudanças ainda não commitadas no Git. Procure defeitos reais e diga como provar cada um. Não edite nada.', '/testes': 'Escreva testes para o arquivo que está aberto no editor, com a ferramenta de testes que o projeto já usa, e rode.', '/explicar': 'Explique o arquivo que está aberto no editor: o que faz, quem usa e o que merece cuidado.', '/documentar': 'Documente o arquivo que está aberto no editor, no estilo do projeto, sem mudar o comportamento.' };
 	function procura() {
 		const antes = txt.value.slice(0, txt.selectionStart);
-		const a = /(?:^|\s)@([^\s@]*)$/.exec(antes), b = /^\/(\w*)$/.exec(antes);
+		const a = /(?:^|\s)@([^\s@]*)$/.exec(antes), b = /^\/([\w-]*)$/.exec(antes);
 		if (a) { lista = { tipo: '@', ini: antes.length - a[1].length - 1, q: a[1], l: [], n: 0 }; manda('procura', { texto: a[1] }); }
-		else if (b) { lista = { tipo: '/', ini: 0, l: COMANDOS.filter(c => c[0].startsWith(antes)), n: 0 }; verLista(); }
+		else if (b) { lista = { tipo: '/', ini: 0, l: [...COMANDOS, ...(E?.atalhos ?? []).filter(x => !COMANDOS.some(c => c[0] === x[0]))].filter(c => c[0].startsWith(antes)), n: 0 }; verLista(); }
 		else { fechaLista(); }
 	}
 	function verLista() {
 		if (!lista?.l.length) { fechaLista(true); return; }
 		let n = $('#lista'); if (!n) { n = document.createElement('div'); n.id = 'lista'; $('#caixa').appendChild(n); }
-		n.innerHTML = lista.l.map((x, i) => `<div class="op ${i === lista.n ? 'on' : ''}" data-n="${i}">${lista.tipo === '@' ? `<span class="ot">${esc(x.split('/').pop())}<em>${esc(x.split('/').slice(0, -1).join('/'))}</em></span>` : `<span class="ot">${esc(x[0])}<em>${esc(x[1])}</em></span>`}</div>`).join('');
+		n.innerHTML = lista.l.map((x, i) => `<div class="op ${i === lista.n ? 'on' : ''}" data-n="${i}">${x.nome ? `<span class="ot">@${esc(x.nome)}<em>${esc(x.sub)}</em></span>` : lista.tipo === '@' && x.endsWith('/') ? `<span class="ot">${esc(x)}<em>pasta</em></span>` : lista.tipo === '@' ? `<span class="ot">${esc(x.split('/').pop())}<em>${esc(x.split('/').slice(0, -1).join('/'))}</em></span>` : `<span class="ot">${esc(x[0])}<em>${esc(x[1])}</em></span>`}</div>`).join('');
 		n.onmousedown = e => { const o = e.target.closest('.op'); if (o) { e.preventDefault(); escolheItem(+o.dataset.n); } };
 	}
 	function escolheItem(i) {
 		const x = lista.l[i], fimSel = txt.selectionStart;
-		const novo = lista.tipo === '@' ? `@${x} ` : TEXTOS[x[0]] ?? x[0];
+		const novo = lista.tipo === '@' ? `@${x.nome ?? x} ` : TEXTOS[x[0]] ?? (COMANDOS.some(c => c[0] === x[0]) ? x[0] : x[0] + ' ');
 		txt.value = txt.value.slice(0, lista.ini) + novo + txt.value.slice(fimSel);
 		txt.selectionStart = txt.selectionEnd = lista.ini + novo.length; fechaLista(); cresce(); topo(); txt.focus(); guarda();
-		if (lista === null && x[0] === '/nova') { envia(); }
+		if (lista === null && COMANDOS.some(c => c[0] === x[0]) && !TEXTOS[x[0]]) { envia(); }
 	}
 	function fechaLista(so) { $('#lista')?.remove(); if (!so) { lista = null; } }
 	txt.onpaste = e => { for (const f of e.clipboardData.files) { if (/^image\/(png|jpeg|gif|webp)$/.test(f.type)) { e.preventDefault(); imagem(f); } } };
@@ -221,8 +225,9 @@ ${E && !E.temChave ? `<button class="b1" data-cmd="batuta.chaves">${ic('chave')}
 
 	/* ---------- botoes ---------- */
 	$('#nova').onclick = () => { manda('nova'); txt.focus(); };
-	$('#hist').onclick = e => abreMenu(e.currentTarget, E.conversas.filter(c => !c.vazia || c.id === E.atual).map(c => ({ texto: c.titulo, sub: `${c.agente}, ${c.espera ? 'espera você' : c.trabalhando ? 'trabalhando' : quando(c.quando)}`, marcado: c.id === E.atual, faz: () => manda('troca', { id: c.id }), apaga: () => manda('apaga', { id: c.id }) })));
-	$('#bAgente').onclick = e => abreMenu(e.currentTarget, [...E.agentes.map(a => ({ texto: a.nome, cor: a.cor, sub: a.descricao, marcado: a.nome === E.conversa.agente, faz: () => manda('agente', { nome: a.nome }) })), { risco: 1 }, { texto: 'Criar ou editar agentes', faz: () => manda('comando', { nome: 'batuta.agentes' }) }], true);
+	$('#cen').onclick = () => manda('comando', { nome: 'batuta.central' }); $('#eu').onclick = () => manda('comando', { nome: 'batuta.github' });
+	$('#hist').onclick = e => abreMenu(e.currentTarget, E.conversas.filter(c => !c.vazia || c.id === E.atual).map(c => ({ texto: c.titulo, sub: `${c.agente}, ${c.espera ? 'espera você' : c.trabalhando ? 'trabalhando' : quando(c.quando)}${c.copia ? ', cópia separada' : ''}`, marcado: c.id === E.atual, faz: () => manda('troca', { id: c.id }), apaga: () => manda('apaga', { id: c.id }) })));
+	$('#bAgente').onclick = e => abreMenu(e.currentTarget, [...E.agentes.map(a => ({ texto: a.nome, cor: a.cor, sub: a.descricao, marcado: a.nome === E.conversa.agente, faz: () => manda('agente', { nome: a.nome }) })), { risco: 1 }, { texto: 'Criar ou editar agentes', faz: () => manda('comando', { nome: 'batuta.agentes' }) }, ...(E.podeCopiar ? [{ texto: 'Comparar modelos na mesma tarefa', faz: () => manda('comando', { nome: 'batuta.comparar' }) }] : [])], true);
 	$('#bModo').onclick = e => abreMenu(e.currentTarget, [['agente', 'Lê, muda arquivos e roda comandos'], ['planejar', 'Só lê, e entrega um plano'], ['perguntar', 'Só lê, e responde']].map(([m, s]) => ({ texto: E.modos[m], sub: s, marcado: m === E.conversa.modo, faz: () => manda('modo', { modo: m }) })), true);
 	$('#bEsf').onclick = e => abreMenu(e.currentTarget, Object.entries(esf).map(([k, v]) => ({ texto: v, sub: { padrao: 'O que o modelo já usa', low: 'Mais rápido e barato', max: 'Pensa o máximo, gasta mais' }[k], marcado: k === E.esforco, faz: () => manda('esforco', { valor: k }) })), true);
 	$('#bModelo').onclick = () => manda('comando', { nome: 'batuta.modelo' });

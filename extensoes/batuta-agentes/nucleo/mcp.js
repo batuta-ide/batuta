@@ -12,7 +12,7 @@ class ServidorMcp {
 				if (!this.maquina?.processoMcp) { throw new Error('esta versão não roda programas locais'); }
 				this.p = this.maquina.processoMcp(this.raiz, this.cfg, { aoLer: m => this.chegou(m), aoFim: x => this.caiu(x) });
 			}
-			await this.pede('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'batuta', version: '1.0.0' } }, 60000);
+			await this.pede('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'batuta', version: '1.0.0' } }, /mcp-remote/.test(String(this.cfg.args)) ? 300000 : 60000);
 			await this.avisa('notifications/initialized');
 			let cursor;
 			this.ferramentas = [];
@@ -44,6 +44,7 @@ class ServidorMcp {
 		if (!this.cfg.url) { this.p.envia(m); return; }
 		const r = await fetch(this.cfg.url, { method: 'POST', signal: sinal, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18', ...(this.sessao ? { 'mcp-session-id': this.sessao } : {}), ...(this.cfg.headers ?? {}) }, body: JSON.stringify(m) });
 		this.sessao = r.headers.get('mcp-session-id') ?? this.sessao;
+		if (r.status === 401) { this.pedeEntrar = true; throw new Error('pede login'); }
 		if (!r.ok) { throw new Error(`o servidor respondeu ${r.status}`); }
 		if ((r.headers.get('content-type') ?? '').includes('event-stream')) { for await (const e of eventos(r.body)) { this.chegou(JSON.parse(e.dados)); if (!this.espera.has(m.id)) { break; } } }
 		else { const t = await r.text(); if (t) { const j = JSON.parse(t); (Array.isArray(j) ? j : [j]).forEach(x => this.chegou(x)); } }

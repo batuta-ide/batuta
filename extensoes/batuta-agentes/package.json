@@ -2,7 +2,7 @@
 	"name": "batuta-agentes",
 	"displayName": "Batuta: agentes",
 	"description": "Agentes de IA que leem, escrevem, testam e revisam o seu projeto",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"publisher": "batuta",
 	"license": "MIT",
 	"private": true,
@@ -119,7 +119,7 @@
 			},
 			{
 				"command": "batuta.chaves",
-				"title": "Provedores e chaves",
+				"title": "Contas e chaves",
 				"category": "Batuta",
 				"icon": "$(key)"
 			},
@@ -162,6 +162,108 @@
 			{
 				"command": "batuta.linha.ajustar",
 				"title": "Ajustar o pedido da edição",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.central",
+				"title": "Central: contas, modelos, skills, MCP e GitHub",
+				"category": "Batuta",
+				"icon": "$(layout)"
+			},
+			{
+				"command": "batuta.contas",
+				"title": "Conectar contas de IA",
+				"category": "Batuta",
+				"icon": "$(account)"
+			},
+			{
+				"command": "batuta.modelos",
+				"title": "Baixar e gerenciar modelos",
+				"category": "Batuta",
+				"icon": "$(cloud-download)"
+			},
+			{
+				"command": "batuta.skills",
+				"title": "Skills e comandos",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.telaCheia",
+				"title": "Agentes em tela cheia",
+				"category": "Batuta",
+				"icon": "$(multiple-windows)"
+			},
+			{
+				"command": "batuta.comparar",
+				"title": "Comparar modelos na mesma tarefa",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.separar",
+				"title": "Trabalhar numa cópia separada do projeto",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.trazer",
+				"title": "Trazer a cópia separada para o projeto",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.abrirCopia",
+				"title": "Abrir a cópia separada em outra janela",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.renomear",
+				"title": "Renomear a conversa",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.exportar",
+				"title": "Abrir a conversa em Markdown",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.github",
+				"title": "GitHub: conta e repositórios",
+				"category": "Batuta",
+				"icon": "$(github)"
+			},
+			{
+				"command": "batuta.salvarNoGitHub",
+				"title": "Salvar o projeto no GitHub",
+				"category": "Batuta",
+				"icon": "$(cloud-upload)"
+			},
+			{
+				"command": "batuta.copiar",
+				"title": "Guardar cópia das configurações no GitHub",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.restaurar",
+				"title": "Trazer a cópia das configurações",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.aftNovo",
+				"title": "Novo projeto em Aft",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.aftRodar",
+				"title": "Rodar este arquivo Aft",
+				"category": "Batuta",
+				"icon": "$(play)"
+			},
+			{
+				"command": "batuta.aftPedir",
+				"title": "Pedir código em Aft aos agentes",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.primeirosPassos",
+				"title": "Primeiros passos",
 				"category": "Batuta"
 			}
 		],
@@ -215,6 +317,36 @@
 					"command": "batuta.registro",
 					"when": "view == batuta.painel",
 					"group": "9"
+				},
+				{
+					"command": "batuta.telaCheia",
+					"when": "view == batuta.painel",
+					"group": "navigation@8"
+				},
+				{
+					"command": "batuta.renomear",
+					"when": "view == batuta.painel",
+					"group": "0@1"
+				},
+				{
+					"command": "batuta.exportar",
+					"when": "view == batuta.painel",
+					"group": "0@2"
+				},
+				{
+					"command": "batuta.separar",
+					"when": "view == batuta.painel && !isWeb",
+					"group": "0@3"
+				},
+				{
+					"command": "batuta.comparar",
+					"when": "view == batuta.painel && !isWeb",
+					"group": "0@4"
+				},
+				{
+					"command": "batuta.central",
+					"when": "view == batuta.painel",
+					"group": "1@0"
 				}
 			],
 			"editor/context": [
@@ -264,6 +396,11 @@
 					"command": "batuta.mensagemDeCommit",
 					"when": "scmProvider == git",
 					"group": "navigation@-1"
+				},
+				{
+					"command": "batuta.salvarNoGitHub",
+					"when": "scmProvider == git",
+					"group": "navigation@-2"
 				}
 			],
 			"commandPalette": [
@@ -286,6 +423,38 @@
 				{
 					"command": "batuta.anexarTerminal",
 					"when": "false"
+				},
+				{
+					"command": "batuta.comparar",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.separar",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trazer",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.abrirCopia",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.salvarNoGitHub",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.aftNovo",
+					"when": "batuta.aft"
+				},
+				{
+					"command": "batuta.aftRodar",
+					"when": "batuta.aft"
+				},
+				{
+					"command": "batuta.aftPedir",
+					"when": "batuta.aft"
 				}
 			]
 		},
@@ -329,6 +498,22 @@
 				"key": "ctrl+n",
 				"mac": "cmd+n",
 				"when": "focusedView == batuta.painel"
+			},
+			{
+				"command": "batuta.telaCheia",
+				"key": "ctrl+alt+m",
+				"mac": "ctrl+cmd+m"
+			},
+			{
+				"command": "batuta.central",
+				"key": "ctrl+alt+b",
+				"mac": "ctrl+cmd+b"
+			},
+			{
+				"command": "batuta.nova",
+				"key": "ctrl+l",
+				"mac": "cmd+l",
+				"when": "editorIsOpen == false || focusedView == batuta.painel"
 			}
 		],
 		"configuration": [
@@ -339,7 +524,7 @@
 					"batuta.modelo": {
 						"type": "string",
 						"default": "",
-						"markdownDescription": "Modelo dos agentes, no formato `provedor/modelo`, por exemplo `anthropic/claude-opus-5-6` ou `ollama/qwen3-coder`. Vazio usa o que você escolheu no painel.",
+						"markdownDescription": "Modelo dos agentes, no formato `provedor/modelo`, por exemplo `anthropic/claude-opus-5-6`, `local/nome-do-modelo` ou `conta/claude-acp`. Vazio usa o que você escolheu na Central.",
 						"scope": "application"
 					},
 					"batuta.esforco": {
@@ -640,12 +825,110 @@
 						"markdownDescription": "Faz Ctrl+Shift+L (Cmd+Shift+L) pôr a seleção na conversa. Desligado, o atalho continua sendo o do VS Code: selecionar todas as ocorrências."
 					}
 				}
+			},
+			{
+				"title": "Modelos locais",
+				"order": 4,
+				"properties": {
+					"batuta.locais.pasta": {
+						"type": "string",
+						"default": "",
+						"scope": "machine",
+						"markdownDescription": "Pasta dos modelos baixados. Vazio usa a pasta de dados da Batuta. Vale depois de reiniciar."
+					},
+					"batuta.locais.contexto": {
+						"type": "integer",
+						"default": 0,
+						"minimum": 0,
+						"maximum": 1048576,
+						"scope": "machine",
+						"markdownDescription": "Tamanho da conversa que o modelo enxerga, em tokens. 0 ajusta sozinho à memória livre."
+					},
+					"batuta.locais.minutosParado": {
+						"type": "integer",
+						"default": 10,
+						"minimum": 1,
+						"maximum": 1440,
+						"scope": "machine",
+						"markdownDescription": "Depois de quantos minutos sem uso o modelo sai da memória."
+					},
+					"batuta.locais.simultaneos": {
+						"type": "integer",
+						"default": 1,
+						"minimum": 1,
+						"maximum": 8,
+						"scope": "machine",
+						"markdownDescription": "Quantos modelos podem ficar na memória ao mesmo tempo."
+					},
+					"batuta.locais.placaDeVideo": {
+						"type": "string",
+						"enum": [
+							"automatico",
+							"vulkan"
+						],
+						"enumDescriptions": [
+							"No Mac usa a placa da Apple; nos outros, o processador",
+							"Usa a placa de vídeo pelo Vulkan, no Windows e no Linux. Reinstale o motor depois de mudar"
+						],
+						"default": "automatico",
+						"scope": "machine",
+						"markdownDescription": "Como o motor usa a placa de vídeo."
+					},
+					"batuta.locais.argumentos": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"default": [],
+						"scope": "machine",
+						"markdownDescription": "Argumentos a mais para o `llama-server`."
+					}
+				}
+			},
+			{
+				"title": "GitHub e skills",
+				"order": 5,
+				"properties": {
+					"batuta.copia.automatica": {
+						"type": "boolean",
+						"default": false,
+						"scope": "application",
+						"markdownDescription": "Guarda uma cópia das configurações no seu repositório privado `batuta-backup`, uma vez por dia."
+					},
+					"batuta.copia.conversas": {
+						"type": "boolean",
+						"default": false,
+						"scope": "application",
+						"markdownDescription": "Inclui o texto das conversas na cópia. Ele pode ter partes do seu código."
+					},
+					"batuta.skills.deOutrosEditores": {
+						"type": "boolean",
+						"default": true,
+						"markdownDescription": "Usa também as skills, os comandos e os agentes das pastas `.claude`, `.cursor`, `.agents` e `.codex`."
+					},
+					"batuta.ganchos": {
+						"type": "object",
+						"default": {},
+						"scope": "application",
+						"properties": {
+							"depoisDeEditar": {
+								"type": "string",
+								"description": "Roda depois de cada arquivo mudado. {arquivo} vira o caminho dele."
+							},
+							"aoTerminar": {
+								"type": "string",
+								"description": "Roda quando o agente diz que terminou. Se falhar, ele recebe o erro e conserta."
+							}
+						},
+						"additionalProperties": false,
+						"markdownDescription": "Comandos que rodam sozinhos. Exemplo: `{ \"depoisDeEditar\": \"npx prettier --write {arquivo}\", \"aoTerminar\": \"npm test\" }`"
+					}
+				}
 			}
 		],
 		"configurationDefaults": {
 			"chat.disableAIFeatures": true,
-			"workbench.welcomePage.extraAnnouncements": false,
-			"workbench.secondarySideBar.defaultVisibility": "visible"
+			"window.commandCenter": true
 		},
 		"languages": [
 			{
@@ -669,17 +952,18 @@
 			{
 				"id": "comeco",
 				"title": "Comece com a Batuta",
-				"description": "Quatro passos para os agentes trabalharem no seu projeto.",
+				"description": "Cinco passos para os agentes trabalharem no seu projeto.",
 				"steps": [
 					{
 						"id": "chave",
 						"title": "Escolha de onde vem a IA",
-						"description": "Use a chave que você já tem, de dez provedores, ou um modelo do seu computador com Ollama ou LM Studio. A chave fica no cofre do sistema.\n[Escolher provedor](command:batuta.chaves)",
+						"description": "Entre com a conta que você já tem (Claude, ChatGPT, Gemini, Grok), cole a chave de um dos provedores, ou baixe um modelo que roda neste computador.\n[Conectar uma IA](command:batuta.contas)\n[Baixar um modelo](command:batuta.modelos)",
 						"media": {
 							"markdown": "media/comeco-chave.md"
 						},
 						"completionEvents": [
-							"onCommand:batuta.chaves"
+							"onCommand:batuta.contas",
+							"onCommand:batuta.modelos"
 						]
 					},
 					{
@@ -713,6 +997,17 @@
 						},
 						"completionEvents": [
 							"onCommand:batuta.regras"
+						]
+					},
+					{
+						"id": "github",
+						"title": "Traga os seus projetos",
+						"description": "Conecte o GitHub para baixar repositórios, salvar projetos com um clique e guardar as configurações.\n[Conectar o GitHub](command:batuta.github)",
+						"media": {
+							"markdown": "media/comeco-github.md"
+						},
+						"completionEvents": [
+							"onCommand:batuta.github"
 						]
 					}
 				]

@@ -11,5 +11,5 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: node --test testes/agente.test.mjs testes/markdown.test.mjs
+      - run: node --test testes/agente.test.mjs testes/markdown.test.mjs testes/novos.test.mjs
         working-directory: extensoes/batuta-agentes
