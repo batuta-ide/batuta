@@ -15,9 +15,10 @@ fi
 
 
 for i in {1..5}; do
-  TAG=$( curl --retry 12 --retry-delay 30 "https://api.github.com/repos/cli/cli/releases/latest" 2>/dev/null | jq --raw-output '.tag_name' )
+  # pelo redirecionamento do site: a API tem limite por endereco, e as maquinas do Actions dividem o mesmo
+  TAG=$( curl -fsSI --retry 5 "https://github.com/cli/cli/releases/latest" | tr -d '\r' | sed -n 's|^[Ll]ocation: .*/tag/||p' ) || TAG=""
 
-  if [[ $? == 0 && "${TAG}" != "null" ]]; then
+  if [[ "${TAG}" == v* ]]; then
     break
   fi
 
