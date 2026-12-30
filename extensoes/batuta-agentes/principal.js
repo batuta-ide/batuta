@@ -173,6 +173,8 @@ async function activate(ctx) {
 	maestro.atualizaModelos().catch(() => { });
 	// Na primeira vez, mostra a casa.
 	if (!ctx.globalState.get('jaAbriu') && ctx.extensionMode !== vscode.ExtensionMode.Test) { await ctx.globalState.update('jaAbriu', true); setTimeout(() => vscode.commands.executeCommand('workbench.action.openWalkthrough', 'batuta.batuta-agentes#comeco', false), 800); }
+	// O idioma do sistema so e lido quando o programa abre: na primeira vez ele ainda esta em ingles.
+	if (vscode.env.language === 'en' && /^pt/i.test(Intl.DateTimeFormat().resolvedOptions().locale) && !ctx.globalState.get('falouIdioma') && maquina.existe) { await ctx.globalState.update('falouIdioma', true); vscode.window.showInformationMessage('A interface fica em português na próxima vez que você abrir a Batuta.'); }
 	return { maestro, host, painel, linha };
 }
 module.exports = { activate, deactivate() { } };

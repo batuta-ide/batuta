@@ -1,0 +1,12 @@
+// Gera as paginas de configuracoes e atalhos a partir do package.json da extensao: a documentacao nunca fica atras do codigo.
+import fs from 'node:fs'; import path from 'node:path';
+const r = path.join(import.meta.dirname, '..'), p = JSON.parse(fs.readFileSync(path.join(r, 'extensoes/batuta-agentes/package.json'))).contributes;
+const v = x => typeof x === 'string' ? (x ? `"${x}"` : 'vazio') : Array.isArray(x) ? (x.length ? `${x.length} itens` : 'vazio') : typeof x === 'object' ? 'vazio' : String(x);
+let c = '# Configurações\n\nTudo é JSON. Abra com **Preferências: Abrir as Configurações do Usuário (JSON)** ou pela tela de configurações, procurando por `batuta`. As configurações do VS Code continuam valendo.\n';
+for (const s of p.configuration) { c += `\n## ${s.title}\n\n| Configuração | Padrão | O que faz |\n|---|---|---|\n`; for (const [k, d] of Object.entries(s.properties)) { c += `| \`${k}\` | ${v(d.default)} | ${d.markdownDescription.replace(/\|/g, '\\|')}${d.enum ? ` Valores: ${d.enum.map(e => `\`${e}\``).join(', ')}.` : ''} |\n`; } }
+c += '\n## Exemplo\n\n```jsonc\n{\n\t"batuta.modelo": "anthropic/claude-opus-5-6",\n\t"batuta.aprovacao.modo": "editar",\n\t"batuta.aprovacao.comandosPermitidos": ["npm test", "npm run lint", "git status", "git diff"],\n\t"batuta.agentes.simultaneos": 4,\n\t"batuta.completar.ligado": true,\n\t"batuta.completar.modelo": "anthropic/claude-haiku-5-5"\n}\n```\n';
+fs.writeFileSync(path.join(import.meta.dirname, 'guia/09-configuracoes.md'), c);
+const nome = Object.fromEntries(p.commands.map(x => [x.command, x.title])), t = k => k.split('+').map(x => ({ ctrl: 'Ctrl', cmd: 'Cmd', shift: 'Shift', alt: 'Alt', enter: 'Enter', escape: 'Esc' })[x] ?? x.toUpperCase()).join('+');
+let a = '# Atalhos e comandos\n\nOs atalhos do VS Code são os mesmos. Estes são os da Batuta:\n\n| Atalho | No Mac | O que faz |\n|---|---|---|\n' + p.keybindings.map(k => `| \`${t(k.key)}\` | \`${t(k.mac ?? k.key)}\` | ${nome[k.command]}${/focusedView/.test(k.when ?? '') ? ', com o painel em foco' : /atalhoDeSelecao/.test(k.when ?? '') ? ', se `batuta.atalhoDeSelecao` estiver ligado' : ''} |\n`).join('');
+a += '\n## Comandos\n\nAbra a paleta com `Ctrl+Shift+P` (`Cmd+Shift+P`) e escreva `Batuta`.\n\n' + p.commands.filter(x => !/linha\.|anexarTerminal/.test(x.command)).map(x => `- ${x.title}\n`).join('');
+fs.writeFileSync(path.join(import.meta.dirname, 'guia/10-atalhos.md'), a);

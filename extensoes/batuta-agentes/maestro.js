@@ -171,6 +171,7 @@ class Maestro {
 		if (c.trabalhando) { c.fila.push({ partes, item }); this.poe(c, { ...item, naFila: true }); this.resumo(); return; }
 		if (!c.itens.length) { c.titulo = texto.split('\n')[0].slice(0, 60) || anexos[0]?.nome || 'Conversa'; }
 		const volta = { item: item.id, mensagens: c.mensagens.length, arquivos: {} };
+		c.plano = [];
 		c.voltas.push(volta);
 		c.mensagens.push({ role: 'user', content: partes });
 		this.poe(c, item);
