@@ -13,7 +13,12 @@ RAIZ="${1:-.}"
 EXT="$( find "${RAIZ}"/VSCode-* -type d -path '*/extensions/batuta-agentes' -not -path '*/node_modules/*' | head -n 1 )"
 [[ -n "${EXT}" ]] || { echo "Não achei a extensão dos agentes no pacote" >&2; exit 1; }
 mkdir -p "${EXT}/motor"
-curl -fsSL --retry 5 --retry-all-errors -o "${EXT}/motor/${ARQ}" "https://github.com/estevam5s/aft-language/releases/download/v${VERSAO}/${ARQ}"
+# sem --retry-all-errors: o curl da maquina de Linux (7.68) nao conhece
+for i in 1 2 3 4 5; do
+  curl -fsSL --retry 3 -o "${EXT}/motor/${ARQ}" "https://github.com/estevam5s/aft-language/releases/download/v${VERSAO}/${ARQ}" && break
+  [[ $i == 5 ]] && { echo "Não consegui baixar a Aft" >&2; exit 1; }
+  sleep $((i * 10))
+done
 if command -v sha256sum >/dev/null; then TEM="$( sha256sum "${EXT}/motor/${ARQ}" | cut -d' ' -f1 )"; else TEM="$( shasum -a 256 "${EXT}/motor/${ARQ}" | cut -d' ' -f1 )"; fi
 [[ "${TEM}" == "${SOMA}" ]] || { echo "A soma da Aft não confere" >&2; exit 1; }
 printf '{"versao":"%s","arquivo":"%s"}\n' "${VERSAO}" "${ARQ}" > "${EXT}/motor/aft.json"
