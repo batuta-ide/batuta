@@ -1,0 +1,34 @@
+name: Abrir o aplicativo
+on: { workflow_dispatch: { inputs: { versao: { description: "Versão já publicada", required: true } } } }
+permissions: { contents: read }
+jobs:
+  abrir:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, padrao: "Batuta-win32-x64-*.zip" }
+          - { os: ubuntu-latest, padrao: "Batuta-linux-x64-*.tar.gz" }
+          - { os: macos-latest, padrao: "Batuta-darwin-arm64-*.zip" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: |
+          npm install --no-save --prefix provas playwright-core
+          gh release download "${{ inputs.versao }}" -R "$GITHUB_REPOSITORY" -p "${{ matrix.padrao }}" -D baixa && mkdir app
+          case "$RUNNER_OS" in Windows) 7z x -oapp baixa/*.zip > /dev/null ;; macOS) ditto -x -k baixa/*.zip app ;; Linux) tar xzf baixa/*.tar.gz -C app ;; esac; ls app
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          case "$RUNNER_OS" in
+            Windows) PROG="$(cygpath -w "$PWD/app/Batuta.exe")" node provas/prova.mjs ;;
+            macOS) PROG="$PWD/app/Batuta.app/Contents/MacOS/Batuta" node provas/prova.mjs ;;
+            Linux) PROG="$(find "$PWD/app" -maxdepth 2 -type f -name batuta -not -path '*/bin/*' | head -1)" xvfb-run -a -s "-screen 0 1440x900x24" node provas/prova.mjs ;;
+          esac
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "fotos-${{ matrix.os }}", path: provas/fotos, retention-days: 3 }
