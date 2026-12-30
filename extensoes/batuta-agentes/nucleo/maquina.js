@@ -92,7 +92,8 @@ async function retrato(raiz, listar) {
 				for (const c of linhas(await git(raiz, ['diff', '--name-only', '-z', '--relative', '--no-renames', base]))) {
 					vistos.add(c); if (eSegredo(c)) { continue; }
 					const depois = await le(c); if (depois === undefined) { continue; }
-					const antes = soltos.has(c) ? soltos.get(c) : await git(raiz, ['cat-file', '--filters', `${base}:./${c}`]).catch(() => null);
+					let antes = soltos.has(c) ? soltos.get(c) : await git(raiz, ['cat-file', '--filters', `${base}:./${c}`]).catch(() => null);
+					if (antes && depois && antes.includes('\r\n') && !depois.includes('\r\n')) { antes = antes.replace(/\r\n/g, '\n'); } // o Git do Windows troca o fim de linha; o arquivo aqui nao usa
 					if (antes !== null && antes.includes('\0')) { continue; }
 					if (antes !== depois) { o.push({ caminho: c, antes, depois }); }
 				}

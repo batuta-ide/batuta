@@ -16,7 +16,7 @@ test('retrato: ve o que um programa de fora mudou, com e sem Git', async t => {
 		const listar = async () => fs.readdirSync(r).filter(x => x !== '.git'), x = await maquina.retrato(r, listar);
 		poe(r, 'a.txt', 'um do agente\n'); fs.rmSync(path.join(r, 'b.txt')); poe(r, 'novo.txt', 'n\n'); poe(r, '.env', 'S=2\n'); poe(r, 'solto.txt', 's2\n');
 		const m = Object.fromEntries((await x.mudou()).map(y => [y.caminho, [y.antes, y.depois]]));
-		assert.deepEqual(m, { 'a.txt': ['um sujo\n', 'um do agente\n'], 'b.txt': ['dois\n', null], 'novo.txt': [null, 'n\n'], 'solto.txt': ['s\n', 's2\n'] }, com ? 'com Git' : 'sem Git');
+		assert.deepEqual(m, { 'a.txt': ['um sujo\n', 'um do agente\n'], 'b.txt': [com && process.platform === 'win32' ? 'dois\r\n' : 'dois\n', null], 'novo.txt': [null, 'n\n'], 'solto.txt': ['s\n', 's2\n'] }, com ? 'com Git' : 'sem Git');
 		if (com) { assert.equal(git(r, 'stash', 'list'), '', 'nao deixa stash'); }
 	}
 });
@@ -45,9 +45,10 @@ else if(m.method==='session/prompt'){const t=m.params.prompt.map(b=>b.text||'').
  fs.writeFileSync('direto.txt','sem avisar');ok({stopReason:'end_turn'})}
 });`;
 async function monta(t, env = {}) {
+	let E; t.after(() => E?.fecha()); // antes de apagar a pasta: no Windows ela fica presa enquanto o programa vive
 	const r = pasta(t); poe(r, 'agente.cjs', AGENTE); poe(r, 'soma.js', 'a-b');
 	const antes = Module._load; Module._load = function (n, ...x) { return n === 'vscode' ? {} : antes.call(this, n, ...x); }; const { Externos } = req('../externo.js'); Module._load = antes;
-	const contas = { abre: (c, raiz, h) => new acp.Externo(c.nome, c.programa, raiz, h).liga(), modelosDe: () => [], guarda() { } }, E = new Externos(contas, { info() { }, warn(x) { assert.fail(x); } }); t.after(() => E.fecha());
+	const contas = { abre: (c, raiz, h) => new acp.Externo(c.nome, c.programa, raiz, h).liga(), modelosDe: () => [], guarda() { } }; E = new Externos(contas, { info() { }, warn(x) { assert.fail(x); } });
 	const host = { raiz: r, ler: async c => fs.existsSync(path.join(r, c)) ? fs.readFileSync(path.join(r, c), 'utf8') : null, escrever: async (c, x) => poe(r, c, x), listar: async () => fs.readdirSync(r) };
 	const itens = [], reg = [], pediu = [], grav = [], corta = new AbortController();
 	const d = { host, conta: { id: 'x', nome: 'Falso', programa: { comando: process.execPath, args: [path.join(r, 'agente.cjs')], env } }, modelo: 'b', sinal: corta.signal, item: i => itens.push(i), delta() { }, muda() { }, fecha() { }, estado() { }, plano() { }, politica: () => ({ modo: 'editar', permitidos: [] }), modo: () => 'agente', contexto: n => n ? [{ type: 'text', text: 'REGRAS' }] : [], grava: async (c, a, b) => { grav.push([c, a, b]); await host.escrever(c, b); }, registra: (...x) => reg.push(x), aprova: async (i, a) => { pediu.push(a); return { sim: false }; }, mcp: [] };
