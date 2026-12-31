@@ -52,7 +52,7 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 |---|---|
 | **11** agentes e **9** skills prontos, e quantos você criar | **25** ferramentas dos agentes, mais as do MCP |
 | **28** origens de IA prontas, **3** delas no seu computador | **54** configurações próprias em JSON |
-| **8** agentes ao mesmo tempo, no máximo | **0** servidores nossos entre você e a IA |
+| **92** integrações prontas e até **8** agentes ao mesmo tempo | **0** servidores nossos entre você e a IA |
 
 ## Agentes
 
@@ -71,6 +71,14 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 | Navegador | usa e testa sites de verdade |
 
 <img src="docs/telas/equipe.webp" alt="Três agentes lendo o projeto ao mesmo tempo" />
+
+## Por dentro da 1.2
+
+| | |
+|---|---|
+| <img src="docs/telas/diferenca.webp" alt="Antes e depois de um arquivo mudado pelo agente" /> Antes e depois, com Manter e Desfazer | <img src="docs/telas/linha.webp" alt="Edição no lugar, com o trecho novo marcado" /> Edição no lugar com `Ctrl+I` |
+| <img src="docs/telas/integracoes.webp" alt="Lista de integrações prontas" /> 92 integrações por assunto | <img src="docs/telas/automacoes.webp" alt="Modelos de automação" /> Automações em português |
+| <img src="docs/telas/jarvis.webp" alt="Configuração do Jarvis e da voz" /> Jarvis e voz | <img src="docs/telas/pronto-claro.webp" alt="Conversa pronta no tema claro" /> Tema claro |
 
 ## Segurança
 
