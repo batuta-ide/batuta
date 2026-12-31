@@ -31,10 +31,10 @@ class Automacoes {
 	async liga(nome, sim) {
 		const a = this.acha(nome), m = this.marca(a), l = this.ctx.globalState.get('automacoesAceitas', []).filter(x => x !== m);
 		if (sim) {
-			if (await vscode.window.showWarningMessage(`Ligar "${nome}"?`, { modal: true, detail: `${this.quando(a)}.\n\n${this.emPassos(a)}\n\nDepois de ligada, ela roda sozinha enquanto este projeto estiver aberto. Se alguém mudar os passos, ela desliga e pede de novo.` }, 'Ligar') !== 'Ligar') { return false; }
+			if (await vscode.window.showWarningMessage(`Ligar "${nome}"?`, { modal: true, detail: `${this.quando(a)}.\n\n${this.emPassos(a)}\n\nDepois de ligada, ela roda sozinha enquanto este projeto estiver aberto. Se alguém mudar os passos, ela desliga e pede de novo.` }, 'Ligar') !== 'Ligar') { DL('recusou'); return false; }
 			l.push(m); await this.anota(nome, { ultima: Date.now(), parou: '' });
 		}
-		await this.ctx.globalState.update('automacoesAceitas', l.slice(-300)); this.mudou.fire(); return true;
+		const ve = q => DL('ve', q, JSON.stringify(this.ctx.globalState.get('automacoesAceitas'))?.length, this.ligada(a), 'marca', this.marca(a) === m, Object.keys(Object.fromEntries(this.ctx.globalState.keys().map(k => [k, 1]))).join()); for (const q of [0, 1, 5, 20, 100, 500, 2000]) { setTimeout(() => ve(q), q); } const pr = this.ctx.globalState.update('automacoesAceitas', l.slice(-300)); ve('ja'); await pr; ve('gravou'); this.mudou.fire(); return true;
 	}
 	acha(nome) { const a = this.lista.find(x => x.nome === nome); if (!a) { throw new Error(`Não existe a automação ${nome}.`); } return a; }
 	quando(a) { const q = a.quando; return `${A.GATILHOS[q.tipo]}${q.tipo === 'horario' ? `: ${[q.hora].flat().join(', ')}` : q.tipo === 'intervalo' ? `: a cada ${q.cada}` : q.arquivos ? `: ${q.arquivos}` : ''}`; }
@@ -124,4 +124,4 @@ class Automacoes {
 	}
 	async paraTela() { return { lista: this.lista.map(a => ({ nome: a.nome, quando: this.quando(a), passos: this.emPassos(a), ligada: this.ligada(a), rodando: this.rodando.has(a.nome), proxima: this.ligada(a) ? A.proxima(a, Date.now(), this.estado[a.nome]?.ultima) : 0, parou: this.estado[a.nome]?.parou ?? '', vezes: this.estado[a.nome]?.vezes ?? [] })), erros: this.erros, canais: await this.canais(), modelos: A.MODELOS.map((m, i) => ({ i, titulo: m.titulo, descricao: m.descricao })) }; }
 }
-module.exports = { Automacoes, ARQ, MODELOS: A.MODELOS };
+module.exports = { DL, Automacoes, ARQ, MODELOS: A.MODELOS };
