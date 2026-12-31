@@ -7,7 +7,7 @@ const s = http.createServer((_q, r) => { r.writeHead(200, { 'content-type': 'tex
 const n = new Navegador({ pasta: fs.mkdtempSync(path.join(os.tmpdir(), 'n-')), largura: 900, altura: 600 }), le = x => n.roda(x), texto = () => le('document.querySelector("#t").value');
 await n.vai(`http://localhost:${s.address().port}/`); await n.na('Page.bringToFront'); await dorme(1500); await le('document.querySelector("#t").focus()'); fs.mkdirSync('provas/fotos', { recursive: true });
 const frase = "Olá, ação (a+b) 100% {x} 'aspas' \"$HOME\"";
-await prova('copiar e ler', async () => { await c.copiar(frase); assert.equal((await c.copiado()).replace(/\r?\n$/, ''), frase); });
+await prova('copiar e ler', async () => { const t = Date.now(); await c.copiar(frase); assert.ok(Date.now() - t < 4000, 'copiar demorou'); assert.equal((await c.copiado()).replace(/\r?\n$/, ''), frase); });
 await prova('aplicativos', async () => { const l = (await c.aplicativos()).split('\n').filter(Boolean); assert.ok(l.length > 2, l.join()); return l.length; });
 await prova('janelas', async () => { const l = await c.janelas(); assert.match(l, /chrom|alvo|edge/i); return l.replace(/\n/g, ' | '); });
 await prova('foto e clique', async () => {

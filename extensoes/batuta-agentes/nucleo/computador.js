@@ -21,6 +21,8 @@ const SEM_ACESSO = 'O macOS ainda não deixa a Batuta controlar o teclado e o mo
 const osa = (codigo, ...a) => roda('osascript', ['-e', `on run argv\n${codigo}\nend run`, ...a.map(String)]).catch(e => { throw /assistive|not allowed|-1719|-25211|1002/i.test(e.message) ? new Error(SEM_ACESSO) : e; });
 const falta = n => { throw new Error(`Isto precisa do programa ${n}, que não achei neste computador.`); };
 
+/** O xclip e o wl-copy continuam vivos para servir o que foi copiado, com os canos abertos: espera a saida do primeiro processo, nao o fim deles. */
+const guarda = (p, a, texto) => new Promise((ok, nao) => { const f = cp.spawn(p, a, { stdio: ['pipe', 'ignore', 'ignore'], env: limpaEnv({}) }), t = setTimeout(() => { f.kill(); nao(new Error('Não consegui copiar.')); }, 5000); f.on('error', e => { clearTimeout(t); nao(e); }); f.on('exit', c => { clearTimeout(t); c ? nao(new Error('Não consegui copiar.')) : ok(); }); f.stdin.on('error', () => { }); f.stdin.end(texto); });
 const APPS_LINUX = () => ['/usr/share/applications', path.join(os.homedir(), '.local/share/applications')];
 const TECLAS_MAC = { enter: 36, return: 36, tab: 48, space: 49, escape: 53, delete: 51, backspace: 51, left: 123, right: 124, down: 125, up: 126, home: 115, end: 119, pageup: 116, pagedown: 121 };
 const MODS_MAC = { cmd: 'command down', command: 'command down', meta: 'command down', ctrl: 'control down', control: 'control down', alt: 'option down', option: 'option down', shift: 'shift down' };
@@ -94,17 +96,17 @@ const acoes = {
 		return 'Aviso mostrado.';
 	},
 	async copiado() { return SO === 'darwin' ? roda('pbpaste', []) : SO === 'win32' ? ps('Get-Clipboard -Raw') : roda(qual('wl-paste') || qual('xclip') || falta('xclip'), qual('wl-paste') ? ['-n'] : ['-selection', 'clipboard', '-o']); },
-	async copiar(texto) { if (SO === 'darwin') { await roda('pbcopy', [], { entra: texto }); } else if (SO === 'win32') { await ps('Set-Clipboard -Value $env:BATUTA_A', { A: texto }); } else { await roda(qual('wl-copy') || qual('xclip') || falta('xclip'), qual('wl-copy') ? [] : ['-selection', 'clipboard'], { entra: texto }); } return 'Copiado.'; },
+	async copiar(texto) { if (SO === 'darwin') { await roda('pbcopy', [], { entra: texto }); } else if (SO === 'win32') { await ps('Set-Clipboard -Value $env:BATUTA_A', { A: texto }); } else { await guarda(qual('wl-copy') || qual('xclip') || falta('xclip'), qual('wl-copy') ? [] : ['-selection', 'clipboard'], texto); } return 'Copiado.'; },
 	async digitar(texto) {
 		if (SO === 'darwin') { await jxa(DIGITA, texto).catch(e => { throw /assistive/.test(e.message) ? new Error(SEM_ACESSO) : e; }); }
 		else if (SO === 'win32') { await ps('Add-Type -AssemblyName System.Windows.Forms;[Windows.Forms.SendKeys]::SendWait($env:BATUTA_A)', { A: texto.replace(/[+^%~(){}[\]]/g, '{$&}').replace(/\n/g, '{ENTER}') }); }
 		else {
 			const x = qual('xdotool') || falta('xdotool'), clip = qual('xclip'); let havia = null;
 			// O xdotool remapeia o teclado a cada letra que falta nele, e o programa da frente pode perder a letra. Com acento, o texto entra colado.
-			if (clip && /[^\x00-\x7f]/.test(texto)) { const tipos = await roda(clip, ['-selection', 'clipboard', '-o', '-t', 'TARGETS']).catch(() => ''); havia = /STRING|text\/plain/.test(tipos) ? await acoes.copiado() : tipos.trim() ? null : ''; }
+			if (clip && /[^\x00-\x7f]/.test(texto)) { const tipos = await roda(clip, ['-selection', 'clipboard', '-o', '-t', 'TARGETS']).catch(() => ''); havia = /STRING|text\/plain/.test(tipos) ? await roda(clip, ['-selection', 'clipboard', '-o']) : tipos.trim() ? null : ''; }
 			if (havia === null) { await roda(x, ['type', '--delay', '30', '--', texto], { limite: 20000 + texto.length * 80 }); return 'Digitado.'; }
-			for (const s of ['primary', 'clipboard']) { await roda(clip, ['-selection', s], { entra: texto }); }
-			try { await roda(x, ['key', '--clearmodifiers', 'shift+Insert']); await new Promise(o => setTimeout(o, 500)); } finally { for (const s of ['primary', 'clipboard']) { await roda(clip, ['-selection', s], { entra: s === 'primary' ? '' : havia }); } }
+			for (const s of ['primary', 'clipboard']) { await guarda(clip, ['-selection', s], texto); }
+			try { await roda(x, ['key', '--clearmodifiers', 'shift+Insert']); await new Promise(o => setTimeout(o, 500)); } finally { for (const s of ['primary', 'clipboard']) { await guarda(clip, ['-selection', s], s === 'primary' ? '' : havia); } }
 		}
 		return 'Digitado.';
 	},
