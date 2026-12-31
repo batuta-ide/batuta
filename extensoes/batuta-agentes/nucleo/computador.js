@@ -99,8 +99,12 @@ const acoes = {
 		if (SO === 'darwin') { await jxa(DIGITA, texto).catch(e => { throw /assistive/.test(e.message) ? new Error(SEM_ACESSO) : e; }); }
 		else if (SO === 'win32') { await ps('Add-Type -AssemblyName System.Windows.Forms;[Windows.Forms.SendKeys]::SendWait($env:BATUTA_A)', { A: texto.replace(/[+^%~(){}[\]]/g, '{$&}').replace(/\n/g, '{ENTER}') }); }
 		else {
-			// O xdotool troca a maiuscula acentuada pela minuscula: essas vao como tecla, com o Shift.
-			const x = qual('xdotool') || falta('xdotool'); for (const p of texto.split(/([\u00c0-\u00d6\u00d8-\u00de])/)) { if (/^[\u00c0-\u00d6\u00d8-\u00de]$/.test(p)) { await roda(x, ['key', '--delay', '30', '--', `shift+U${p.toLowerCase().codePointAt(0).toString(16).padStart(4, '0')}`]); } else if (p) { await roda(x, ['type', '--delay', '30', '--', p], { limite: 20000 + p.length * 80 }); } }
+			const x = qual('xdotool') || falta('xdotool'), clip = qual('xclip'); let havia = null;
+			// O xdotool remapeia o teclado a cada letra que falta nele, e o programa da frente pode perder a letra. Com acento, o texto entra colado.
+			if (clip && /[^\x00-\x7f]/.test(texto)) { const tipos = await roda(clip, ['-selection', 'clipboard', '-o', '-t', 'TARGETS']).catch(() => ''); havia = /STRING|text\/plain/.test(tipos) ? await acoes.copiado() : tipos.trim() ? null : ''; }
+			if (havia === null) { await roda(x, ['type', '--delay', '30', '--', texto], { limite: 20000 + texto.length * 80 }); return 'Digitado.'; }
+			for (const s of ['primary', 'clipboard']) { await roda(clip, ['-selection', s], { entra: texto }); }
+			try { await roda(x, ['key', '--clearmodifiers', 'shift+Insert']); await new Promise(o => setTimeout(o, 500)); } finally { for (const s of ['primary', 'clipboard']) { await roda(clip, ['-selection', s], { entra: s === 'primary' ? '' : havia }); } }
 		}
 		return 'Digitado.';
 	},
