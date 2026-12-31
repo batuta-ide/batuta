@@ -80,3 +80,11 @@ test('login: a volta ignora endereco e estado errados, aceita o certo e avisa a 
 	const w = await abre(); assert.match(await (await fetch(`http://127.0.0.1:${w.porta}/volta?state=e`)).text(), /não deu certo/); await assert.rejects(w.codigo, /recusado/); w.fecha();
 	const c = new AbortController(), z = await O.esperaVolta({ caminho: '/volta', le, sinal: c.signal }); c.abort(); await assert.rejects(z.codigo, /parado/); z.fecha();
 });
+
+test('a foto da tela encolhe sem perder o desenho', async () => {
+	const { reduz } = req('../nucleo/computador.js'), zlib = await import('node:zlib'), L = 3000, H = 1500, linhas = []; let antes = Buffer.alloc(L * 4);
+	for (let y = 0; y < H; y++) { const v = Buffer.alloc(L * 4); for (let x = 0; x < L; x++) { v[x * 4] = x < L / 2 ? 200 : 40; v[x * 4 + 1] = y < H / 2 ? 10 : 90; v[x * 4 + 3] = 255; } const f = y % 5, o = Buffer.alloc(L * 4 + 1); o[0] = f; for (let i = 0; i < v.length; i++) { const e = i > 3 ? v[i - 4] : 0, c = antes[i], q = i > 3 ? antes[i - 4] : 0, k = e + c - q, A = Math.abs(k - e), B = Math.abs(k - c), C = Math.abs(k - q); o[i + 1] = v[i] - [0, e, c, (e + c) >> 1, A <= B && A <= C ? e : B <= C ? c : q][f]; } linhas.push(o); antes = v; }
+	const bl = (t, d) => { const r = Buffer.alloc(d.length + 12); r.writeUInt32BE(d.length); r.write(t, 4); d.copy(r, 8); r.writeUInt32BE(zlib.crc32(r.subarray(4, d.length + 8)), d.length + 8); return r; }, cab = Buffer.alloc(13); cab.writeUInt32BE(L); cab.writeUInt32BE(H, 4); cab[8] = 8; cab[9] = 6;
+	const r = reduz(Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), bl('IHDR', cab), bl('IDAT', zlib.deflateSync(Buffer.concat(linhas))), bl('IEND', Buffer.alloc(0))]), 1500); assert.equal(r.readUInt32BE(16), 1500); assert.equal(r.readUInt32BE(20), 750);
+	const d = zlib.inflateSync(r.subarray(41, 41 + r.readUInt32BE(33))), p = (x, y) => [...d.subarray(y * 4501 + 1 + x * 3, y * 4501 + 4 + x * 3)]; assert.deepEqual([p(10, 10), p(1490, 10), p(10, 740), p(1490, 740)], [[200, 10, 0], [40, 10, 0], [200, 90, 0], [40, 90, 0]]);
+});

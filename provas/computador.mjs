@@ -20,5 +20,8 @@ await prova('digitar de novo, com emoji', async () => { for (const t of ['çÇ �
 await prova('teclas', async () => { await c.tecla('enter'); await dorme(300); await c.digitar('fim'); await dorme(600); assert.equal(await texto(), frase + '\nfim'); await c.tecla(process.platform === 'darwin' ? 'cmd+a' : 'ctrl+a'); await dorme(300); await c.tecla('delete'); await dorme(500); assert.equal(await texto(), ''); });
 await prova('avisar', () => c.avisar('Teste da Batuta'));
 await prova('abrir endereco estranho e recusado', () => assert.rejects(c.abrir('file:///etc/passwd')));
-await prova('abrir programa', async () => c.abrir(process.platform === 'darwin' ? 'Calculator' : process.platform === 'win32' ? 'notepad' : 'xclock'));
+const { execSync } = await import('node:child_process'), abertos = () => execSync(process.platform === 'win32' ? 'tasklist' : 'ps -A').toString();
+const alvos = process.platform === 'darwin' ? [['Calculator', /Calculator/]] : process.platform === 'win32' ? [['Character Map', /charmap/i], ['charmap', /charmap/i], ['notepad', /notepad/i]] : [['xclock', /xclock/], ['openbox', /openbox/]];
+for (const [a, r] of alvos) { await prova(`abrir ${a}`, async () => { const t = Date.now(); try { await c.abrir(a); } catch (e) { throw new Error(`${e.message} aberto=${r.test(abertos())}`); } await dorme(1500); assert.match(abertos(), r); return `${Date.now() - t} ms`; }); }
+await prova('abrir o que nao existe avisa', () => assert.rejects(c.abrir('programa-que-nao-existe')));
 n.fecha(); console.log(ruim.length ? `COMPUTADOR FALHOU: ${ruim.join(', ')}` : 'COMPUTADOR OK'); process.exit(ruim.length ? 1 : 0);
