@@ -11,6 +11,7 @@ const { EdicaoEmLinha, Completar } = __pede('linha.js');
 const { Nuvem } = __pede('nuvem.js');
 const { Central } = __pede('central.js');
 const maquina = __pede('nucleo/maquina.js');
+const { semPerder } = __pede('nucleo/estado.js');
 const { eSegredo, perigo } = __pede('nucleo/politica.js');
 const { semChaves } = __pede('nucleo/vigia.js');
 const { Terminais, Conversa, NOME } = __pede('terminal.js');
@@ -71,7 +72,8 @@ Este projeto mora dentro deste navegador. Limpar os dados do site apaga tudo, en
 	await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
 }
 
-async function activate(ctx) {
+async function activate(original) {
+	const ctx = Object.create(original, { globalState: { value: semPerder(original.globalState), enumerable: true } });
 	const log = vscode.window.createOutputChannel('Batuta', { log: true });
 	await projetoDoNavegador().catch(e => log.warn(String(e)));
 	const host = new Host(), maestro = new Maestro(ctx, host, log), painel = new Painel(ctx, maestro, log), linha = new EdicaoEmLinha(maestro), nuvem = new Nuvem(ctx, maestro, log);
@@ -3562,6 +3564,31 @@ async function entraOpenRouter(sinal) {
 	} finally { v.fecha(); }
 }
 module.exports = { entraOpenRouter };
+
+},
+'nucleo/estado.js'(module, exports, __pede, require) {
+'use strict';
+/**
+ * O estado global do editor, sem perder gravacao.
+ * No VS Code, o que se grava volta do disco uns 200 ms depois e troca o objeto inteiro. Quem gravou outra chave nesse meio tempo ve o valor
+ * sumir, e a gravacao seguinte leva a falta para o disco. Aqui o que foi gravado ha pouco vale mais do que o que volta, e e reposto se sumir.
+ */
+const copia = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+function semPerder(real, { ritmo = 400, calma = 5, limite = 30 } = {}) {
+	const novos = new Map(); let relogio;
+	const igual = (k, v) => JSON.stringify(real.get(k)) === JSON.stringify(v), repoe = menos => [...novos].filter(([k, x]) => k !== menos && !igual(k, x.v)).map(([k, x]) => { x.certo = 0; return real.update(k, copia(x.v)); });
+	const confere = () => {
+		relogio = undefined; for (const p of repoe()) { Promise.resolve(p).catch(() => { }); }
+		for (const [k, x] of novos) { if (++x.certo > calma || ++x.voltas > limite) { novos.delete(k); } } if (novos.size) { marca(); }
+	}, marca = () => { relogio ??= setTimeout(confere, ritmo); relogio.unref?.(); };
+	return {
+		keys: () => [...new Set([...real.keys(), ...novos.keys()])].filter(k => !novos.has(k) || novos.get(k).v !== undefined),
+		get: (k, padrao) => { const v = novos.has(k) ? novos.get(k).v : real.get(k); return v === undefined ? padrao : v; },
+		async update(k, valor) { novos.set(k, { v: copia(valor), certo: 0, voltas: 0 }); marca(); await Promise.all([...repoe(k), real.update(k, copia(valor))]); },
+		setKeysForSync: l => real.setKeysForSync?.(l),
+	};
+}
+module.exports = { semPerder };
 
 },
 'terminal.js'(module, exports, __pede, require) {

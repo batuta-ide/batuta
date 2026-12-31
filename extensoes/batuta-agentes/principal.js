@@ -7,6 +7,7 @@ const { EdicaoEmLinha, Completar } = require('./linha');
 const { Nuvem } = require('./nuvem');
 const { Central } = require('./central');
 const maquina = require('./nucleo/maquina');
+const { semPerder } = require('./nucleo/estado');
 const { eSegredo, perigo } = require('./nucleo/politica');
 const { semChaves } = require('./nucleo/vigia');
 const { Terminais, Conversa, NOME } = require('./terminal');
@@ -67,7 +68,8 @@ Este projeto mora dentro deste navegador. Limpar os dados do site apaga tudo, en
 	await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
 }
 
-async function activate(ctx) {
+async function activate(original) {
+	const ctx = Object.create(original, { globalState: { value: semPerder(original.globalState), enumerable: true } });
 	const log = vscode.window.createOutputChannel('Batuta', { log: true });
 	await projetoDoNavegador().catch(e => log.warn(String(e)));
 	const host = new Host(), maestro = new Maestro(ctx, host, log), painel = new Painel(ctx, maestro, log), linha = new EdicaoEmLinha(maestro), nuvem = new Nuvem(ctx, maestro, log);

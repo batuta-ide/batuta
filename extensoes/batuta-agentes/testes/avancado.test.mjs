@@ -88,3 +88,14 @@ test('a foto da tela encolhe sem perder o desenho', async () => {
 	const r = reduz(Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), bl('IHDR', cab), bl('IDAT', zlib.deflateSync(Buffer.concat(linhas))), bl('IEND', Buffer.alloc(0))]), 1500); assert.equal(r.readUInt32BE(16), 1500); assert.equal(r.readUInt32BE(20), 750);
 	const d = zlib.inflateSync(r.subarray(41, 41 + r.readUInt32BE(33))), p = (x, y) => [...d.subarray(y * 4501 + 1 + x * 3, y * 4501 + 4 + x * 3)]; assert.deepEqual([p(10, 10), p(1490, 10), p(10, 740), p(1490, 740)], [[200, 10, 0], [40, 10, 0], [200, 90, 0], [40, 90, 0]]);
 });
+
+test('o que se grava no estado global nao some quando o editor devolve um valor atrasado', async () => {
+	const { semPerder } = req('../nucleo/estado.js'), dorme = ms => new Promise(o => setTimeout(o, ms));
+	// Como o VS Code: a gravacao vai para o disco 20 ms depois e o disco devolve o que tem mais 20 ms depois, trocando o objeto inteiro.
+	const editor = () => { let v = {}, cache = '{}', disco = '{}', a, b; return { keys: () => Object.keys(v), get: k => v[k], async update(k, x) { v[k] = x; cache = JSON.stringify(v); a ??= setTimeout(() => { a = undefined; disco = cache; b ??= setTimeout(() => { b = undefined; cache = disco; v = JSON.parse(disco); }, 20); }, 20); } }; };
+	const roda = async e => { await e.update('gasto', 1); await dorme(27); await e.update('aceitas', ['a']); await dorme(18); await e.update('gasto', 2); await dorme(150); };
+	const cru = editor(); await roda(cru); assert.equal(cru.get('aceitas'), undefined, 'o defeito do editor existe');
+	const e = editor(), g = semPerder(e, { ritmo: 120, calma: 2 }); const l = roda(g); await dorme(40); assert.deepEqual(g.get('aceitas'), ['a']); await l; await dorme(200); assert.deepEqual([e.get('gasto'), e.get('aceitas')], [2, ['a']]);
+	await g.update('gasto', undefined); assert.equal(g.get('gasto', 0), 0); assert.deepEqual(g.keys(), ['aceitas']);
+	await dorme(700); await e.update('aceitas', ['outra janela']); assert.deepEqual(g.get('aceitas'), ['outra janela'], 'depois de um tempo, vale o que o editor diz');
+});
