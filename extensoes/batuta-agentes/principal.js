@@ -7,12 +7,18 @@ const { EdicaoEmLinha, Completar } = require('./linha');
 const { Nuvem } = require('./nuvem');
 const { Central } = require('./central');
 const maquina = require('./nucleo/maquina');
-const { eSegredo } = require('./nucleo/politica');
+const { eSegredo, perigo } = require('./nucleo/politica');
+const { semChaves } = require('./nucleo/vigia');
+const { Terminais, Conversa, NOME } = require('./terminal');
+const { Atividade } = require('./atividade');
+const { Automacoes, ARQ } = require('./automacoes');
+const { Jarvis } = require('./jarvis');
+const { abrePaleta } = require('./paleta');
 
 const MODELOS = {
 	'agentes.json': `{
 	// Cada agente tem um nome, um papel e, se quiser, só algumas ferramentas.
-	// Um nome igual ao de um agente pronto (Regente, Explorador, Construtor, Revisor, Testador, Documentador) muda aquele agente.
+	// Um nome igual ao de um agente pronto (Regente, Jarvis, Construtor, Revisor e os outros da lista) muda aquele agente.
 	"agentes": [
 		{
 			"nome": "Tradutor",
@@ -64,7 +70,8 @@ Este projeto mora dentro deste navegador. Limpar os dados do site apaga tudo, en
 async function activate(ctx) {
 	const log = vscode.window.createOutputChannel('Batuta', { log: true });
 	await projetoDoNavegador().catch(e => log.warn(String(e)));
-	const host = new Host(), maestro = new Maestro(ctx, host, log), painel = new Painel(ctx, maestro, log), linha = new EdicaoEmLinha(maestro), nuvem = new Nuvem(ctx, maestro, log), central = new Central(ctx, maestro, nuvem, log);
+	const host = new Host(), maestro = new Maestro(ctx, host, log), painel = new Painel(ctx, maestro, log), linha = new EdicaoEmLinha(maestro), nuvem = new Nuvem(ctx, maestro, log);
+	const terminais = maestro.terminais = host.terminais = new Terminais(ctx, host, log), atividade = maestro.atividade = new Atividade(ctx, host, maestro, terminais), automacoes = maestro.automacoes = new Automacoes(ctx, maestro, terminais, log), jarvis = maestro.jarvis = new Jarvis(ctx, maestro, painel, atividade, log), central = new Central(ctx, maestro, nuvem, log);
 	maestro.antesMudou = new vscode.EventEmitter();
 	const S = ctx.subscriptions, comando = (n, f) => S.push(vscode.commands.registerCommand(`batuta.${n}`, async (...a) => { try { return await f(...a); } catch (e) { log.error(e.stack ?? String(e)); vscode.window.showErrorMessage(`Batuta: ${e.message}`); } }));
 	S.push(log, maestro.mudou, maestro.antesMudou, { dispose: () => maestro.fecha() },
@@ -81,6 +88,33 @@ async function activate(ctx) {
 	comando('telaCheia', async () => { await painel.abre(); await vscode.commands.executeCommand('workbench.action.toggleMaximizedAuxiliaryBar'); });
 	comando('renomear', async id => { const c = maestro.conversa(typeof id === 'string' ? id : undefined); if (!c) { return; } const n = await vscode.window.showInputBox({ title: 'Nome da conversa', value: c.titulo }); if (n) { await maestro.renomeia(c.id, n); } });
 	comando('exportar', async () => { const c = maestro.conversa(); if (!c?.itens.length) { vscode.window.showInformationMessage('Esta conversa ainda está vazia.'); return; } await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: maestro.emTexto(c) })); });
+
+	/* paleta, terminal, navegador, automacoes e voz */
+	const soNoComputador = () => { if (!host.podeRodar) { throw new Error('Isto precisa de uma pasta de confiança aberta neste computador.'); } };
+	comando('paleta', () => abrePaleta(maestro, painel));
+	comando('explicarFalha', async () => {
+		const r = terminais.ultimaFalha(); if (!r) { vscode.window.showInformationMessage('Nenhum comando falhou no terminal desde que a Batuta abriu.'); return; } terminais.barra?.hide(); await painel.abre();
+		await maestro.manda(`Este comando falhou no terminal. Ache a causa, conserte e rode de novo para provar:\n${r.comando}`, { anexos: [{ tipo: 'texto', nome: 'terminal', texto: semChaves(`$ ${r.comando}\n${r.saida.trimEnd().slice(-20000)}\n[código de saída ${r.codigo}]`) }] });
+	});
+	comando('comandoNoTerminal', async pedido => {
+		if (!maquina.existe) { throw new Error('Aqui não há terminal. Use a Batuta no computador.'); }
+		const t = typeof pedido === 'string' ? pedido : await vscode.window.showInputBox({ title: 'O que o comando deve fazer?', placeHolder: 'Por exemplo: achar os dez maiores arquivos desta pasta', prompt: 'A Batuta escreve o comando no terminal. Quem aperta Enter é você.' }); if (!t?.trim()) { return; }
+		const alvo = vscode.window.activeTerminal && vscode.window.activeTerminal.name !== NOME ? vscode.window.activeTerminal : vscode.window.createTerminal(), casca = alvo.state?.shell ?? (process.platform === 'win32' ? 'powershell' : 'shell do sistema'); alvo.show();
+		const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Escrevendo o comando' }, () => maestro.pedeSo({ maximo: 400, sistema: `You turn a request into ONE shell command. Shell: ${casca}. System: ${process.platform}. Answer with only the command, on a single line, with no explanation and no code fence. Prefer safe, read-only forms when the request allows. If it cannot be done with a command, answer exactly: NAO`, texto: t }) );
+		const x = r.replace(/^```\w*\s*|\s*```$/g, '').split(/\r?\n/).map(y => y.trim()).filter(Boolean)[0]?.replace(/[\x00-\x1f\x7f]/g, '') ?? ''; if (!x || x === 'NAO') { vscode.window.showInformationMessage('Não achei um comando para isso. Peça ao agente na conversa.'); return; }
+		alvo.sendText(x, false); const p = perigo(x); if (p) { vscode.window.showWarningMessage(`Confira antes de apertar Enter: este comando ${p}.`); }
+	});
+	const perfil = () => ({ name: 'Conversa com a Batuta', iconPath: new vscode.ThemeIcon('comment-discussion'), pty: new Conversa(maestro) });
+	S.push(vscode.window.registerTerminalProfileProvider('batuta.conversa', { provideTerminalProfile: () => new vscode.TerminalProfile(perfil()) }));
+	comando('terminalDoAgente', () => vscode.window.createTerminal(perfil()).show());
+	comando('navegador', async () => { soNoComputador(); const u = await vscode.window.showInputBox({ title: 'Navegador do agente', value: 'http://localhost:3000', prompt: 'Uma janela separada da sua. Entre aqui nos sites em que o agente precisa trabalhar.' }); if (u) { await maestro.navegador().vai(/^[a-z]+:/i.test(u) && !/^localhost:/i.test(u) ? u : `http${/^(localhost|127\.)/.test(u) ? '' : 's'}://${u}`); } });
+	comando('automacoes', () => central.abre('automacoes')); comando('integracoes', () => central.abre('mcp'));
+	comando('automacoesArquivo', async () => { if (!host.pasta) { vscode.window.showInformationMessage('Abra uma pasta primeiro.'); return; } if (await host.ler(ARQ) === null) { await host.escrever(ARQ, '{\n\t"automacoes": []\n}\n'); } await vscode.window.showTextDocument(host.uri(ARQ)); });
+	comando('jarvis', () => { soNoComputador(); return jarvis.liga(); }); comando('ditar', () => { if (!maquina.existe) { throw new Error('A voz funciona no aplicativo do computador.'); } return jarvis.dita(); }); comando('voz', () => central.abre('jarvis'));
+	comando('acompanhar', async () => { const v = !cfg().get('jarvis.acompanhar'); if (v && await vscode.window.showInformationMessage('Deixar o Jarvis acompanhar o que você programa?', { modal: true, detail: 'Quando você para de digitar, os trechos que você mudou vão para o modelo escolhido, no máximo uma vez a cada dois minutos. Isso gasta tokens. Arquivos de senha nunca vão.' }, 'Ligar') !== 'Ligar') { return; } await cfg().update('jarvis.acompanhar', v, vscode.ConfigurationTarget.Global); vscode.window.showInformationMessage(v ? 'O Jarvis está acompanhando. O que ele notar aparece em Problemas.' : 'O Jarvis parou de acompanhar.'); });
+	/** O editor le daqui a situacao que mostra na tela vazia. */
+	comando('situacao', async () => ({ modelo: maestro.nomeDoModelo((await maestro.acha())?.nome), mcp: maestro.mcp.filter(s => s.estado === 'ligado').length, github: maestro.eu?.login ?? '', conversas: maestro.conversas.filter(c => c.itens.length).slice(0, 4).map(c => ({ id: c.id, titulo: c.titulo })), automacoes: automacoes.lista.filter(a => automacoes.ligada(a)).length }));
+	comando('conversa', id => painel.abre(String(id)));
 
 	/* copias separadas e comparacao de modelos */
 	comando('separar', async () => { await painel.abre(); const c = maestro.conversa(); if (c.copia) { vscode.window.showInformationMessage(`Esta conversa já trabalha numa cópia: ${c.copia.pasta}`); return; } await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Criando a cópia do projeto' }, () => maestro.separa(c)); });
@@ -179,12 +213,7 @@ async function activate(ctx) {
 	};
 	comando('agentes', () => abreDoProjeto('agentes.json'));
 	comando('regras', () => abreDoProjeto('regras.md'));
-	comando('mcp', async () => {
-		const l = [...maestro.mcp.map(s => ({ label: `${s.estado === 'ligado' ? '$(pass)' : '$(error)'} ${s.nome}`, description: s.estado === 'ligado' ? `${s.ferramentas.length} ferramentas` : s.erro })), { label: '$(plug) Ligar ou religar todos', a: 'liga' }, { label: '$(edit) Editar .batuta/mcp.json', a: 'edita' }, { label: '$(gear) Servidores de todos os projetos', a: 'ajuste' }];
-		const e = await vscode.window.showQuickPick(l, { title: 'Servidores MCP' });
-		if (e?.a === 'liga') { maestro.mcpEspera = false; await maestro.ligaMcp(true); vscode.window.showInformationMessage(maestro.mcp.length ? `MCP: ${maestro.mcp.filter(s => s.estado === 'ligado').length} de ${maestro.mcp.length} ligados.` : 'Nenhum servidor MCP configurado.'); }
-		else if (e?.a === 'edita') { await abreDoProjeto('mcp.json'); } else if (e?.a === 'ajuste') { await vscode.commands.executeCommand('workbench.action.openSettings', 'batuta.mcp'); }
-	});
+	comando('mcp', () => central.abre('mcp')); comando('mcpDoProjeto', () => abreDoProjeto('mcp.json'));
 
 	/* mensagem de commit */
 	comando('mensagemDeCommit', async sc => {
@@ -212,12 +241,12 @@ async function activate(ctx) {
 		vscode.workspace.onDidSaveTextDocument(d => { if (/\/(skills|comandos|commands|agentes|agents)\/.*\.md$/i.test(d.uri.path)) { maestro.acervo.esquece(); maestro.resumo(); } if (/\/\.batuta\/(agentes|mcp)\.json$/.test(d.uri.path)) { if (d.uri.path.endsWith('mcp.json')) { maestro.ligaMcp(); } maestro.resumo(); } }));
 	maestro.aft.liga().then(() => { vscode.commands.executeCommand('setContext', 'batuta.aft', maestro.aft.existe); return maestro.resumo(); }).catch(e => log.warn(`Aft: ${e.message}`));
 	nuvem.liga().then(() => nuvem.backupDoDia()).catch(e => log.warn(`GitHub: ${e.message}`)).finally(() => maestro.ligaMcp().catch(e => log.error(e.message)));
-	maestro.atualizaModelos().catch(() => { });
+	maestro.atualizaModelos().catch(() => { }); automacoes.inicia(); S.push(automacoes.mudou.event(() => central.logo()));
 	// Na primeira vez, mostra a casa.
 	comando('primeirosPassos', () => vscode.commands.executeCommand('workbench.action.openWalkthrough', 'batuta.batuta-agentes#comeco', false));
 	if (vscode.env.uiKind === vscode.UIKind.Web && !ctx.globalState.get('abriuNaWeb')) { await ctx.globalState.update('abriuNaWeb', true); setTimeout(() => painel.abre().catch(() => { }), 900); }
 	// O idioma do sistema so e lido quando o programa abre: na primeira vez ele ainda esta em ingles.
 	if (vscode.env.language === 'en' && /^pt/i.test(Intl.DateTimeFormat().resolvedOptions().locale) && !ctx.globalState.get('falouIdioma') && maquina.existe) { await ctx.globalState.update('falouIdioma', true); vscode.window.showInformationMessage('A interface fica em português na próxima vez que você abrir a Batuta.'); }
-	return { maestro, host, painel, linha, nuvem, central };
+	return { maestro, host, painel, linha, nuvem, central, terminais, automacoes, jarvis, atividade };
 }
 module.exports = { activate, deactivate() { } };

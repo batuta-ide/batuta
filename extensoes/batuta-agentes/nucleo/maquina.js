@@ -51,14 +51,14 @@ function comando(raiz, texto, { limite = 180000, fundo = false, sinal, aoSair } 
 		p.stderr.setEncoding('utf8').on('data', cabe);
 		const para = () => mata(p);
 		const relogio = setTimeout(() => {
-			if (fundo) { solto = true; fundos.add(p); limpa(); ok({ saida, fundo: true, pid: p.pid }); }
+			if (fundo) { solto = true; Object.assign(p, { texto, agora: () => saida }); fundos.add(p); limpa(); ok({ saida, fundo: true, pid: p.pid }); }
 			else { estourou = true; para(); }
 		}, fundo ? Math.min(limite, 8000) : limite);
 		const limpa = () => { clearTimeout(relogio); sinal?.removeEventListener('abort', para); };
 		sinal?.addEventListener('abort', para, { once: true });
 		if (sinal?.aborted) { para(); }
 		p.on('error', e => { limpa(); if (!solto) { nao(e); } });
-		p.on('close', (codigo, s) => { limpa(); fundos.delete(p); if (!solto) { ok({ saida, codigo: codigo ?? (s ? 1 : 0), estourou }); } });
+		p.on('close', (codigo, s) => { limpa(); if (solto) { p.fim = codigo ?? s; for (const x of [...fundos].filter(y => y.fim !== undefined).slice(0, -10)) { fundos.delete(x); } } if (!solto) { ok({ saida, codigo: codigo ?? (s ? 1 : 0), estourou }); } });
 	});
 }
 
@@ -167,5 +167,12 @@ function processoMcp(raiz, { comando: c, args = [], env = {} }, { aoLer, aoFim }
 	p.on('exit', k => aoFim(`o programa saiu com o código ${k}. ${erro.trim()}`));
 	return { envia: m => p.stdin.write(JSON.stringify(m) + '\n'), para: () => mata(p) };
 }
+/** O que ficou rodando de fundo: listar, ler a saida e parar. */
+function processos(acao, pid) {
+	const como = p => p.fim === undefined ? 'still running' : `ended, exit code ${p.fim}`;
+	if (acao === 'list') { return [...fundos].map(p => `pid ${p.pid}: ${p.texto} [${como(p)}]`).join('\n'); }
+	const p = [...fundos].find(x => x.pid === pid); if (!p) { return null; }
+	if (acao === 'stop') { mata(p); fundos.delete(p); return `Stopped ${p.texto}.`; } return `${p.agora().slice(-60000).trimEnd()}\n[${como(p)}]`;
+}
 const encerra = () => { for (const p of fundos) { mata(p); } };
-module.exports = { existe: true, casa: () => os.homedir(), limpaEnv, qual, retrato, comando, git, gitDiff, foraDaRaiz, rg, achaRg, processoMcp, encerra };
+module.exports = { existe: true, casa: () => os.homedir(), limpaEnv, qual, retrato, comando, semCor, processos, git, gitDiff, foraDaRaiz, rg, achaRg, processoMcp, encerra };

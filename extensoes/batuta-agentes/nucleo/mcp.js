@@ -1,29 +1,44 @@
 'use strict';
 const { eventos } = require('./sse');
 
+const VERSAO = require('../package.json').version;
+
 /** Cliente MCP: programas locais (stdio) e enderecos http. */
 class ServidorMcp {
-	constructor(nome, cfg, raiz, maquina) { Object.assign(this, { nome, cfg, raiz, maquina, id: 0, espera: new Map(), ferramentas: [], estado: 'parado', erro: '' }); }
+	/** acesso(forca) devolve o token de quem entrou pelo navegador, ja renovado, ou ''. */
+	constructor(nome, cfg, raiz, maquina, { acesso, aoMudar } = {}) { Object.assign(this, { nome, cfg, raiz, maquina, acesso, aoMudar, id: 0, espera: new Map(), ferramentas: [], pedidos: [], estado: 'parado', erro: '' }); }
 
 	async liga() {
-		this.estado = 'ligando';
+		this.estado = 'ligando'; this.erro = ''; this.pedeEntrar = false; this.sessao = undefined;
 		try {
 			if (!this.cfg.url) {
 				if (!this.maquina?.processoMcp) { throw new Error('esta versão não roda programas locais'); }
 				this.p = this.maquina.processoMcp(this.raiz, this.cfg, { aoLer: m => this.chegou(m), aoFim: x => this.caiu(x) });
 			}
-			await this.pede('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'batuta', version: '1.0.0' } }, /mcp-remote/.test(String(this.cfg.args)) ? 300000 : 60000);
+			// Na primeira vez o npx e o uvx ainda baixam o programa.
+			const oi = await this.pede('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'batuta', version: VERSAO } }, /mcp-remote/.test(String(this.cfg.args)) ? 300000 : /(npx|uvx|bunx|docker)(\.cmd|\.exe)?$/.test(this.cfg.comando ?? '') ? 240000 : 60000);
 			await this.avisa('notifications/initialized');
-			let cursor;
-			this.ferramentas = [];
-			do {
-				const r = await this.pede('tools/list', cursor ? { cursor } : {}, 30000);
-				this.ferramentas.push(...(r.tools ?? []));
-				cursor = r.nextCursor;
-			} while (cursor && this.ferramentas.length < 500);
+			this.pode = oi.capabilities ?? {}; this.titulo = oi.serverInfo?.title ?? '';
+			await this.relista();
 			this.estado = 'ligado';
 		} catch (e) { this.caiu(e.message); this.p?.para(); }
 		return this;
+	}
+	async tudo(metodo, campo) {
+		const o = []; let cursor;
+		do { const r = await this.pede(metodo, cursor ? { cursor } : {}, 30000); o.push(...(r[campo] ?? [])); cursor = r.nextCursor; } while (cursor && o.length < 500);
+		return o;
+	}
+	async relista() {
+		// Alguns servidores nao declaram nada: nesse caso pergunta mesmo assim.
+		this.ferramentas = this.pode.tools || !Object.keys(this.pode).length ? await this.tudo('tools/list', 'tools') : [];
+		this.pedidos = this.pode.prompts ? await this.tudo('prompts/list', 'prompts').catch(() => []) : [];
+	}
+	/** Um pedido pronto do servidor, chamado com "/" na conversa. */
+	async pedido(nome, resto) {
+		const p = this.pedidos.find(x => x.name === nome), a = p?.arguments ?? [], partes = a.length > 1 ? resto.split(/\s+/) : [resto];
+		const r = await this.pede('prompts/get', { name: nome, arguments: Object.fromEntries(a.map((x, i) => [x.name, (i === a.length - 1 ? partes.slice(i).join(' ') : partes[i]) ?? '']).filter(([, v]) => v)) }, 60000);
+		return (r.messages ?? []).map(m => [m.content].flat().map(c => c.text ?? c.resource?.text ?? '').join('\n')).filter(Boolean).join('\n\n');
 	}
 	caiu(motivo) {
 		if (this.estado !== 'parado') { this.estado = 'erro'; this.erro = motivo; }
@@ -35,6 +50,10 @@ class ServidorMcp {
 			this.manda({ jsonrpc: '2.0', id: m.id, ...(m.method === 'ping' ? { result: {} } : { error: { code: -32601, message: 'not supported' } }) });
 			return;
 		}
+		if (m.method) {
+			if (/^notifications\/(tools|prompts)\/list_changed$/.test(m.method) && this.estado === 'ligado') { clearTimeout(this.t); this.t = setTimeout(() => this.relista().then(() => this.aoMudar?.(), () => { }), 300); }
+			return;
+		}
 		const e = this.espera.get(m.id);
 		if (!e) { return; }
 		this.espera.delete(m.id);
@@ -42,9 +61,13 @@ class ServidorMcp {
 	}
 	async manda(m, sinal) {
 		if (!this.cfg.url) { this.p.envia(m); return; }
-		const r = await fetch(this.cfg.url, { method: 'POST', signal: sinal, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18', ...(this.sessao ? { 'mcp-session-id': this.sessao } : {}), ...(this.cfg.headers ?? {}) }, body: JSON.stringify(m) });
+		const vai = async token => fetch(this.cfg.url, { method: 'POST', signal: sinal, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18', ...(this.sessao ? { 'mcp-session-id': this.sessao } : {}), ...(this.cfg.headers ?? {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(m) });
+		const token = await this.acesso?.().catch(() => '');
+		let r = await vai(token);
+		if (r.status === 401 && token) { const novo = await this.acesso(true).catch(() => ''); if (novo && novo !== token) { r = await vai(novo); } }
 		this.sessao = r.headers.get('mcp-session-id') ?? this.sessao;
-		if (r.status === 401) { this.pedeEntrar = true; throw new Error('pede login'); }
+		if (r.status === 401) { this.pedeEntrar = true; this.desafio = r.headers.get('www-authenticate') ?? ''; throw new Error('pede login'); }
+		if (r.status === 404 && this.sessao && m.method !== 'initialize') { this.caiu('a sessão venceu'); throw new Error('a sessão venceu'); }
 		if (!r.ok) { throw new Error(`o servidor respondeu ${r.status}`); }
 		if ((r.headers.get('content-type') ?? '').includes('event-stream')) { for await (const e of eventos(r.body)) { this.chegou(JSON.parse(e.dados)); if (!this.espera.has(m.id)) { break; } } }
 		else { const t = await r.text(); if (t) { const j = JSON.parse(t); (Array.isArray(j) ? j : [j]).forEach(x => this.chegou(x)); } }
@@ -72,10 +95,12 @@ class ServidorMcp {
 			description: `[MCP server ${this.nome}] ${f.description ?? ''}`.slice(0, 4000), input_schema: f.inputSchema ?? { type: 'object', properties: {} },
 			acao: () => ({ tipo: 'mcp', alvo: `${this.nome}/${f.name}` }), resumo: e => JSON.stringify(e).slice(0, 200),
 			faz: async (e, _h, ctx) => {
+				if (this.estado === 'erro') { await this.liga(); if (this.estado !== 'ligado') { throw new Error(`${this.nome} não voltou: ${this.erro}`); } }
 				const r = await this.pede('tools/call', { name: f.name, arguments: e }, 300000, ctx.sinal);
-				const t = (r.content ?? []).map(c => c.type === 'text' ? c.text : c.type === 'resource' ? c.resource?.text ?? c.resource?.uri : `[${c.type}]`).join('\n').slice(0, 60000);
+				const t = (r.content ?? []).map(c => c.type === 'text' ? c.text : c.type === 'resource' ? c.resource?.text ?? c.resource?.uri : c.type === 'resource_link' ? c.uri : `[${c.type}]`).join('\n').slice(0, 60000);
 				if (r.isError) { throw new Error(t || 'a ferramenta falhou'); }
-				return t;
+				const imagens = (r.content ?? []).filter(c => c.type === 'image' && /^image\/(png|jpeg|gif|webp)$/.test(c.mimeType) && c.data?.length < 5e6).slice(0, 4).map(c => ({ formato: c.mimeType, dados: c.data }));
+				return imagens.length ? { texto: t, imagens } : t || (r.structuredContent ? JSON.stringify(r.structuredContent).slice(0, 60000) : '');
 			},
 		}));
 	}

@@ -53,18 +53,20 @@ const PERIGO = [
 const perigo = comando => PERIGO.find(([r]) => r.test(comando))?.[1] ?? '';
 
 /**
- * @param acao {tipo:'ler'|'editar'|'comando'|'rede'|'mcp', alvo}
+ * @param acao {tipo:'ler'|'editar'|'comando'|'rede'|'navegar'|'computador'|'mcp', alvo, serio?, mexe?}
  * @param cfg {modo:'perguntar'|'editar'|'tudo', permitidos, bloqueados, dominios, mcpPermitidos}
  * @returns {{ d:'sim'|'perguntar'|'nao', por?:string }}
  */
 function decide(acao, cfg, modoDaConversa = 'agente') {
 	if (modoDaConversa !== 'agente' && acao.tipo !== 'ler') {
-		if (acao.tipo === 'editar' || acao.tipo === 'comando' || acao.tipo === 'mcp') {
+		if (acao.tipo === 'editar' || acao.tipo === 'comando' || acao.tipo === 'mcp' || acao.tipo === 'computador' || (acao.tipo === 'navegar' && acao.mexe)) {
 			return { d: 'nao', por: `Esta conversa está no modo ${modoDaConversa}: só leitura. Descreva o que faria e peça para mudar para o modo agente.` };
 		}
 	}
 	if (acao.tipo === 'ler') { return eSegredo(acao.alvo) ? { d: 'perguntar', por: 'este arquivo costuma guardar senhas, e o conteúdo iria para o provedor da IA' } : { d: 'sim' }; }
 	if (acao.tipo === 'editar') {
+		// A propria ferramenta mostra tudo e pergunta antes de valer.
+		if (acao.confirmaDepois) { return { d: 'sim' }; }
 		if (eDelicado(acao.alvo)) { return { d: 'perguntar', por: 'este arquivo guarda segredos ou muda o que o editor e o Git executam' }; }
 		return cfg.modo === 'perguntar' ? { d: 'perguntar' } : { d: 'sim' };
 	}
@@ -78,8 +80,18 @@ function decide(acao, cfg, modoDaConversa = 'agente') {
 	if (acao.tipo === 'rede') {
 		let h = '';
 		try { h = new URL(acao.alvo).hostname; } catch { return { d: 'nao', por: 'Endereço inválido.' }; }
+		if (/^(169\.254\.|metadata\.google|\[?fe80:|\[?fd00:ec2:)/i.test(h)) { return { d: 'nao', por: 'Este endereço guarda credenciais do servidor e nunca é aberto.' }; }
 		return (cfg.dominios ?? []).some(x => h === x || h.endsWith('.' + x)) ? { d: 'sim' } : { d: 'perguntar' };
 	}
+	if (acao.tipo === 'navegar') {
+		if (acao.serio) { return { d: 'perguntar', por: acao.serio, sempre: true }; }
+		if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|[\w.-]+\.localhost)(:\d+)?(\/|$)/i.test(acao.alvo)) { return { d: 'sim' }; }
+		return decide({ tipo: 'rede', alvo: acao.alvo }, cfg);
+	}
+	if (acao.tipo === 'computador') { return { d: 'perguntar', por: acao.serio || 'mexe fora do projeto, no seu computador', sempre: true }; }
 	return cfg.modo === 'tudo' || (cfg.mcpPermitidos ?? []).includes(acao.alvo) ? { d: 'sim' } : { d: 'perguntar' };
 }
-module.exports = { dentro, casa, perigo, decide, eSegredo, eDelicado };
+/** Um clique que compra, apaga, envia ou aceita algo nunca vai sem a pessoa. */
+const SERIO = /\b(comprar?|pagar?|pagamento|finalizar|assinar|excluir|apagar|deletar|remover|enviar|publicar|postar|transferir|confirmar|aceit(o|ar)|autorizar|permitir|cancelar (plano|assinatura|conta)|buy|pay|purchase|checkout|order|subscribe|delete|remove|send|submit|publish|post|transfer|confirm|accept|agree|authorize|allow|deploy)\b/i;
+const cliqueSerio = nome => SERIO.test(nome ?? '') ? 'este botão pode enviar, comprar, publicar ou apagar algo' : '';
+module.exports = { dentro, casa, perigo, decide, eSegredo, eDelicado, cliqueSerio };

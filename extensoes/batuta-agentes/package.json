@@ -2,7 +2,7 @@
 	"name": "batuta-agentes",
 	"displayName": "Batuta: agentes",
 	"description": "Agentes de IA que leem, escrevem, testam e revisam o seu projeto",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"publisher": "batuta",
 	"license": "MIT",
 	"private": true,
@@ -17,7 +17,8 @@
 	"main": "./principal.js",
 	"browser": "./web.js",
 	"activationEvents": [
-		"onStartupFinished"
+		"onStartupFinished",
+		"onTerminalProfile:batuta.conversa"
 	],
 	"capabilities": {
 		"untrustedWorkspaces": {
@@ -131,11 +132,6 @@
 			{
 				"command": "batuta.regras",
 				"title": "Regras do projeto (.batuta/regras.md)",
-				"category": "Batuta"
-			},
-			{
-				"command": "batuta.mcp",
-				"title": "Servidores MCP",
 				"category": "Batuta"
 			},
 			{
@@ -265,6 +261,85 @@
 				"command": "batuta.primeirosPassos",
 				"title": "Primeiros passos",
 				"category": "Batuta"
+			},
+			{
+				"command": "batuta.paleta",
+				"title": "Abrir a paleta",
+				"category": "Batuta",
+				"icon": "$(symbol-event)"
+			},
+			{
+				"command": "batuta.explicarFalha",
+				"title": "Explicar o último comando que falhou",
+				"category": "Batuta",
+				"icon": "$(error)"
+			},
+			{
+				"command": "batuta.comandoNoTerminal",
+				"title": "Pedir um comando em português",
+				"category": "Batuta",
+				"icon": "$(sparkle)"
+			},
+			{
+				"command": "batuta.terminalDoAgente",
+				"title": "Conversar pelo terminal",
+				"category": "Batuta",
+				"icon": "$(comment-discussion)"
+			},
+			{
+				"command": "batuta.navegador",
+				"title": "Abrir o navegador do agente",
+				"category": "Batuta",
+				"icon": "$(browser)"
+			},
+			{
+				"command": "batuta.automacoes",
+				"title": "Automações",
+				"category": "Batuta",
+				"icon": "$(watch)"
+			},
+			{
+				"command": "batuta.automacoesArquivo",
+				"title": "Editar as automações do projeto",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.integracoes",
+				"title": "Integrações",
+				"category": "Batuta",
+				"icon": "$(plug)"
+			},
+			{
+				"command": "batuta.jarvis",
+				"title": "Falar com o Jarvis",
+				"category": "Batuta",
+				"icon": "$(mic)"
+			},
+			{
+				"command": "batuta.ditar",
+				"title": "Ditar um pedido",
+				"category": "Batuta",
+				"icon": "$(record)"
+			},
+			{
+				"command": "batuta.voz",
+				"title": "Configurar o Jarvis e a voz",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.acompanhar",
+				"title": "Ligar ou desligar o Jarvis acompanhando o código",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.mcpDoProjeto",
+				"title": "Servidores MCP do projeto (.batuta/mcp.json)",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.mcp",
+				"title": "Servidores MCP",
+				"category": "Batuta"
 			}
 		],
 		"viewsContainers": {
@@ -309,11 +384,6 @@
 					"group": "2@2"
 				},
 				{
-					"command": "batuta.mcp",
-					"when": "view == batuta.painel",
-					"group": "2@3"
-				},
-				{
 					"command": "batuta.registro",
 					"when": "view == batuta.painel",
 					"group": "9"
@@ -347,6 +417,26 @@
 					"command": "batuta.central",
 					"when": "view == batuta.painel",
 					"group": "1@0"
+				},
+				{
+					"command": "batuta.integracoes",
+					"when": "view == batuta.painel",
+					"group": "2@3"
+				},
+				{
+					"command": "batuta.automacoes",
+					"when": "view == batuta.painel && !isWeb",
+					"group": "2@4"
+				},
+				{
+					"command": "batuta.voz",
+					"when": "view == batuta.painel && !isWeb",
+					"group": "2@5"
+				},
+				{
+					"command": "batuta.mcpDoProjeto",
+					"when": "view == batuta.painel",
+					"group": "2@6"
 				}
 			],
 			"editor/context": [
@@ -388,6 +478,14 @@
 				{
 					"command": "batuta.anexarTerminal",
 					"when": "terminalTextSelected",
+					"group": "0_batuta"
+				},
+				{
+					"command": "batuta.comandoNoTerminal",
+					"group": "0_batuta"
+				},
+				{
+					"command": "batuta.explicarFalha",
 					"group": "0_batuta"
 				}
 			],
@@ -455,6 +553,46 @@
 				{
 					"command": "batuta.aftPedir",
 					"when": "batuta.aft"
+				},
+				{
+					"command": "batuta.explicarFalha",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.comandoNoTerminal",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.terminalDoAgente",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.navegador",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.automacoes",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.automacoesArquivo",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.jarvis",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.ditar",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.voz",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.acompanhar",
+					"when": "!isWeb"
 				}
 			]
 		},
@@ -514,6 +652,29 @@
 				"key": "ctrl+l",
 				"mac": "cmd+l",
 				"when": "editorIsOpen == false || focusedView == batuta.painel"
+			},
+			{
+				"command": "batuta.paleta",
+				"key": "ctrl+alt+p",
+				"mac": "ctrl+cmd+p"
+			},
+			{
+				"command": "batuta.jarvis",
+				"key": "ctrl+alt+j",
+				"mac": "ctrl+cmd+j",
+				"when": "!isWeb"
+			},
+			{
+				"command": "batuta.ditar",
+				"key": "ctrl+alt+v",
+				"mac": "ctrl+cmd+v",
+				"when": "!isWeb"
+			},
+			{
+				"command": "batuta.comandoNoTerminal",
+				"key": "ctrl+i",
+				"mac": "cmd+i",
+				"when": "terminalFocus && !isWeb"
 			}
 		],
 		"configuration": [
@@ -924,6 +1085,151 @@
 						"markdownDescription": "Comandos que rodam sozinhos. Exemplo: `{ \"depoisDeEditar\": \"npx prettier --write {arquivo}\", \"aoTerminar\": \"npm test\" }`"
 					}
 				}
+			},
+			{
+				"title": "Terminal, navegador e computador",
+				"order": 6,
+				"properties": {
+					"batuta.terminal.usar": {
+						"type": "boolean",
+						"default": true,
+						"scope": "application",
+						"markdownDescription": "Os agentes rodam comandos no terminal integrado, à sua vista. Desligado, rodam escondidos e só a saída aparece na conversa."
+					},
+					"batuta.terminal.mostrar": {
+						"type": "boolean",
+						"default": true,
+						"scope": "application",
+						"markdownDescription": "Mostra o terminal quando um agente começa a usar."
+					},
+					"batuta.terminal.oferecer": {
+						"type": "boolean",
+						"default": true,
+						"scope": "application",
+						"markdownDescription": "Quando um comando seu falha, oferece a explicação na barra de baixo."
+					},
+					"batuta.navegador.ligado": {
+						"type": "boolean",
+						"default": true,
+						"scope": "application",
+						"markdownDescription": "Dá aos agentes um navegador de verdade, separado do seu. Cada site novo pede aprovação."
+					},
+					"batuta.navegador.mostrar": {
+						"type": "boolean",
+						"default": true,
+						"scope": "application",
+						"markdownDescription": "Mostra a janela do navegador do agente. Desligado, ele trabalha escondido."
+					},
+					"batuta.navegador.programa": {
+						"type": "string",
+						"default": "",
+						"scope": "machine",
+						"markdownDescription": "Caminho do Chrome, Edge, Brave ou Chromium. Vazio procura sozinho."
+					},
+					"batuta.computador.ligado": {
+						"type": "boolean",
+						"default": false,
+						"scope": "application",
+						"markdownDescription": "Deixa os agentes abrirem programas, verem a tela, digitarem e clicarem fora do editor. **Toda** ação pede aprovação."
+					}
+				}
+			},
+			{
+				"title": "Jarvis e voz",
+				"order": 7,
+				"properties": {
+					"batuta.jarvis.motor": {
+						"type": "string",
+						"default": "auto",
+						"enum": [
+							"auto",
+							"local",
+							"groq",
+							"openai",
+							"mistral",
+							"openjarvis"
+						],
+						"enumDescriptions": [
+							"O primeiro que estiver pronto",
+							"Whisper neste computador: nada sai daqui",
+							"Groq, com a sua chave",
+							"OpenAI, com a sua chave",
+							"Mistral, com a sua chave",
+							"O servidor OpenJarvis em localhost:8000"
+						],
+						"scope": "application",
+						"markdownDescription": "Quem transforma a sua fala em texto."
+					},
+					"batuta.jarvis.falar": {
+						"type": "string",
+						"default": "curto",
+						"enum": [
+							"nao",
+							"curto",
+							"tudo"
+						],
+						"enumDescriptions": [
+							"Não fala: só escreve",
+							"Fala o começo da resposta",
+							"Fala a resposta inteira, sem o código"
+						],
+						"scope": "application",
+						"markdownDescription": "Se o Jarvis lê a resposta em voz alta."
+					},
+					"batuta.jarvis.palavra": {
+						"type": "boolean",
+						"default": false,
+						"scope": "application",
+						"markdownDescription": "Na conversa por voz, só atende quando você diz o nome dele. O microfone fica aberto até você encerrar."
+					},
+					"batuta.jarvis.nome": {
+						"type": "string",
+						"default": "Jarvis",
+						"maxLength": 20,
+						"scope": "application",
+						"markdownDescription": "O nome que ele atende."
+					},
+					"batuta.jarvis.voz": {
+						"type": "string",
+						"default": "",
+						"scope": "application",
+						"markdownDescription": "Nome da voz do sistema, por exemplo `Luciana`. Vazio escolhe a do idioma."
+					},
+					"batuta.jarvis.ritmo": {
+						"type": "number",
+						"default": 1.05,
+						"minimum": 0.5,
+						"maximum": 2,
+						"scope": "application",
+						"markdownDescription": "Velocidade da fala."
+					},
+					"batuta.jarvis.idioma": {
+						"type": "string",
+						"default": "",
+						"scope": "application",
+						"markdownDescription": "Idioma da fala, por exemplo `pt-BR`. Vazio usa o do editor."
+					},
+					"batuta.jarvis.silencio": {
+						"type": "number",
+						"default": 1.4,
+						"minimum": 0.5,
+						"maximum": 5,
+						"scope": "application",
+						"markdownDescription": "Segundos de silêncio que encerram a gravação."
+					},
+					"batuta.jarvis.acompanhar": {
+						"type": "boolean",
+						"default": false,
+						"scope": "application",
+						"markdownDescription": "O Jarvis olha os trechos que você acabou de mudar e aponta defeitos em Problemas. Usa o modelo e gasta tokens."
+					},
+					"batuta.jarvis.modelo": {
+						"type": "string",
+						"default": "",
+						"scope": "application",
+						"markdownDescription": "Modelo que acompanha o código. Prefira um rápido e barato. Vazio usa o dos agentes."
+					}
+				}
 			}
 		],
 		"configurationDefaults": {
@@ -946,13 +1252,17 @@
 			{
 				"fileMatch": "/.batuta/mcp.json",
 				"url": "./esquemas/mcp.json"
+			},
+			{
+				"fileMatch": "/.batuta/automacoes.json",
+				"url": "./esquemas/automacoes.json"
 			}
 		],
 		"walkthroughs": [
 			{
 				"id": "comeco",
 				"title": "Comece com a Batuta",
-				"description": "Cinco passos para os agentes trabalharem no seu projeto.",
+				"description": "Sete passos para os agentes trabalharem no seu projeto.",
 				"steps": [
 					{
 						"id": "chave",
@@ -1009,9 +1319,43 @@
 						"completionEvents": [
 							"onCommand:batuta.github"
 						]
+					},
+					{
+						"id": "jarvis",
+						"title": "Fale com o Jarvis",
+						"description": "Ele ouve, responde em voz alta e acompanha o código enquanto você programa. O microfone só abre quando você pede.\n[Configurar a voz](command:batuta.voz)\n[Falar agora](command:batuta.jarvis)",
+						"media": {
+							"markdown": "media/comeco-jarvis.md"
+						},
+						"when": "!isWeb",
+						"completionEvents": [
+							"onCommand:batuta.jarvis",
+							"onCommand:batuta.voz"
+						]
+					},
+					{
+						"id": "automacoes",
+						"title": "Deixe trabalho rodando sozinho",
+						"description": "Por horário, ao salvar, depois de um commit ou quando um comando falha. Você lê os passos e liga.\n[Ver as automações](command:batuta.automacoes)",
+						"media": {
+							"markdown": "media/comeco-automacoes.md"
+						},
+						"when": "!isWeb",
+						"completionEvents": [
+							"onCommand:batuta.automacoes"
+						]
 					}
 				]
 			}
-		]
+		],
+		"terminal": {
+			"profiles": [
+				{
+					"id": "batuta.conversa",
+					"title": "Conversa com a Batuta",
+					"icon": "comment-discussion"
+				}
+			]
+		}
 	}
 }

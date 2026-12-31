@@ -29,6 +29,7 @@ const PRONTOS = [
 	{ id: 'vercel', nome: 'Vercel AI Gateway', tipo: 'openai', url: 'https://ai-gateway.vercel.sh/v1', painel: 'https://vercel.com/dashboard/ai' },
 	{ id: 'ollamanuvem', nome: 'Ollama na nuvem', tipo: 'openai', url: 'https://ollama.com/v1', painel: 'https://ollama.com/settings/keys' },
 	{ id: 'local', nome: 'Baixados na Batuta', tipo: 'openai', url: 'http://127.0.0.1:0/v1', semChave: true, local: true, interno: true },
+	{ id: 'openjarvis', nome: 'OpenJarvis (neste computador)', tipo: 'openai', url: 'http://localhost:8000/v1', semChave: true, local: true },
 	{ id: 'ollama', nome: 'Ollama (neste computador)', tipo: 'openai', url: 'http://localhost:11434/v1', semChave: true, local: true },
 	{ id: 'lmstudio', nome: 'LM Studio (neste computador)', tipo: 'openai', url: 'http://localhost:1234/v1', semChave: true, local: true },
 ];
@@ -209,14 +210,17 @@ function paraOpenAI(sistema, mensagens) {
 			saida.push({ role: 'assistant', content: texto || (chamadas.length ? null : ''), ...(chamadas.length ? { tool_calls: chamadas } : {}) });
 			continue;
 		}
-		const resto = [];
+		const resto = [], fotos = [];
 		for (const b of m.content) {
 			if (b.type === 'tool_result') {
 				const t = typeof b.content === 'string' ? b.content : (b.content ?? []).map(x => x.text ?? '').join('');
+				// Este formato nao leva imagem na resposta de uma ferramenta: ela vai logo depois, numa mensagem propria.
+				if (Array.isArray(b.content)) { fotos.push(...b.content.filter(x => x.type === 'image')); }
 				saida.push({ role: 'tool', tool_call_id: b.tool_use_id, content: (b.is_error ? 'ERRO: ' : '') + t });
 			} else if (b.type === 'text') { resto.push({ type: 'text', text: b.text }); }
 			else if (b.type === 'image') { resto.push({ type: 'image_url', image_url: { url: `data:${b.source.media_type};base64,${b.source.data}` } }); }
 		}
+		if (fotos.length) { resto.unshift({ type: 'text', text: 'Image returned by the tool:' }, ...fotos.map(b => ({ type: 'image_url', image_url: { url: `data:${b.source.media_type};base64,${b.source.data}` } }))); }
 		if (resto.length) { saida.push({ role: 'user', content: resto.every(x => x.type === 'text') ? resto.map(x => x.text).join('\n\n') : resto }); }
 	}
 	return saida;

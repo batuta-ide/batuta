@@ -1,18 +1,6 @@
 'use strict';
-/** O registro oficial de servidores MCP, e uns poucos que quase todo mundo quer. */
+/** O registro oficial de servidores MCP. As integracoes prontas ficam em catalogo.js. */
 const MCP = 'https://registry.modelcontextprotocol.io/v0/servers';
-const INDICADOS = [
-	{ nome: 'playwright', titulo: 'Navegador (Playwright)', descricao: 'Os agentes abrem páginas, clicam, preenchem e tiram fotos para testar o que fizeram.', cfg: { comando: 'npx', args: ['-y', '@playwright/mcp@latest'] } },
-	{ nome: 'context7', titulo: 'Documentação atual (Context7)', descricao: 'Traz a documentação da versão certa das bibliotecas que o projeto usa.', cfg: { url: 'https://mcp.context7.com/mcp' } },
-	{ nome: 'deepwiki', titulo: 'Repositórios públicos (DeepWiki)', descricao: 'Responde como funciona qualquer repositório público do GitHub.', cfg: { url: 'https://mcp.deepwiki.com/mcp' } },
-	{ nome: 'pensar', titulo: 'Pensar em etapas', descricao: 'Um caderno de raciocínio para problemas longos.', cfg: { comando: 'npx', args: ['-y', '@modelcontextprotocol/server-sequential-thinking'] } },
-	{ nome: 'memoria', titulo: 'Memória em grafo', descricao: 'Guarda fatos e as ligações entre eles num arquivo deste computador.', cfg: { comando: 'npx', args: ['-y', '@modelcontextprotocol/server-memory'] } },
-	{ nome: 'github', titulo: 'GitHub', descricao: 'Issues, pull requests, Actions e código dos seus repositórios, com a conta que você conectou na Batuta.', cfg: { url: 'https://api.githubcopilot.com/mcp/', headers: { Authorization: 'Bearer ${chave:github}' } }, github: true },
-	{ nome: 'linear', titulo: 'Linear', descricao: 'Lê e escreve tarefas. O login abre no navegador.', cfg: { comando: 'npx', args: ['-y', 'mcp-remote', 'https://mcp.linear.app/mcp'] } },
-	{ nome: 'notion', titulo: 'Notion', descricao: 'Lê e escreve páginas. O login abre no navegador.', cfg: { comando: 'npx', args: ['-y', 'mcp-remote', 'https://mcp.notion.com/mcp'] } },
-	{ nome: 'sentry', titulo: 'Sentry', descricao: 'Erros de produção, com a pilha e o contexto. O login abre no navegador.', cfg: { comando: 'npx', args: ['-y', 'mcp-remote', 'https://mcp.sentry.dev/mcp'] } },
-	{ nome: 'supabase', titulo: 'Supabase', descricao: 'Tabelas, SQL e registros dos seus projetos. O login abre no navegador.', cfg: { comando: 'npx', args: ['-y', 'mcp-remote', 'https://mcp.supabase.com/mcp'] } },
-];
 /** De uma ficha do registro para a nossa configuracao. "falta" sao as chaves que a pessoa precisa preencher. */
 function receita(s) {
 	const nome = s.name.split('/').pop().replace(/[^\w-]/g, '-');
@@ -34,4 +22,4 @@ async function procuraMcp({ busca = '', mais = '' } = {}, sinal) {
 	const j = await r.json(), vistos = new Set();
 	return { lista: (j.servers ?? []).map(x => ({ id: x.server.name, titulo: x.server.title ?? x.server.name.split('/').pop(), descricao: x.server.description ?? '', site: x.server.repository?.url ?? x.server.websiteUrl ?? '', receita: receita(x.server) })).filter(x => !vistos.has(x.id) && vistos.add(x.id)), mais: j.metadata?.nextCursor ?? '' };
 }
-module.exports = { INDICADOS, receita, procuraMcp };
+module.exports = { receita, procuraMcp };

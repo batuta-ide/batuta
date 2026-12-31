@@ -1,7 +1,7 @@
 'use strict';
 const vscode = require('vscode');
 const maquina = require('./nucleo/maquina');
-const { eSegredo } = require('./nucleo/politica');
+const { eSegredo, dentro } = require('./nucleo/politica');
 
 /** Liga as ferramentas dos agentes ao editor. Tudo passa pela pasta aberta. */
 class Host {
@@ -105,6 +105,29 @@ class Host {
 		}
 		return o.slice(0, 200);
 	}
+	/* ---- o que o servidor da linguagem sabe ---- */
+	async ponto(e) {
+		if (!e.path || !e.symbol) { throw new Error('Faltam "path" e "symbol".'); } const p = dentro(e.path); if (!p) { throw new Error('O arquivo precisa estar dentro do projeto.'); }
+		const d = await vscode.workspace.openTextDocument(this.uri(p)), r = new RegExp(`(?<![\\w$])${e.symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w$])`), l = e.line ? Math.max(0, Math.min(d.lineCount, e.line) - 1) : 0;
+		for (let i = l; i < (e.line ? l + 1 : d.lineCount); i++) { const m = r.exec(d.lineAt(i).text); if (m) { return [d.uri, new vscode.Position(i, m.index)]; } } throw new Error(`"${e.symbol}" não aparece ${e.line ? `na linha ${e.line}` : 'no arquivo'}.`);
+	}
+	async simbolos(e) {
+		const T = Object.fromEntries(Object.entries(vscode.SymbolKind).filter(([k]) => isNaN(+k)).map(([k, v]) => [v, k.toLowerCase()])), nome = u => vscode.workspace.asRelativePath(u, false), roda = (c, ...a) => vscode.commands.executeCommand(`vscode.execute${c}`, ...a);
+		if (e.action === 'find') { if (!e.symbol) { throw new Error('Falta "symbol".'); } return ((await roda('WorkspaceSymbolProvider', e.symbol)) ?? []).filter(x => vscode.workspace.getWorkspaceFolder(x.location.uri) === this.pasta).slice(0, 100).map(x => `${nome(x.location.uri)}:${x.location.range.start.line + 1}: ${T[x.kind]} ${x.name}${x.containerName ? ` (in ${x.containerName})` : ''}`); }
+		if (e.action === 'outline') { const p = dentro(e.path ?? ''); if (!p) { throw new Error('Falta "path".'); } const d = await vscode.workspace.openTextDocument(this.uri(p)), anda = (l, n) => l.flatMap(x => [`${'  '.repeat(n)}${T[x.kind]} ${x.name} (lines ${(x.range ?? x.location.range).start.line + 1}-${(x.range ?? x.location.range).end.line + 1})`, ...(n < 3 ? anda(x.children ?? [], n + 1) : [])]); return anda((await roda('DocumentSymbolProvider', d.uri)) ?? [], 0).slice(0, 400); }
+		const [u, p] = await this.ponto(e);
+		if (e.action === 'hover') { return ((await roda('HoverProvider', u, p)) ?? []).flatMap(h => h.contents.map(c => typeof c === 'string' ? c : c.value)).filter(Boolean); }
+		const o = []; for (const x of ((await roda(e.action === 'definition' ? 'DefinitionProvider' : 'ReferenceProvider', u, p)) ?? []).slice(0, 200)) { const v = x.targetUri ?? x.uri, r = x.targetRange ?? x.range, dentroDele = vscode.workspace.getWorkspaceFolder(v) === this.pasta, d = dentroDele && await vscode.workspace.openTextDocument(v).then(y => y, () => null); o.push(`${dentroDele ? nome(v) : v.path}:${r.start.line + 1}: ${d ? d.lineAt(r.start.line).text.trim().slice(0, 300) : ''}`); } return o;
+	}
+	/** Calcula a troca de nome no projeto inteiro. Nao grava: quem grava e o maestro, para o desfazer valer. */
+	async renomeia(e) {
+		const w = await vscode.commands.executeCommand('vscode.executeDocumentRenameProvider', ...await this.ponto(e), e.new_name), o = [];
+		for (const [u, l] of w?.entries() ?? []) {
+			if (vscode.workspace.getWorkspaceFolder(u) !== this.pasta) { throw new Error('A troca passa por um arquivo fora do projeto.'); } const d = await vscode.workspace.openTextDocument(u), antes = d.getText();
+			let t = antes; for (const x of [...l].filter(y => y.range).sort((a, b) => b.range.start.compareTo(a.range.start))) { t = t.slice(0, d.offsetAt(x.range.start)) + x.newText + t.slice(d.offsetAt(x.range.end)); } if (t !== antes) { o.push({ caminho: vscode.workspace.asRelativePath(u, false), antes, depois: t }); }
+		} return o;
+	}
+	processos(acao, pid) { const l = [this.terminais?.processos(acao, pid), maquina.processos?.(acao, pid)].filter(Boolean); if (acao === 'list') { return l.join('\n') || 'Nothing is running.'; } if (!l.length) { throw new Error(`Não existe processo ${pid ?? ''}. Use a ação "list".`); } return l[0]; }
 	gitDiff(c, p) { if (!this.podeRodar) { throw new Error('O Git não está disponível aqui.'); } return maquina.gitDiff(this.raiz, c, p); }
 	comando(t, o) { if (!this.podeRodar) { throw new Error('Rodar comandos exige uma pasta de confiança neste computador.'); } return maquina.comando(this.raiz, t, o); }
 	async pagina(url, sinal) {

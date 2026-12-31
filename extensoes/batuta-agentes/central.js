@@ -2,11 +2,16 @@
 const vscode = require('vscode');
 const { cfg } = require('./maestro');
 const { catalogo } = require('./nucleo/provedores');
-const { INDICADOS, procuraMcp } = require('./nucleo/registro');
+const { procuraMcp } = require('./nucleo/registro');
+const { INTEGRACOES } = require('./nucleo/catalogo');
+const { MODELOS: AUTOMACOES } = require('./nucleo/automacoes');
+const { leConfig } = require('./nucleo/mcp');
+const { deOutros, emPartes, emLinhas } = require('./importa');
 const { ollama } = require('./nucleo/locais');
 const { entraOpenRouter } = require('./entrar');
 const maquina = require('./nucleo/maquina');
 
+const OPCOES = ['jarvis.motor', 'jarvis.falar', 'jarvis.palavra', 'jarvis.acompanhar', 'navegador.ligado', 'navegador.mostrar', 'computador.ligado', 'terminal.usar', 'terminal.mostrar', 'terminal.oferecer', 'aprovacao.modo'];
 /** A aba que reune contas, modelos, agentes, skills, MCP, GitHub e Aft. A tela pede, aqui se faz. */
 class Central {
 	constructor(ctx, maestro, nuvem, log) { Object.assign(this, { ctx, maestro, nuvem, log }); maestro.evento(m => { if (m.t === 'estado') { this.logo(); } else if (m.t === 'local') { this.p?.webview.postMessage(m); } }); }
@@ -36,9 +41,16 @@ class Central {
 			locais: M.locais ? await M.locais.estado() : null, instalando: this.instalando ?? null,
 			agentes: (await M.agentes()).map(a => ({ nome: a.nome, cor: a.cor, descricao: a.descricao, modelo: a.modelo ?? '', leitura: !!a.ferramentas && !a.ferramentas.some(f => /edit_file|write_file|run_command/.test(f)), arquivo: a.arquivo?.toString() ?? '' })), erroAgentes: M.erroAgentes ?? '',
 			skills: ac.skills.map(s => ({ nome: s.nome, descricao: s.descricao, de: s.de, onde: s.onde, ligada: s.ligada, arquivo: vscode.Uri.joinPath(s.pasta, 'SKILL.md').toString() })), comandos: ac.comandos.map(c => ({ nome: c.nome, descricao: c.descricao, arquivo: c.arquivo.toString() })),
-			mcp: M.mcp.map(s => ({ nome: s.nome, estado: s.estado, erro: s.erro, onde: s.cfg.url ?? [s.cfg.comando, ...(s.cfg.args ?? [])].join(' '), deQuem: s.deQuem, entrar: !!s.pedeEntrar && !!maquina.existe, ferramentas: s.ferramentas.map(f => ({ nome: f.name, descricao: (f.description ?? '').slice(0, 300) })) })), mcpEspera: !!M.mcpEspera, mcpTem: Object.keys(this.meusMcp()),
+			mcp: M.mcp.map(s => ({ nome: s.nome, estado: s.estado, erro: s.erro, onde: s.cfg.url ?? [s.cfg.comando, ...(s.cfg.args ?? [])].join(' '), deQuem: s.deQuem, entrar: !!s.pedeEntrar && !!maquina.existe, pedidos: s.pedidos.map(p => ({ nome: p.name, descricao: (p.description ?? '').slice(0, 200) })), ferramentas: s.ferramentas.map(f => ({ nome: f.name, descricao: (f.description ?? '').slice(0, 300) })) })), mcpEspera: !!M.mcpEspera, mcpTem: Object.keys(this.meusMcp()), mcpDesligados: Object.entries(this.meusMcp()).filter(([, c]) => c?.desligado || c?.disabled).map(([n]) => n),
+			automacoes: await M.automacoes.paraTela(), jarvis: await this.vozAgora(), opcoes: Object.fromEntries(OPCOES.map(k => [k, cfg().get(k)])),
 			aft: { existe: M.aft.existe, versao: M.aft.versao, propria: !!M.aft.propria }, gasto: this.ctx.globalState.get('gasto', {}),
 		};
+	}
+	/** Perguntar ao OpenJarvis e ao disco a cada pintura seria demais: vale por alguns segundos. */
+	async vozAgora() { if (!this.voz || Date.now() - this.vozEm > 8000) { this.vozEm = Date.now(); this.voz = await this.maestro.jarvis.paraTela(); } return this.voz; }
+	/** Guarda no cofre o que for segredo e devolve a configuracao so com a referencia. */
+	async semSegredos(nome, c) {
+		const n = { ...c }; for (const k of ['env', 'headers']) { for (const [q, v] of Object.entries(n[k] ?? {})) { if (/\$\{chave:/.test(v) || !v) { continue; } await this.ctx.secrets.store(`batuta.mcp.${nome}.${q}`, String(v)); n[k] = { ...n[k], [q]: `\${chave:${nome}.${q}}` }; } } return n;
 	}
 	meusMcp() { const c = cfg().inspect('mcp')?.globalValue ?? {}; return c.servidores ?? c.mcpServers ?? c.servers ?? {}; }
 	async gravaMcp(s) { await cfg().update('mcp', { servidores: s }, vscode.ConfigurationTarget.Global); }
@@ -89,7 +101,7 @@ class Central {
 			},
 
 			/* MCP */
-			indicados: () => INDICADOS.filter(x => maquina.existe || x.cfg.url).map(x => ({ id: x.nome, titulo: x.titulo, descricao: x.descricao, receita: { nome: x.nome, cfg: x.cfg, falta: [] }, github: !!x.github })),
+			indicados: () => INTEGRACOES.filter(x => maquina.existe || x.cfg.url).map(x => ({ id: x.nome, grupo: x.grupo, titulo: x.titulo, descricao: x.descricao, receita: { nome: x.nome, cfg: x.cfg, falta: x.falta }, github: x.github })),
 			mcpProcura: async a => { const r = await procuraMcp(a); return { ...r, lista: r.lista.map(x => maquina.existe || x.receita?.cfg.url ? x : { ...x, receita: null }) }; },
 			mcpPoe: async a => {
 				const { nome, cfg: c, falta = [] } = a.receita; if (!/^[\w-]{1,60}$/.test(nome) || !(c?.url ? /^https:\/\//.test(c.url) : c?.comando)) { throw new Error('Configuração inválida.'); }
@@ -103,9 +115,34 @@ class Central {
 				}
 				await this.gravaMcp({ ...this.meusMcp(), [nome]: n }); return true;
 			},
-			mcpTira: async a => { const s = { ...this.meusMcp() }; if (!s[a.nome]) { throw new Error('Este servidor vem do projeto: mude em .batuta/mcp.json.'); } delete s[a.nome]; await this.gravaMcp(s); },
-			mcpEntra: async a => { const s = this.meusMcp(), c = s[a.nome]; if (!c?.url) { throw new Error('Este servidor vem do projeto.'); } await this.gravaMcp({ ...s, [a.nome]: { comando: 'npx', args: ['-y', 'mcp-remote', c.url] } }); },
+			mcpNovo: async a => {
+				const nome = String(a.nome).trim().replace(/[^\w-]+/g, '-').slice(0, 60), onde = String(a.onde).trim(), url = /^https?:\/\//.test(onde), p = url ? [] : emPartes(onde), pares = emLinhas(a.pares); if (!nome || !onde) { throw new Error('Preencha o nome e o endereço ou comando.'); }
+				if (this.meusMcp()[nome]) { throw new Error(`Já existe um servidor chamado ${nome}.`); } if (url && !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(onde)) { throw new Error('Use https. Só endereços deste computador podem ser http.'); } if (!url && !maquina.existe) { throw new Error('No navegador só entram servidores por endereço.'); }
+				const c = url ? { url: onde, headers: pares } : { comando: p[0], args: p.slice(1), env: pares };
+				if (await vscode.window.showInformationMessage(`Ligar o servidor ${nome}?`, { modal: true, detail: `${url ? `Conecta em ${onde}` : `Roda neste computador: ${onde}`}\n\nOs valores que você escreveu vão para o cofre do sistema. As ferramentas só são usadas com a sua aprovação.` }, 'Ligar') !== 'Ligar') { return false; }
+				await this.gravaMcp({ ...this.meusMcp(), [nome]: await this.semSegredos(nome, c) }); return true;
+			},
+			mcpImporta: async () => {
+				const tem = this.meusMcp(), l = deOutros().filter(x => !tem[x.nome]); if (!l.length) { vscode.window.showInformationMessage('Não achei servidores novos no Cursor, no VS Code, no Windsurf nem no Claude.'); return false; }
+				const e = await vscode.window.showQuickPick(l.map(x => ({ label: x.nome, description: x.de, detail: x.cfg.url ?? [x.cfg.comando, ...x.cfg.args].join(' '), x })), { title: 'Quais servidores trazer? As chaves deles vão para o cofre.', canPickMany: true, matchOnDescription: true }); if (!e?.length) { return false; }
+				const n = { ...tem }; for (const { x } of e) { n[x.nome] = await this.semSegredos(x.nome, x.cfg); } await this.gravaMcp(n); return true;
+			},
+			mcpLiga: async a => { const s = { ...this.meusMcp() }; if (!s[a.nome]) { throw new Error('Este servidor vem do projeto: mude em .batuta/mcp.json.'); } const { desligado: _d, disabled: _x, ...c } = s[a.nome]; s[a.nome] = a.sim ? c : { ...c, desligado: true }; await this.gravaMcp(s);
+			},
+			mcpTira: async a => { const s = { ...this.meusMcp() }; if (!s[a.nome]) { throw new Error('Este servidor vem do projeto: mude em .batuta/mcp.json.'); } const u = s[a.nome].url; delete s[a.nome]; for (const { nome, cfg: c } of leConfig({ servidores: { [a.nome]: this.meusMcp()[a.nome] } })) { for (const v of [...Object.values(c.env ?? {}), ...Object.values(c.headers ?? {})]) { const m = new RegExp(`\\$\\{chave:(${nome}\\.[^}]+)\\}`).exec(v); if (m) { await this.ctx.secrets.delete(`batuta.mcp.${m[1]}`); } } } if (u) { await this.ctx.secrets.delete(`batuta.mcp.oauth.${u}`); } await this.gravaMcp(s); },
+			mcpEntra: a => vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Termine o login de ${a.nome} no navegador`, cancellable: true }, (_p, t) => { const c = new AbortController(); t.onCancellationRequested(() => c.abort()); return M.entraMcp(String(a.nome), c.signal); }),
 			mcpReliga: async () => { M.mcpEspera = false; await M.ligaMcp(true); },
+
+			/* automacoes */
+			autoLiga: a => M.automacoes.liga(String(a.nome), !!a.sim), autoRoda: a => { void M.automacoes.roda(M.automacoes.acha(String(a.nome)), {}, true).catch(e => vscode.window.showErrorMessage(`Batuta: ${e.message}`)); }, autoPara: a => M.automacoes.para(String(a.nome)), autoEdita: () => vscode.commands.executeCommand('batuta.automacoesArquivo'),
+			autoTira: async a => { if (await vscode.window.showWarningMessage(`Apagar a automação ${a.nome}?`, { modal: true }, 'Apagar') === 'Apagar') { await M.automacoes.muda(l => l.filter(x => x.nome !== a.nome)); } },
+			autoModelo: async a => { const { titulo: _t, descricao: _d, ...x } = AUTOMACOES[Number(a.i)] ?? {}; if (!x.nome) { throw new Error('Modelo desconhecido.'); } if (!M.host.pasta) { throw new Error('Abra uma pasta primeiro: as automações ficam no projeto.'); } if (M.automacoes.lista.some(y => y.nome === x.nome)) { throw new Error(`A automação ${x.nome} já está no projeto.`); } await M.automacoes.guarda(x); await M.automacoes.liga(x.nome, true); },
+			autoPede: async a => { await vscode.commands.executeCommand('batuta.abrir'); void M.manda(`Crie uma automação neste projeto: ${String(a.texto).slice(0, 2000)}`, { conversa: M.nova('Jarvis') }); },
+			canal: a => M.automacoes.configuraCanal(a.id), canalTira: a => M.automacoes.tiraCanal(a.id),
+			/* Jarvis e opcoes */
+			vozBaixa: async () => { await M.jarvis.baixaPesos(); this.voz = undefined; }, vozConfere: () => { this.voz = undefined; return this.manda(); }, vozTesta: () => vscode.commands.executeCommand('batuta.ditar'),
+			ajusta: async a => { if (!OPCOES.includes(a.nome)) { throw new Error('Opção desconhecida.'); } if (a.nome === 'computador.ligado' && a.sim && await vscode.window.showWarningMessage('Deixar os agentes agirem no computador?', { modal: true, detail: 'Eles poderão abrir programas, ver a tela, digitar e clicar fora do editor. Cada ação ainda pede a sua aprovação. No Mac, o sistema também pede a sua permissão.' }, 'Permitir') !== 'Permitir') { return; } await cfg().update(a.nome, a.valor ?? !!a.sim, vscode.ConfigurationTarget.Global); this.voz = undefined; },
+			navegadorAbre: async a => { const n = M.navegador(); await n.vai(String(a.url || 'about:blank')); }, navegadorLimpa: async () => { if (await vscode.window.showWarningMessage('Apagar os dados do navegador do agente?', { modal: true, detail: 'Sai de todos os sites em que você entrou por ele.' }, 'Apagar') === 'Apagar') { for (const d of [...M.navegadores.keys()]) { M.fechaNavegador(d); } await vscode.workspace.fs.delete(vscode.Uri.joinPath(this.ctx.globalStorageUri, 'navegador'), { recursive: true }).then(undefined, () => { }); } },
 
 			/* GitHub */
 			gitConecta: () => N.conecta(), gitSai: () => N.sai(), repos: a => N.repositorios(a.forca), clona: a => N.clona((a.nomes ?? []).map(String)),

@@ -55,6 +55,11 @@ class Painel {
 			case 'modo': c.modo = m.modo; return M.resumo();
 			case 'agente': if (!c.trabalhando) { c.nomeAgente = m.nome; } return M.resumo();
 			case 'esforco': await cfg().update('esforco', m.valor, vscode.ConfigurationTarget.Global); return M.resumo();
+			case 'aprovacao': { if (!['perguntar', 'editar', 'tudo'].includes(m.valor)) { return; } if (m.valor === 'tudo' && await vscode.window.showWarningMessage('Deixar os agentes rodarem comandos sem perguntar?', { modal: true, detail: 'Comandos perigosos, arquivos com senha e cliques que compram ou enviam continuam pedindo a sua aprovação.' }, 'Deixar') !== 'Deixar') { return; } await cfg().update('aprovacao.modo', m.valor, vscode.ConfigurationTarget.Global); return M.resumo(); }
+			case 'meta': return M.poeMeta(c, '');
+			case 'dita': return M.jarvis.dita();
+			case 'voz': return M.jarvis.liga();
+			case 'falou': M.jarvis.falou?.(); return;
 			case 'responde': return M.responde(m.id, m.r);
 			case 'repete': return M.repete(c);
 			case 'volta': {
@@ -82,7 +87,7 @@ class Painel {
 				const glob = '**/*' + q.split('').map(x => /[a-z]/i.test(x) ? `[${x.toLowerCase()}${x.toUpperCase()}]` : x).join('*').replace(/\*?\/\*?/g, '*/**/*') + '*';
 				let l = M.host.pasta ? await M.host.listar(q ? glob : '**/*', 400).catch(() => []) : [];
 				const nota = x => { const b = x.split('/').pop().toLowerCase(), t = q.toLowerCase(); return (b.startsWith(t) ? 0 : b.includes(t) ? 1 : x.toLowerCase().includes(t) ? 2 : 3) * 1000 + x.length; };
-				const fixos = [['git', 'Mudanças ainda não commitadas'], ['problemas', 'Erros e avisos do editor']].filter(x => x[0].startsWith(q.toLowerCase())).map(x => ({ nome: x[0], sub: x[1] }));
+				const fixos = [['git', 'Mudanças ainda não commitadas'], ['problemas', 'Erros e avisos do editor'], ...(M.terminais?.barra ? [['terminal', 'O que você rodou por último'], ['atividade', 'O que você andou fazendo']] : [])].filter(x => x[0].startsWith(q.toLowerCase())).map(x => ({ nome: x[0], sub: x[1] }));
 				const pastas = q ? [...new Set(l.flatMap(x => { const p = x.split('/').slice(0, -1); return p.map((_y, i) => p.slice(0, i + 1).join('/') + '/'); }))].filter(x => x.split('/').at(-2).toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.length - b.length).slice(0, 3) : [];
 				return this.posta({ t: 'achados', texto: m.texto, lista: [...fixos, ...pastas, ...l.sort((a, b) => nota(a) - nota(b)).slice(0, 12)] });
 			}
