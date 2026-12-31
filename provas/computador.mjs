@@ -16,6 +16,7 @@ await prova('foto e clique', async () => {
 	const r = await le('({ n: document.querySelector("#b").title, x: +document.querySelector("#b").dataset.x, y: +document.querySelector("#b").dataset.y })'); assert.equal(r.n, '1', JSON.stringify({ r, p, e })); assert.ok(Math.abs(r.x - p.x) < 4 && Math.abs(r.y - p.y) < 4, JSON.stringify({ r, p })); return `${f.largura}x${f.altura} de ${p.l}`;
 });
 await prova('digitar', async () => { await le('document.querySelector("#t").focus()'); await c.digitar(frase); await dorme(1500); assert.equal(await texto(), frase); });
+await prova('digitar de novo, com emoji', async () => { for (const t of ['çÇ ÁÉÍÓÚ âêô ãõ ñ', 'É hora 😀 já', 'ü']) { await le('document.querySelector("#t").value = ""; document.querySelector("#t").focus()'); await c.digitar(t); await dorme(900); assert.equal(await texto(), t); } await le('document.querySelector("#t").value = ""'); await c.digitar(frase); await dorme(900); });
 await prova('teclas', async () => { await c.tecla('enter'); await dorme(300); await c.digitar('fim'); await dorme(600); assert.equal(await texto(), frase + '\nfim'); await c.tecla(process.platform === 'darwin' ? 'cmd+a' : 'ctrl+a'); await dorme(300); await c.tecla('delete'); await dorme(500); assert.equal(await texto(), ''); });
 await prova('avisar', () => c.avisar('Teste da Batuta'));
 await prova('abrir endereco estranho e recusado', () => assert.rejects(c.abrir('file:///etc/passwd')));

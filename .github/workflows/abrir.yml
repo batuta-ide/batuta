@@ -60,7 +60,7 @@ jobs:
         with: { persist-credentials: false }
       - run: |
           gh run download "$MONTAGEM" -R "$GITHUB_REPOSITORY" -n pronto-arch-x64 -D baixa; ls baixa
-          pacman -U --noconfirm baixa/*.pkg.tar.zst; pacman -Ql batuta-bin batuta 2>/dev/null | grep -E "bin/|desktop" | head; which batuta
+          pacman -U --noconfirm baixa/*.pkg.tar.zst; pacman -Ql batuta-bin batuta 2>/dev/null | grep -E "bin/|desktop" | head; command -v batuta
           npm install --no-save --prefix provas playwright-core; chown -R ana .
         env: { GH_TOKEN: "${{ github.token }}", MONTAGEM: "${{ inputs.montagem }}" }
       - run: |

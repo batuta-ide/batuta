@@ -26,8 +26,8 @@ jobs:
         with: { node-version: 24 }
       - if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq && sudo apt-get install -qqy openbox xdotool xclip wmctrl scrot x11-apps libnotify-bin > /dev/null
-          Xvfb :9 -screen 0 1920x1080x24 & sleep 2; export DISPLAY=:9; openbox & sleep 1; dbus-run-session -- node provas/computador.mjs
+          sudo apt-get update -qq && sudo apt-get install -qqy openbox xdotool xclip wmctrl scrot x11-apps libnotify-bin dunst libgdk-pixbuf2.0-bin > /dev/null
+          Xvfb :9 -screen 0 1920x1080x24 & sleep 2; export DISPLAY=:9; openbox & sleep 1; dbus-run-session -- bash -c 'dunst & sleep 1; node provas/computador.mjs'
       - if: runner.os != 'Linux'
         run: node provas/computador.mjs
       - if: always()

@@ -26,9 +26,12 @@ const TECLAS_WIN = { enter: '{ENTER}', return: '{ENTER}', tab: '{TAB}', space: '
 
 /** A foto vai reduzida para o modelo. Os cliques dele vem nos pontos da foto, e "escala" leva de volta aos pontos da tela. */
 const LADO = 1568; let escala = 1;
-const jxa = (codigo, ...a) => roda('osascript', ['-l', 'JavaScript', '-e', codigo, ...a.map(String)]);
+const jxa = (codigo, ...a) => roda('osascript', ['-l', 'JavaScript', '-e', codigo, ...a.map(String)], { limite: 20000 + String(a[0] ?? '').length * 40 });
 function medida(b) { if (b[0] === 0x89) { return [b.readUInt32BE(16), b.readUInt32BE(20)]; } for (let i = 2; i + 9 < b.length;) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) { return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; } i += 2 + b.readUInt16BE(i + 2); } return [0, 0]; }
 function imagem(formato, arq, tela) { const b = fs.readFileSync(arq), [largura, altura] = medida(b); escala = largura ? (tela || largura) / largura : 1; return { formato, dados: b.toString('base64'), largura, altura }; }
+
+/** Uma letra por vez, pelo codigo dela: assim acento e emoji nao dependem do teclado que a pessoa usa. A quebra de linha vira a tecla Enter. */
+const DIGITA = 'ObjC.import("ApplicationServices"); ObjC.import("AppKit"); function run(a) { const seco = a[1] === "seco"; if (!seco && !$.AXIsProcessTrusted()) { throw new Error("not allowed assistive"); } let lido = ""; for (const c of a[0].replace(/\\r\\n?/g, "\\n")) { for (const desce of [true, false]) { const e = $.CGEventCreateKeyboardEvent(null, c === "\\n" ? 36 : c === "\\t" ? 48 : 0, desce); $.CGEventSetFlags(e, 0); if (c !== "\\n" && c !== "\\t") { const r = Ref("unsigned short"); $(c).getCharactersRange(r, $.NSMakeRange(0, c.length)); $.CGEventKeyboardSetUnicodeString(e, c.length, r); if (seco && desce) { lido += ObjC.unwrap($.NSEvent.eventWithCGEvent(e).characters); } } if (!seco) { $.CGEventPost(0, e); delay(0.004); } } } return lido; }';
 
 const acoes = {
 	async abrir(alvo) {
@@ -36,7 +39,10 @@ const acoes = {
 		const url = /^(https?|mailto|tel):/i.test(alvo), arq = !url && fs.existsSync(alvo);
 		if (!url && alvo.startsWith('-')) { throw new Error('Nome inválido.'); }
 		if (SO === 'darwin') { await roda('open', url || arq ? [alvo] : ['-a', alvo]); }
-		else if (SO === 'win32') { await ps('Start-Process -FilePath $env:BATUTA_A', { A: alvo }); }
+		else if (SO === 'win32') {
+			// Sem canos: o programa aberto herdaria os do PowerShell e a acao so terminaria quando ele fechasse.
+			await new Promise((ok, nao) => { const f = cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '$ErrorActionPreference="Stop";Start-Process -FilePath $env:BATUTA_A'], { stdio: 'ignore', windowsHide: true, env: limpaEnv({ BATUTA_A: alvo }) }), t = setTimeout(() => { f.kill(); nao(new Error(`O Windows demorou para abrir ${alvo}.`)); }, 20000); f.on('error', e => { clearTimeout(t); nao(e); }); f.on('exit', c => { clearTimeout(t); c ? nao(new Error(`Não consegui abrir ${alvo}.`)) : ok(); }); });
+		}
 		else if (url || arq) { await roda(qual('xdg-open') || falta('xdg-open'), [alvo]); }
 		else { const p = qual(alvo); if (!p) { throw new Error(`Não achei o programa ${alvo}.`); } cp.spawn(p, [], { detached: true, stdio: 'ignore', env: limpaEnv({}) }).unref(); }
 		return `Aberto: ${alvo}`;
@@ -57,7 +63,7 @@ const acoes = {
 			if (SO === 'darwin') { await roda('screencapture', ['-x', '-m', png]).catch(() => { throw new Error('O macOS ainda não deixa a Batuta ver a tela. Libere em Ajustes do Sistema, Privacidade e Segurança, Gravação de Tela.'); }); const [l, a] = (await jxa('ObjC.import("AppKit"); const f = $.NSScreen.screens.objectAtIndex(0).frame.size; f.width + "x" + f.height')).trim().split('x').map(Number); await roda('sips', ['-Z', String(Math.round(Math.min(LADO, Math.max(l, a)))), '-s', 'format', 'jpeg', '-s', 'formatOptions', '70', png, '--out', jpg]); return imagem('image/jpeg', jpg, l); }
 			if (SO === 'win32') { const l = await ps('Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);$e=[Math]::Max($b.Width,$b.Height)/[double]$env:BATUTA_L;if($e -gt 1){$i=New-Object Drawing.Bitmap $i,([int]($b.Width/$e)),([int]($b.Height/$e))};$i.Save($env:BATUTA_A,[Drawing.Imaging.ImageFormat]::Jpeg);$b.Width', { A: jpg, L: LADO }); return imagem('image/jpeg', jpg, Number(l.trim())); }
 			const p = ['gnome-screenshot', 'grim', 'scrot', 'import'].map(n => [n, qual(n)]).find(x => x[1]); if (!p) { falta('gnome-screenshot, grim ou scrot'); }
-			await roda(p[1], p[0] === 'gnome-screenshot' ? ['-f', png] : p[0] === 'import' ? ['-window', 'root', png] : [png]); const [l, a] = medida(fs.readFileSync(png)), im = Math.max(l, a) > LADO && (qual('magick') || qual('convert')); if (im) { await roda(im, [png, '-resize', `${LADO}x${LADO}`, jpg]); return imagem('image/jpeg', jpg, l); } return imagem('image/png', png, l);
+			await roda(p[1], p[0] === 'gnome-screenshot' ? ['-f', png] : p[0] === 'import' ? ['-window', 'root', png] : [png]); const [l, a] = medida(fs.readFileSync(png)), grande = Math.max(l, a) > LADO, im = grande && (qual('magick') || qual('convert')), gdk = grande && !im && qual('gdk-pixbuf-thumbnailer'); if (gdk) { const m = path.join(d, 'm.png'); await roda(gdk, ['-s', String(LADO), png, m]); return imagem('image/png', m, l); } if (im) { await roda(im, [png, '-resize', `${LADO}x${LADO}`, jpg]); return imagem('image/jpeg', jpg, l); } return imagem('image/png', png, l);
 		} finally { fs.rmSync(d, { recursive: true, force: true }); }
 	},
 	async avisar(texto, titulo = 'Batuta') {
@@ -69,9 +75,9 @@ const acoes = {
 	async copiado() { return SO === 'darwin' ? roda('pbpaste', []) : SO === 'win32' ? ps('Get-Clipboard -Raw') : roda(qual('wl-paste') || qual('xclip') || falta('xclip'), qual('wl-paste') ? ['-n'] : ['-selection', 'clipboard', '-o']); },
 	async copiar(texto) { if (SO === 'darwin') { await roda('pbcopy', [], { entra: texto }); } else if (SO === 'win32') { await ps('Set-Clipboard -Value $env:BATUTA_A', { A: texto }); } else { await roda(qual('wl-copy') || qual('xclip') || falta('xclip'), qual('wl-copy') ? [] : ['-selection', 'clipboard'], { entra: texto }); } return 'Copiado.'; },
 	async digitar(texto) {
-		if (SO === 'darwin') { await osa('tell application "System Events" to keystroke (item 1 of argv)', texto); }
+		if (SO === 'darwin') { await jxa(DIGITA, texto).catch(e => { throw /assistive/.test(e.message) ? new Error(SEM_ACESSO) : e; }); }
 		else if (SO === 'win32') { await ps('Add-Type -AssemblyName System.Windows.Forms;[Windows.Forms.SendKeys]::SendWait($env:BATUTA_A)', { A: texto.replace(/[+^%~(){}[\]]/g, '{$&}').replace(/\n/g, '{ENTER}') }); }
-		else { await roda(qual('xdotool') || falta('xdotool'), ['type', '--', texto]); }
+		else { await roda(qual('xdotool') || falta('xdotool'), ['type', '--delay', '30', '--', texto], { limite: 20000 + texto.length * 80 }); }
 		return 'Digitado.';
 	},
 	async tecla(combo) {
@@ -89,4 +95,4 @@ const acoes = {
 		return `Clique em ${x}, ${y}.`;
 	},
 };
-module.exports = { existe: true, acoes };
+module.exports = { existe: true, acoes, DIGITA };
