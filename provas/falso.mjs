@@ -25,6 +25,9 @@ export const srv = http.createServer((q, r) => {
 		}
 		else if (/divida/i.test(ped)) { if (n === 0) { await fala('Peço a dois agentes ao mesmo tempo.'); usa([['delegate', { tasks: [{ agent: 'Explorador', task: 'Diga onde a soma é usada.' }, { agent: 'Revisor', task: 'Procure riscos na soma.' }] }]]); } else { await fala('Os dois concordam: a soma está certa, mas falta tratar texto.'); } }
 		else if (/segredo/i.test(ped)) { if (n === 0) { usa([['read_file', { path: '.env' }]]); } else { await fala('Sem o arquivo eu não continuo.'); } }
+		else if (/navegue/i.test(ped)) { const u = /http\S+/.exec(ped)[0]; if (n === 0) { usa([['browser', { action: 'open', url: u }]]); } else if (n === 1) { usa([['browser', { action: 'type', ref: 1, text: 'Ana' }]]); } else if (n === 2) { usa([['browser', { action: 'click', ref: 2 }]]); } else if (n === 3) { usa([['browser', { action: 'screenshot' }]]); } else { await fala('A página respondeu ao clique.'); } }
+		else if (/olhe o terminal/i.test(ped)) { if (n === 0) { usa([['read_terminal', { only_failed: true }], ['activity', {}], ['symbols', { action: 'outline', path: 'src/soma.js' }]]); } else { await fala('Vi o erro.'); } }
+		else if (/automação/i.test(ped)) { if (n === 0) { usa([['automation', { action: 'save', automation: { nome: 'Testar ao salvar', quando: { tipo: 'salvar', arquivos: 'src/**' }, passos: [{ comando: 'node --version' }, { comando: 'echo rodou > rodou.txt' }] } }]]); } else { await fala('Criada.'); } }
 		else if (/demore/i.test(ped)) { for (let i = 0; i < 400 && !r.destroyed; i++) { await fala('trabalhando '); } }
 		else { await fala('Olá. Estou pronto.'); }
 		const u = b.messages.at(-1); void u; void ferr;

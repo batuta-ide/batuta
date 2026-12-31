@@ -24,10 +24,10 @@ e ao lado uma equipe que lê, escreve, testa e revisa o seu projeto. Você rege.
 
 | Agentes | IA | Código | Controle |
 |---|---|---|---|
-| Seis prontos, que trabalham ao mesmo tempo, e os seus | Entre com a conta que você já tem: Claude, ChatGPT, Gemini, Grok | Edição no lugar com `Ctrl+I` | Antes e depois de cada arquivo |
-| Skills, comandos com `/` e servidores MCP | Ou cole uma chave: 25 provedores na nuvem | Conserto de erro pela lâmpada | Voltar a conversa e os arquivos a qualquer mensagem |
+| Onze prontos, que trabalham ao mesmo tempo, e os seus | Entre com a conta que você já tem: Claude, ChatGPT, Gemini, Grok | Edição no lugar com `Ctrl+I` | Antes e depois de cada arquivo |
+| Terminal integrado, navegador e 92 integrações | Ou cole uma chave: 25 provedores na nuvem | Conserto de erro pela lâmpada | Voltar a conversa e os arquivos a qualquer mensagem |
 | Comparar modelos na mesma tarefa | Ou baixe um modelo e use sem internet | Completar enquanto digita (opcional) | Licença antes de comandos, segredos e publicações |
-| Trabalho numa cópia separada do projeto | Uma Central para cuidar de tudo isso | Mensagem de commit no estilo do repositório | Projetos e configurações guardados no seu GitHub |
+| Automações e o Jarvis, com voz | Uma Central para cuidar de tudo isso | Mensagem de commit no estilo do repositório | Projetos e configurações guardados no seu GitHub |
 
 <img src="docs/telas/modelos.webp" alt="A Central da Batuta procurando modelos para baixar" />
 
@@ -50,8 +50,8 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 
 | | |
 |---|---|
-| **6** agentes e **9** skills prontos, e quantos você criar | **16** ferramentas dos agentes, mais as do MCP |
-| **28** origens de IA prontas, **3** delas no seu computador | **37** configurações próprias em JSON |
+| **11** agentes e **9** skills prontos, e quantos você criar | **25** ferramentas dos agentes, mais as do MCP |
+| **28** origens de IA prontas, **3** delas no seu computador | **54** configurações próprias em JSON |
 | **8** agentes ao mesmo tempo, no máximo | **0** servidores nossos entre você e a IA |
 
 ## Agentes
@@ -64,6 +64,11 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 | Revisor | procura defeitos |
 | Testador | escreve e roda testes |
 | Documentador | escreve documentação |
+| Jarvis | acompanha enquanto você programa e conversa por voz |
+| Arquiteto | desenha a solução antes do código |
+| Depurador | reproduz o erro e prova o conserto |
+| Guardião | procura falhas de segurança |
+| Navegador | usa e testa sites de verdade |
 
 <img src="docs/telas/equipe.webp" alt="Três agentes lendo o projeto ao mesmo tempo" />
 
@@ -85,9 +90,11 @@ O que ainda exige o seu cuidado está escrito em [segurança](docs/guia/04-segur
 | [Instalar](docs/guia/01-instalar.md) | [Primeiros passos](docs/guia/02-comecar.md) |
 | [Agentes](docs/guia/03-agentes.md) | [O que o agente pode](docs/guia/04-seguranca.md) |
 | [IA no editor](docs/guia/05-editor.md) | [Regras do projeto](docs/guia/06-regras.md) |
-| [MCP](docs/guia/07-mcp.md) | [Provedores](docs/guia/08-provedores.md) |
+| [Integrações e MCP](docs/guia/07-mcp.md) | [Provedores](docs/guia/08-provedores.md) |
 | [Configurações](docs/guia/09-configuracoes.md) | [Atalhos](docs/guia/10-atalhos.md) |
 | [Modelos no computador](docs/guia/12-modelos-locais.md) | [Skills e comandos](docs/guia/13-skills.md) |
+| [Jarvis e voz](docs/guia/16-jarvis.md) | [Automações](docs/guia/17-automacoes.md) |
+| [Navegador e computador](docs/guia/18-navegador.md) | [Início](README.md) |
 | [GitHub](docs/guia/14-github.md) | [Aft](docs/guia/15-aft.md) |
 | [Como é feita](docs/guia/11-desenvolver.md) | [Novidades](NOVIDADES.md) |
 

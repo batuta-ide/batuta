@@ -11,7 +11,7 @@ jobs:
           - { os: ubuntu-latest, so: linux, pacote: pronto-linux-x64, padrao: "Batuta-linux-x64-*.tar.gz" }
           - { os: macos-latest, so: macos, pacote: pronto-macos-arm64, padrao: "Batuta-darwin-arm64-*.zip" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 18
     defaults: { run: { shell: bash } }
     steps:
       - if: inputs.so == 'tudo' || inputs.so == matrix.so
@@ -30,11 +30,15 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", VERSAO: "${{ inputs.versao }}", MONTAGEM: "${{ inputs.montagem }}" }
       - if: inputs.so == 'tudo' || inputs.so == matrix.so
         run: |
-          case "$RUNNER_OS" in
-            Windows) PROG="$(cygpath -w "$PWD/app/Batuta.exe")" node provas/prova.mjs ;;
-            macOS) PROG="$PWD/app/Batuta.app/Contents/MacOS/Batuta" node provas/prova.mjs ;;
-            Linux) PROG="$(find "$PWD/app" -maxdepth 2 -type f -name batuta -not -path '*/bin/*' | head -1)" xvfb-run -a -s "-screen 0 1440x900x24" node provas/prova.mjs ;;
-          esac
+          ruim=0
+          for p in provas/prova.mjs provas/prova12.mjs; do
+            case "$RUNNER_OS" in
+              Windows) PROG="$(cygpath -w "$PWD/app/Batuta.exe")" node $p || ruim=1 ;;
+              macOS) PROG="$PWD/app/Batuta.app/Contents/MacOS/Batuta" node $p || ruim=1 ;;
+              Linux) PROG="$(find "$PWD/app" -maxdepth 2 -type f -name batuta -not -path '*/bin/*' | head -1)" xvfb-run -a -s "-screen 0 1440x900x24" node $p || ruim=1 ;;
+            esac
+          done
+          exit $ruim
       - if: always() && (inputs.so == 'tudo' || inputs.so == matrix.so)
         uses: actions/upload-artifact@v4
         with: { name: "fotos-${{ matrix.os }}", path: provas/fotos, retention-days: 3 }
