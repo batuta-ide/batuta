@@ -30,7 +30,7 @@ Elas ficam em `.batuta/automacoes.json`, com ajuda enquanto você digita:
 
 Os passos são `comando`, `pedir`, `avisar`, `abrir`, `navegar`, `chamar` (um POST num endereço) e `esperar`. Cada um pode ter `se`: `passou` (o padrão), `falhou` ou `sempre`. Com `copia`, o agente trabalha numa cópia separada do projeto.
 
-Textos aceitam `{{saida}}`, `{{resposta}}`, `{{arquivo}}`, `{{comando}}`, `{{codigo}}`, `{{data}}` e `{{hora}}`. Dentro de um comando, o valor entra como um argumento só.
+Textos aceitam `{{saida}}`, `{{resposta}}`, `{{arquivo}}`, `{{comando}}`, `{{codigo}}`, `{{data}}` e `{{hora}}`. Dentro de um comando, o valor entra como um argumento só. Por isso ele não pode ficar dentro de `sh -c`, `eval`, `$( )` nem `<<`.
 
 Para avisar no Telegram, Discord, Slack ou num endereço seu, configure o canal na mesma aba. O token fica no cofre.
 

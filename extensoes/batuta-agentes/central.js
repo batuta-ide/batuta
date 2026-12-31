@@ -104,7 +104,7 @@ class Central {
 			indicados: () => INTEGRACOES.filter(x => maquina.existe || x.cfg.url).map(x => ({ id: x.nome, grupo: x.grupo, titulo: x.titulo, descricao: x.descricao, receita: { nome: x.nome, cfg: x.cfg, falta: x.falta }, github: x.github })),
 			mcpProcura: async a => { const r = await procuraMcp(a); return { ...r, lista: r.lista.map(x => maquina.existe || x.receita?.cfg.url ? x : { ...x, receita: null }) }; },
 			mcpPoe: async a => {
-				const { nome, cfg: c, falta = [] } = a.receita; if (!/^[\w-]{1,60}$/.test(nome) || !(c?.url ? /^https:\/\//.test(c.url) : c?.comando)) { throw new Error('Configuração inválida.'); }
+				const { nome, cfg: c, falta = [] } = a.receita; if (!/^[\w-]{1,60}$/.test(nome) || !(c?.url ? /^https:\/\//.test(c.url) : c?.comando) || !INTEGRACOES.some(x => x.nome === nome && JSON.stringify(x.cfg) === JSON.stringify(c)) && /\$\{chave:/.test(JSON.stringify(c))) { throw new Error('Configuração inválida.'); }
 				if (a.github && !M.eu) { await N.precisa(); }
 				const faz = c.url ? `Conecta em ${c.url}` : `Roda neste computador: ${[c.comando, ...(c.args ?? [])].join(' ')}`;
 				if (await vscode.window.showInformationMessage(`Ligar o servidor ${nome}?`, { modal: true, detail: `${faz}\n\nAs ferramentas dele só são usadas com a sua aprovação.` }, 'Ligar') !== 'Ligar') { return false; }

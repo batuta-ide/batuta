@@ -5,7 +5,7 @@ const { PRONTOS: PROVEDORES, listaModelos } = require('./nucleo/provedores');
 const { roda, escolhe, compacta, novoId } = require('./nucleo/agente');
 const { reune, valida, sistema } = require('./nucleo/agentes');
 const { FERRAMENTAS } = require('./nucleo/ferramentas');
-const { ServidorMcp, leConfig } = require('./nucleo/mcp');
+const { ServidorMcp, leConfig, chaveDoCofre } = require('./nucleo/mcp');
 const { leJson } = require('./nucleo/texto');
 const { dentro, eSegredo } = require('./nucleo/politica');
 const { usaComando, paraOPrompt, nomeBom } = require('./nucleo/skills');
@@ -167,12 +167,14 @@ class Maestro {
 		const vez = this.vezMcp = (this.vezMcp ?? 0) + 1;
 		const l = this.mcpConfig = fontes.flatMap((f, i) => leConfig(f).map(x => ({ ...x, deQuem: i ? 'projeto' : 'pessoa' })));
 		// Senhas ficam no cofre: "${chave:nome}" so e trocada na lista da propria pessoa, nunca na de um projeto.
-		for (const x of l.filter(y => y.deQuem === 'pessoa')) { for (const k of ['env', 'headers']) { for (const [n, v] of Object.entries(x.cfg[k] ?? {})) { const m = /\$\{chave:([\w./-]+)\}/.exec(v); if (m) { x.cfg[k] = { ...x.cfg[k], [n]: v.replace(m[0], await this.ctx.secrets.get(m[1] === 'github' ? 'batuta.github' : `batuta.mcp.${m[1]}`) ?? '') }; } } } }
+		for (const x of l.filter(y => y.deQuem === 'pessoa')) { for (const k of ['env', 'headers']) { for (const [n, v] of Object.entries(x.cfg[k] ?? {})) { const m = /\$\{chave:([\w./-]+)\}/.exec(v); if (m) { x.cfg[k] = { ...x.cfg[k], [n]: v.replace(m[0], await this.segredoMcp(chaveDoCofre(m[1], x.nome, x.cfg, l.map(y => y.nome)), x.nome)) }; } } } }
 		const novos = await Promise.all(l.map(({ nome, cfg: c, deQuem }) => Object.assign(new ServidorMcp(nome, c, this.host.raiz || undefined, this.host.podeRodar || !this.host.raiz ? maquina : null, { acesso: c.url ? f => this.acessoMcp(c.url, f) : undefined, aoMudar: () => this.resumo() }), { deQuem }).liga()));
 		if (vez !== this.vezMcp) { for (const s of novos) { s.para(); } return; } this.mcp = novos;
 		for (const s of this.mcp.filter(x => x.estado === 'erro')) { this.log.warn(`MCP ${s.nome}: ${s.erro}`); }
 		this.resumo();
 	}
+
+	async segredoMcp(k, nome) { if (!k) { this.log.warn(`MCP ${nome}: pediu a chave de outro serviço e ficou sem.`); return ''; } return await this.ctx.secrets.get(k) ?? ''; }
 
 	/* ---- conversas ---- */
 	conversa(id = this.atual) { return this.conversas.find(c => c.id === id); }

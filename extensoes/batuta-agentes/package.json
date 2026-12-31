@@ -18,7 +18,9 @@
 	"browser": "./web.js",
 	"activationEvents": [
 		"onStartupFinished",
-		"onTerminalProfile:batuta.conversa"
+		"onTerminalProfile:batuta.conversa",
+		"onCommand:batuta.situacao",
+		"onCommand:batuta.conversa"
 	],
 	"capabilities": {
 		"untrustedWorkspaces": {

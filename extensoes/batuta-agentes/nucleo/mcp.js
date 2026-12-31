@@ -113,4 +113,9 @@ function leConfig(j) {
 		nome, cfg: c.url ? { url: String(c.url), headers: c.cabecalhos ?? c.headers } : { comando: String(c.comando ?? c.command ?? ''), args: (c.args ?? []).map(String), env: c.env ?? {} },
 	})).filter(x => x.cfg.url || x.cfg.comando);
 }
-module.exports = { ServidorMcp, leConfig };
+/** Qual segredo do cofre um servidor pode receber. A conta do GitHub so vai para o GitHub, e a chave de um servidor nunca vai para outro. */
+function chaveDoCofre(pedida, nome, cfg, nomes) {
+	if (pedida === 'github') { return /^https:\/\/api\.githubcopilot\.com\//.test(cfg.url ?? '') ? 'batuta.github' : ''; }
+	const dono = nomes.find(n => pedida.startsWith(`${n}.`)); return dono && dono !== nome && !pedida.startsWith(`${nome}.`) ? '' : `batuta.mcp.${pedida}`;
+}
+module.exports = { ServidorMcp, leConfig, chaveDoCofre };

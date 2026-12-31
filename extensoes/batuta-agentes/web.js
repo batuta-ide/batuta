@@ -517,7 +517,7 @@ const { PRONTOS: PROVEDORES, listaModelos } = __pede('nucleo/provedores.js');
 const { roda, escolhe, compacta, novoId } = __pede('nucleo/agente.js');
 const { reune, valida, sistema } = __pede('nucleo/agentes.js');
 const { FERRAMENTAS } = __pede('nucleo/ferramentas.js');
-const { ServidorMcp, leConfig } = __pede('nucleo/mcp.js');
+const { ServidorMcp, leConfig, chaveDoCofre } = __pede('nucleo/mcp.js');
 const { leJson } = __pede('nucleo/texto.js');
 const { dentro, eSegredo } = __pede('nucleo/politica.js');
 const { usaComando, paraOPrompt, nomeBom } = __pede('nucleo/skills.js');
@@ -679,12 +679,14 @@ class Maestro {
 		const vez = this.vezMcp = (this.vezMcp ?? 0) + 1;
 		const l = this.mcpConfig = fontes.flatMap((f, i) => leConfig(f).map(x => ({ ...x, deQuem: i ? 'projeto' : 'pessoa' })));
 		// Senhas ficam no cofre: "${chave:nome}" so e trocada na lista da propria pessoa, nunca na de um projeto.
-		for (const x of l.filter(y => y.deQuem === 'pessoa')) { for (const k of ['env', 'headers']) { for (const [n, v] of Object.entries(x.cfg[k] ?? {})) { const m = /\$\{chave:([\w./-]+)\}/.exec(v); if (m) { x.cfg[k] = { ...x.cfg[k], [n]: v.replace(m[0], await this.ctx.secrets.get(m[1] === 'github' ? 'batuta.github' : `batuta.mcp.${m[1]}`) ?? '') }; } } } }
+		for (const x of l.filter(y => y.deQuem === 'pessoa')) { for (const k of ['env', 'headers']) { for (const [n, v] of Object.entries(x.cfg[k] ?? {})) { const m = /\$\{chave:([\w./-]+)\}/.exec(v); if (m) { x.cfg[k] = { ...x.cfg[k], [n]: v.replace(m[0], await this.segredoMcp(chaveDoCofre(m[1], x.nome, x.cfg, l.map(y => y.nome)), x.nome)) }; } } } }
 		const novos = await Promise.all(l.map(({ nome, cfg: c, deQuem }) => Object.assign(new ServidorMcp(nome, c, this.host.raiz || undefined, this.host.podeRodar || !this.host.raiz ? maquina : null, { acesso: c.url ? f => this.acessoMcp(c.url, f) : undefined, aoMudar: () => this.resumo() }), { deQuem }).liga()));
 		if (vez !== this.vezMcp) { for (const s of novos) { s.para(); } return; } this.mcp = novos;
 		for (const s of this.mcp.filter(x => x.estado === 'erro')) { this.log.warn(`MCP ${s.nome}: ${s.erro}`); }
 		this.resumo();
 	}
+
+	async segredoMcp(k, nome) { if (!k) { this.log.warn(`MCP ${nome}: pediu a chave de outro serviço e ficou sem.`); return ''; } return await this.ctx.secrets.get(k) ?? ''; }
 
 	/* ---- conversas ---- */
 	conversa(id = this.atual) { return this.conversas.find(c => c.id === id); }
@@ -2256,7 +2258,12 @@ function leConfig(j) {
 		nome, cfg: c.url ? { url: String(c.url), headers: c.cabecalhos ?? c.headers } : { comando: String(c.comando ?? c.command ?? ''), args: (c.args ?? []).map(String), env: c.env ?? {} },
 	})).filter(x => x.cfg.url || x.cfg.comando);
 }
-module.exports = { ServidorMcp, leConfig };
+/** Qual segredo do cofre um servidor pode receber. A conta do GitHub so vai para o GitHub, e a chave de um servidor nunca vai para outro. */
+function chaveDoCofre(pedida, nome, cfg, nomes) {
+	if (pedida === 'github') { return /^https:\/\/api\.githubcopilot\.com\//.test(cfg.url ?? '') ? 'batuta.github' : ''; }
+	const dono = nomes.find(n => pedida.startsWith(`${n}.`)); return dono && dono !== nome && !pedida.startsWith(`${nome}.`) ? '' : `batuta.mcp.${pedida}`;
+}
+module.exports = { ServidorMcp, leConfig, chaveDoCofre };
 
 },
 'package.json'(module, exports, __pede, require) {
@@ -3190,7 +3197,7 @@ class Central {
 			indicados: () => INTEGRACOES.filter(x => maquina.existe || x.cfg.url).map(x => ({ id: x.nome, grupo: x.grupo, titulo: x.titulo, descricao: x.descricao, receita: { nome: x.nome, cfg: x.cfg, falta: x.falta }, github: x.github })),
 			mcpProcura: async a => { const r = await procuraMcp(a); return { ...r, lista: r.lista.map(x => maquina.existe || x.receita?.cfg.url ? x : { ...x, receita: null }) }; },
 			mcpPoe: async a => {
-				const { nome, cfg: c, falta = [] } = a.receita; if (!/^[\w-]{1,60}$/.test(nome) || !(c?.url ? /^https:\/\//.test(c.url) : c?.comando)) { throw new Error('Configuração inválida.'); }
+				const { nome, cfg: c, falta = [] } = a.receita; if (!/^[\w-]{1,60}$/.test(nome) || !(c?.url ? /^https:\/\//.test(c.url) : c?.comando) || !INTEGRACOES.some(x => x.nome === nome && JSON.stringify(x.cfg) === JSON.stringify(c)) && /\$\{chave:/.test(JSON.stringify(c))) { throw new Error('Configuração inválida.'); }
 				if (a.github && !M.eu) { await N.precisa(); }
 				const faz = c.url ? `Conecta em ${c.url}` : `Roda neste computador: ${[c.comando, ...(c.args ?? [])].join(' ')}`;
 				if (await vscode.window.showInformationMessage(`Ligar o servidor ${nome}?`, { modal: true, detail: `${faz}\n\nAs ferramentas dele só são usadas com a sua aprovação.` }, 'Ligar') !== 'Ligar') { return false; }
@@ -3454,14 +3461,30 @@ function confere(a) {
 	if (['salvar', 'criar'].includes(q.tipo) && q.arquivos !== undefined && typeof q.arquivos !== 'string') { e.push('"quando.arquivos" precisa ser um texto como "**/*.ts"'); }
 	if (!Array.isArray(p) || !p.length) { e.push('falta pelo menos um passo'); }
 	else if (p.length > 20) { e.push('são no máximo 20 passos'); }
-	else { p.forEach((x, i) => { const t = Object.keys(PASSOS).filter(k => k in (x ?? {})); if (t.length !== 1) { e.push(`o passo ${i + 1} precisa ter um destes: ${Object.keys(PASSOS).join(', ')}`); } else if (typeof x[t[0]] !== 'string' && t[0] !== 'esperar') { e.push(`o passo ${i + 1} precisa ser um texto`); } if (x?.se !== undefined && !SE.includes(x.se)) { e.push(`"se" do passo ${i + 1} precisa ser ${SE.join(', ')}`); } }); }
+	else { p.forEach((x, i) => { const t = Object.keys(PASSOS).filter(k => k in (x ?? {})); if (t.length !== 1) { e.push(`o passo ${i + 1} precisa ter um destes: ${Object.keys(PASSOS).join(', ')}`); } else if (typeof x[t[0]] !== 'string' && t[0] !== 'esperar') { e.push(`o passo ${i + 1} precisa ser um texto`); } else if (t[0] !== 'esperar' && x[t[0]].length > (t[0] === 'pedir' || t[0] === 'avisar' ? 20000 : 1500)) { e.push(`o passo ${i + 1} é longo demais: ponha o comando num arquivo do projeto`); } else if (t[0] === 'comando' && semLugar(x.comando)) { e.push(`o passo ${i + 1} põe um valor {{...}} dentro de sh -c, eval, $( ) ou <<, onde ele viraria comando`); } if (x?.se !== undefined && !SE.includes(x.se)) { e.push(`"se" do passo ${i + 1} precisa ser ${SE.join(', ')}`); } }); }
 	return e;
 }
 function leTudo(j) { const l = Array.isArray(j) ? j : j?.automacoes ?? [], bons = [], erros = [], nomes = new Set(); if (!Array.isArray(l)) { return { bons, erros: ['"automacoes" precisa ser uma lista.'] }; } l.forEach((a, i) => { const e = confere(a); if (!e.length && nomes.has(a.nome)) { e.push('já existe outra com esse nome'); } if (e.length) { erros.push(`${a?.nome || `Automação ${i + 1}`}: ${e.join('; ')}.`); } else { nomes.add(a.nome); bons.push(a); } }); return { bons, erros }; }
 
 /** Troca {{nome}}. Num comando, o valor entra como um argumento so, sem poder virar outro comando. */
-function preenche(t, v, aspas) { return String(t).replace(/\{\{\s*([\wçã]+)\s*\}\}/gi, (m, k) => { const n = sem(k); if (!(n in v)) { return m; } const x = String(v[n] ?? ''); return aspas ? aspas(x) : x; }); }
+const VALOR = /\{\{\s*([\wçã]+)\s*\}\}/gi;
+function preenche(t, v) { return String(t).replace(VALOR, (m, k) => { const n = sem(k); return n in v ? String(v[n] ?? '') : m; }); }
 const aspasDe = win => win ? x => `"${x.replace(/["%!\r\n^&|<>]/g, ' ')}"` : x => `'${x.replaceAll('\'', '\'\\\'\'')}'`;
+/** Lugares em que nenhuma aspa protege, porque o texto seria lido como programa uma segunda vez. */
+const SEGUNDA = /`|\$\(|\$\{|\$'|<<|(^|\s)#|\b(eval|ssh|iex)\b|\b(ba|z|da|fi|k)?sh\S*\s+(-\w+\s+)*-\w*c\b|\b(python|node|perl|ruby|php|deno|bun|osascript|pwsh|powershell)\S*\s+(\S+\s+)*-{1,2}(\w*c|e|r|eval|command)\b/i;
+const semLugar = t => new RegExp(VALOR.source, 'i').test(t) && SEGUNDA.test(t);
+/** O comando pronto. Se a pessoa ja pos aspas em volta do valor, fecha as dela antes e abre de novo depois. */
+function montaComando(t, v, win) {
+	if (semLugar(t)) { throw new Error('Um valor como {{saida}} não pode entrar num comando que roda outro texto (sh -c, eval, $( ), <<). Use o valor num passo separado.'); }
+	const q = aspasDe(win); let o = '', dentro = '';
+	for (let i = 0; i < t.length; i++) {
+		const m = /^\{\{\s*([\wçã]+)\s*\}\}/i.exec(t.slice(i, i + 40)), n = m && sem(m[1]);
+		if (m && n in v) { const x = q(String(v[n] ?? '').replaceAll('\0', '')); o += win ? dentro ? x.slice(1, -1) : x : dentro + x + dentro; i += m[0].length - 1; continue; }
+		const c = t[i]; if (!win && c === '\\' && dentro !== '\'') { o += c + (t[++i] ?? ''); continue; }
+		if (c === '"' || !win && c === '\'') { dentro = !dentro ? c : dentro === c ? '' : dentro; } o += c;
+	}
+	return o;
+}
 
 /**
  * Roda os passos em ordem. "se": passou (padrao, so segue se o anterior deu certo), falhou ou sempre.
@@ -3474,7 +3497,7 @@ async function roda(a, faz, { valores = {}, sinal, win = false, aoAndar } = {}) 
 		const tipo = Object.keys(PASSOS).find(k => k in p), se = p.se ?? 'passou';
 		if (se === 'passou' && !ok || se === 'falhou' && ok) { log.push({ tipo, estado: 'pulado' }); continue; }
 		aoAndar?.(i, tipo); let r;
-		try { r = await faz[tipo](tipo === 'esperar' ? p[tipo] : preenche(p[tipo], v, tipo === 'comando' ? aspasDe(win) : null), p, v); } catch (e) { r = { ok: false, texto: e.message }; }
+		try { r = await faz[tipo](tipo === 'esperar' ? p[tipo] : tipo === 'comando' ? montaComando(p[tipo], v, win) : preenche(p[tipo], v), p, v); } catch (e) { r = { ok: false, texto: e.message }; }
 		if (!r.ok) { tratado = a.passos.slice(i + 1).some(x => x.se === 'falhou'); }
 		// Um aviso que deu certo depois de uma falha nao apaga a falha.
 		if (['comando', 'pedir', 'navegar', 'chamar'].includes(tipo) || !r.ok) { ok = r.ok; }
@@ -3494,7 +3517,7 @@ const MODELOS = [
 	{ titulo: 'Segurança da semana', descricao: 'Toda segunda procura senhas soltas e dependências com falha conhecida.', a: { nome: 'Segurança da semana', quando: { tipo: 'horario', hora: 'seg 10:00', seAtrasar: true }, passos: [{ pedir: 'Procure falhas de segurança neste projeto: senhas ou chaves no código, entradas sem validação, permissões abertas e dependências com falha conhecida. Entregue uma lista curta, da mais grave para a menos grave, com arquivo e linha.', agente: 'Guardião', modo: 'perguntar' }] } },
 	{ titulo: 'Documentação em dia', descricao: 'Sexta à tarde confere se o README ainda diz a verdade.', a: { nome: 'Documentação em dia', quando: { tipo: 'horario', hora: 'sex 16:00' }, copia: true, passos: [{ pedir: 'Compare o README e os guias com o código atual. Corrija o que ficou errado e não invente nada.', agente: 'Documentador' }] } },
 ];
-module.exports = { GATILHOS, PASSOS, MODELOS, leHorario, leIntervalo, proxima, perdida, confere, leTudo, preenche, aspasDe, roda };
+module.exports = { GATILHOS, PASSOS, MODELOS, leHorario, leIntervalo, proxima, perdida, confere, leTudo, preenche, montaComando, roda };
 
 },
 'importa.js'(module, exports, __pede, require) {
@@ -3724,6 +3747,9 @@ const CANAIS = {
 };
 async function posta(u, corpo) { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), redirect: 'error', signal: AbortSignal.timeout(20000) }); if (!r.ok) { throw new Error(`O destino respondeu ${r.status}.`); } return r; }
 
+/** O que roda aparece inteiro. Um pedido longo aparece cortado, mas dizendo que foi. */
+const mostra = (t, x) => t !== 'pedir' && t !== 'avisar' || x.length <= 600 ? x : `${x.slice(0, 600)}... (mais ${x.length - 600} letras: leia em ${ARQ})`;
+
 class Automacoes {
 	constructor(ctx, maestro, terminais, log) { Object.assign(this, { ctx, maestro, terminais, log, lista: [], erros: [], rodando: new Map(), esperas: new Map(), ritmo: new Map() }); this.mudou = new vscode.EventEmitter(); }
 	get host() { return this.maestro.host; }
@@ -3742,7 +3768,7 @@ class Automacoes {
 	}
 	acha(nome) { const a = this.lista.find(x => x.nome === nome); if (!a) { throw new Error(`Não existe a automação ${nome}.`); } return a; }
 	quando(a) { const q = a.quando; return `${A.GATILHOS[q.tipo]}${q.tipo === 'horario' ? `: ${[q.hora].flat().join(', ')}` : q.tipo === 'intervalo' ? `: a cada ${q.cada}` : q.arquivos ? `: ${q.arquivos}` : ''}`; }
-	emPassos(a) { return a.passos.map((p, i) => { const t = Object.keys(A.PASSOS).find(k => k in p), r = t === 'comando' && perigo(p.comando); return `${i + 1}. ${A.PASSOS[t]}${p.agente ? ` (${p.agente})` : ''}${p.canal ? ` (${CANAIS[p.canal]?.nome ?? p.canal})` : ''}${p.se && p.se !== 'passou' ? `, ${{ falhou: 'só se falhou', sempre: 'sempre' }[p.se]}` : ''}: ${String(p[t]).slice(0, 300)}${r ? `\n   Atenção: ${r}.` : ''}`; }).join('\n'); }
+	emPassos(a) { return a.passos.map((p, i) => { const t = Object.keys(A.PASSOS).find(k => k in p), r = t === 'comando' && perigo(p.comando); return `${i + 1}. ${A.PASSOS[t]}${p.agente ? ` (${p.agente})` : ''}${p.canal ? ` (${CANAIS[p.canal]?.nome ?? p.canal})` : ''}${p.se && p.se !== 'passou' ? `, ${{ falhou: 'só se falhou', sempre: 'sempre' }[p.se]}` : ''}: ${mostra(t, String(p[t]))}${r ? `\n   Atenção: ${r}.` : ''}`; }).join('\n'); }
 
 	async carrega() {
 		const t = await this.maestro.leDoProjeto(ARQ); this.lista = []; this.erros = [];

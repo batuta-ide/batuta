@@ -16,6 +16,9 @@ const CANAIS = {
 };
 async function posta(u, corpo) { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), redirect: 'error', signal: AbortSignal.timeout(20000) }); if (!r.ok) { throw new Error(`O destino respondeu ${r.status}.`); } return r; }
 
+/** O que roda aparece inteiro. Um pedido longo aparece cortado, mas dizendo que foi. */
+const mostra = (t, x) => t !== 'pedir' && t !== 'avisar' || x.length <= 600 ? x : `${x.slice(0, 600)}... (mais ${x.length - 600} letras: leia em ${ARQ})`;
+
 class Automacoes {
 	constructor(ctx, maestro, terminais, log) { Object.assign(this, { ctx, maestro, terminais, log, lista: [], erros: [], rodando: new Map(), esperas: new Map(), ritmo: new Map() }); this.mudou = new vscode.EventEmitter(); }
 	get host() { return this.maestro.host; }
@@ -34,7 +37,7 @@ class Automacoes {
 	}
 	acha(nome) { const a = this.lista.find(x => x.nome === nome); if (!a) { throw new Error(`Não existe a automação ${nome}.`); } return a; }
 	quando(a) { const q = a.quando; return `${A.GATILHOS[q.tipo]}${q.tipo === 'horario' ? `: ${[q.hora].flat().join(', ')}` : q.tipo === 'intervalo' ? `: a cada ${q.cada}` : q.arquivos ? `: ${q.arquivos}` : ''}`; }
-	emPassos(a) { return a.passos.map((p, i) => { const t = Object.keys(A.PASSOS).find(k => k in p), r = t === 'comando' && perigo(p.comando); return `${i + 1}. ${A.PASSOS[t]}${p.agente ? ` (${p.agente})` : ''}${p.canal ? ` (${CANAIS[p.canal]?.nome ?? p.canal})` : ''}${p.se && p.se !== 'passou' ? `, ${{ falhou: 'só se falhou', sempre: 'sempre' }[p.se]}` : ''}: ${String(p[t]).slice(0, 300)}${r ? `\n   Atenção: ${r}.` : ''}`; }).join('\n'); }
+	emPassos(a) { return a.passos.map((p, i) => { const t = Object.keys(A.PASSOS).find(k => k in p), r = t === 'comando' && perigo(p.comando); return `${i + 1}. ${A.PASSOS[t]}${p.agente ? ` (${p.agente})` : ''}${p.canal ? ` (${CANAIS[p.canal]?.nome ?? p.canal})` : ''}${p.se && p.se !== 'passou' ? `, ${{ falhou: 'só se falhou', sempre: 'sempre' }[p.se]}` : ''}: ${mostra(t, String(p[t]))}${r ? `\n   Atenção: ${r}.` : ''}`; }).join('\n'); }
 
 	async carrega() {
 		const t = await this.maestro.leDoProjeto(ARQ); this.lista = []; this.erros = [];

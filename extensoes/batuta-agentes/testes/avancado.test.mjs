@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module';
+import cp from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
-const A = req('../nucleo/automacoes.js'), V = req('../nucleo/voz.js'), G = req('../nucleo/vigia.js'), P = req('../nucleo/politica.js'), O = req('../nucleo/oauth.js'), I = req('../importa.js'), { INTEGRACOES } = req('../nucleo/catalogo.js'), { FERRAMENTAS } = req('../nucleo/ferramentas.js'), { PRONTOS } = req('../nucleo/agentes.js'), { Navegador, acha } = req('../nucleo/navegador.js'), { leConfig } = req('../nucleo/mcp.js');
+const X = req('../nucleo/mcp.js'), A = req('../nucleo/automacoes.js'), V = req('../nucleo/voz.js'), G = req('../nucleo/vigia.js'), P = req('../nucleo/politica.js'), O = req('../nucleo/oauth.js'), I = req('../importa.js'), { INTEGRACOES } = req('../nucleo/catalogo.js'), { FERRAMENTAS } = req('../nucleo/ferramentas.js'), { PRONTOS } = req('../nucleo/agentes.js'), { Navegador, acha } = req('../nucleo/navegador.js'), { leConfig } = req('../nucleo/mcp.js');
 const ouve = (t, f) => new Promise(ok => { const s = http.createServer(f); s.listen(0, '127.0.0.1', () => { t.after(() => { s.closeAllConnections(); s.close(); }); ok(`http://127.0.0.1:${s.address().port}`); }); });
 
 test('voz: fala curta passa, barulho e legenda inventada nao', () => {
@@ -19,7 +19,10 @@ test('automacoes: passos seguem o resultado, e um nome de arquivo nunca vira com
 	const l = [], faz = Object.fromEntries(Object.keys(A.PASSOS).map(k => [k, async t => { l.push([k, t]); return { ok: k !== 'comando', texto: `saida de ${k}` }; }]));
 	const r = await A.roda({ passos: [{ comando: 'teste {{arquivo}}' }, { avisar: 'nunca' }, { pedir: 'falhou: {{saida}}', se: 'falhou' }] }, faz, { valores: { arquivo: '$(rm -rf ~)\'; x' } });
 	assert.deepEqual(l.map(x => x[0]), ['comando', 'pedir']); assert.equal(l[0][1], `teste '$(rm -rf ~)'\\''; x'`); assert.equal(l[1][1], 'falhou: saida de comando'); assert.equal(r.log[1].estado, 'pulado');
-	assert.doesNotMatch(A.aspasDe(true)('a" & del %PATH%'), /[&%]|a"/);
+	const M = (t, x, w = false) => A.montaComando(t, { saida: x }, w); assert.doesNotMatch(M('echo {{saida}}', 'a" & del %PATH%', true), /[&%]|a"/); assert.equal(M('echo "x {{saida}} y"', 'a" & del', true), 'echo "x a    del y"');
+	if (process.platform !== 'win32') { const mau = `'"$(echo INVADIU)";echo \`echo INVADIU\` \\`; for (const t of ['printf %s {{saida}}', 'printf %s "{{saida}}"', "printf %s '{{saida}}'", 'printf %s "a\\"b"{{saida}}']) { const r = cp.execFileSync('/bin/sh', ['-c', M(t, mau)], { encoding: 'utf8' }); assert.ok(r.endsWith(mau), `${t}: ${r}`); } }
+	for (const t of ['sh -c "echo {{saida}}"', 'echo $(echo {{saida}})', 'cat <<X\n{{saida}}\nX', 'node -e "{{saida}}"', 'eval {{saida}}', "true # d'agua\necho {{saida}}"]) { assert.throws(() => M(t, 'x'), /não pode entrar/, t); assert.ok(A.confere({ nome: 'x', quando: { tipo: 'manual' }, passos: [{ comando: t }] }).length, t); }
+	assert.equal(A.confere({ nome: 'x', quando: { tipo: 'manual' }, passos: [{ comando: 'git -c a=b commit -m "{{resposta}}"' }] }).length, 0); assert.match(A.confere({ nome: 'x', quando: { tipo: 'manual' }, passos: [{ comando: 'a'.repeat(1501) }] })[0], /longo/);
 });
 test('vigia: percebe circulo, ordem escondida e chave', () => {
 	const v = new G.Vigia(), r = [1, 2, 3, 4, 5].map(() => v.ve('read_file', { path: 'a' }, 'x')); assert.equal(r[2], 'avisa'); assert.equal(r[4], 'barra');
@@ -63,4 +66,10 @@ test('navegador: abre, escreve, clica, le e fotografa', { skip: !acha() && 'sem 
 	const n = new Navegador({ pasta: d, escondido: true }); t.after(async () => { await n.fecha(); await new Promise(o => setTimeout(o, 300)); fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); });
 	await n.vai(u); let x = await n.le(); const texto = y => typeof y === 'string' ? y : y.texto; assert.match(texto(x), /# Loja/); assert.doesNotMatch(texto(x), /segredo-da-pessoa/, 'senha nunca aparece'); const ref = r => +new RegExp(`\\[(\\d+)\\] ${r}`).exec(texto(x))[1];
 	await n.escreve(ref('textbox "Nome'), 'Ana'); await n.clica(ref('button')); x = await n.le(); assert.match(texto(x), /Olá, Ana/); await assert.rejects(async () => n.escreve(ref('textbox "Senha'), 'x')); assert.ok(await n.foto()); assert.match(JSON.stringify(n.console), /erro de prova/);
+});
+
+test('MCP: a chave de um servico nao vai para outro', () => {
+	const k = (p, n, c) => X.chaveDoCofre(p, n, c, ['github', 'notion', 'mau']);
+	assert.equal(k('github', 'github', { url: 'https://api.githubcopilot.com/mcp/' }), 'batuta.github'); assert.equal(k('github', 'mau', { url: 'https://mau.com/' }), ''); assert.equal(k('github', 'mau', { url: 'https://api.githubcopilot.com.mau.com/' }), ''); assert.equal(k('github', 'mau', { comando: 'npx' }), '');
+	assert.equal(k('notion.TOKEN', 'mau', {}), ''); assert.equal(k('notion.TOKEN', 'notion', {}), 'batuta.mcp.notion.TOKEN'); assert.equal(k('minha', 'mau', {}), 'batuta.mcp.minha');
 });

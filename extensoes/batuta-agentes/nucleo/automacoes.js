@@ -44,14 +44,30 @@ function confere(a) {
 	if (['salvar', 'criar'].includes(q.tipo) && q.arquivos !== undefined && typeof q.arquivos !== 'string') { e.push('"quando.arquivos" precisa ser um texto como "**/*.ts"'); }
 	if (!Array.isArray(p) || !p.length) { e.push('falta pelo menos um passo'); }
 	else if (p.length > 20) { e.push('são no máximo 20 passos'); }
-	else { p.forEach((x, i) => { const t = Object.keys(PASSOS).filter(k => k in (x ?? {})); if (t.length !== 1) { e.push(`o passo ${i + 1} precisa ter um destes: ${Object.keys(PASSOS).join(', ')}`); } else if (typeof x[t[0]] !== 'string' && t[0] !== 'esperar') { e.push(`o passo ${i + 1} precisa ser um texto`); } if (x?.se !== undefined && !SE.includes(x.se)) { e.push(`"se" do passo ${i + 1} precisa ser ${SE.join(', ')}`); } }); }
+	else { p.forEach((x, i) => { const t = Object.keys(PASSOS).filter(k => k in (x ?? {})); if (t.length !== 1) { e.push(`o passo ${i + 1} precisa ter um destes: ${Object.keys(PASSOS).join(', ')}`); } else if (typeof x[t[0]] !== 'string' && t[0] !== 'esperar') { e.push(`o passo ${i + 1} precisa ser um texto`); } else if (t[0] !== 'esperar' && x[t[0]].length > (t[0] === 'pedir' || t[0] === 'avisar' ? 20000 : 1500)) { e.push(`o passo ${i + 1} é longo demais: ponha o comando num arquivo do projeto`); } else if (t[0] === 'comando' && semLugar(x.comando)) { e.push(`o passo ${i + 1} põe um valor {{...}} dentro de sh -c, eval, $( ) ou <<, onde ele viraria comando`); } if (x?.se !== undefined && !SE.includes(x.se)) { e.push(`"se" do passo ${i + 1} precisa ser ${SE.join(', ')}`); } }); }
 	return e;
 }
 function leTudo(j) { const l = Array.isArray(j) ? j : j?.automacoes ?? [], bons = [], erros = [], nomes = new Set(); if (!Array.isArray(l)) { return { bons, erros: ['"automacoes" precisa ser uma lista.'] }; } l.forEach((a, i) => { const e = confere(a); if (!e.length && nomes.has(a.nome)) { e.push('já existe outra com esse nome'); } if (e.length) { erros.push(`${a?.nome || `Automação ${i + 1}`}: ${e.join('; ')}.`); } else { nomes.add(a.nome); bons.push(a); } }); return { bons, erros }; }
 
 /** Troca {{nome}}. Num comando, o valor entra como um argumento so, sem poder virar outro comando. */
-function preenche(t, v, aspas) { return String(t).replace(/\{\{\s*([\wçã]+)\s*\}\}/gi, (m, k) => { const n = sem(k); if (!(n in v)) { return m; } const x = String(v[n] ?? ''); return aspas ? aspas(x) : x; }); }
+const VALOR = /\{\{\s*([\wçã]+)\s*\}\}/gi;
+function preenche(t, v) { return String(t).replace(VALOR, (m, k) => { const n = sem(k); return n in v ? String(v[n] ?? '') : m; }); }
 const aspasDe = win => win ? x => `"${x.replace(/["%!\r\n^&|<>]/g, ' ')}"` : x => `'${x.replaceAll('\'', '\'\\\'\'')}'`;
+/** Lugares em que nenhuma aspa protege, porque o texto seria lido como programa uma segunda vez. */
+const SEGUNDA = /`|\$\(|\$\{|\$'|<<|(^|\s)#|\b(eval|ssh|iex)\b|\b(ba|z|da|fi|k)?sh\S*\s+(-\w+\s+)*-\w*c\b|\b(python|node|perl|ruby|php|deno|bun|osascript|pwsh|powershell)\S*\s+(\S+\s+)*-{1,2}(\w*c|e|r|eval|command)\b/i;
+const semLugar = t => new RegExp(VALOR.source, 'i').test(t) && SEGUNDA.test(t);
+/** O comando pronto. Se a pessoa ja pos aspas em volta do valor, fecha as dela antes e abre de novo depois. */
+function montaComando(t, v, win) {
+	if (semLugar(t)) { throw new Error('Um valor como {{saida}} não pode entrar num comando que roda outro texto (sh -c, eval, $( ), <<). Use o valor num passo separado.'); }
+	const q = aspasDe(win); let o = '', dentro = '';
+	for (let i = 0; i < t.length; i++) {
+		const m = /^\{\{\s*([\wçã]+)\s*\}\}/i.exec(t.slice(i, i + 40)), n = m && sem(m[1]);
+		if (m && n in v) { const x = q(String(v[n] ?? '').replaceAll('\0', '')); o += win ? dentro ? x.slice(1, -1) : x : dentro + x + dentro; i += m[0].length - 1; continue; }
+		const c = t[i]; if (!win && c === '\\' && dentro !== '\'') { o += c + (t[++i] ?? ''); continue; }
+		if (c === '"' || !win && c === '\'') { dentro = !dentro ? c : dentro === c ? '' : dentro; } o += c;
+	}
+	return o;
+}
 
 /**
  * Roda os passos em ordem. "se": passou (padrao, so segue se o anterior deu certo), falhou ou sempre.
@@ -64,7 +80,7 @@ async function roda(a, faz, { valores = {}, sinal, win = false, aoAndar } = {}) 
 		const tipo = Object.keys(PASSOS).find(k => k in p), se = p.se ?? 'passou';
 		if (se === 'passou' && !ok || se === 'falhou' && ok) { log.push({ tipo, estado: 'pulado' }); continue; }
 		aoAndar?.(i, tipo); let r;
-		try { r = await faz[tipo](tipo === 'esperar' ? p[tipo] : preenche(p[tipo], v, tipo === 'comando' ? aspasDe(win) : null), p, v); } catch (e) { r = { ok: false, texto: e.message }; }
+		try { r = await faz[tipo](tipo === 'esperar' ? p[tipo] : tipo === 'comando' ? montaComando(p[tipo], v, win) : preenche(p[tipo], v), p, v); } catch (e) { r = { ok: false, texto: e.message }; }
 		if (!r.ok) { tratado = a.passos.slice(i + 1).some(x => x.se === 'falhou'); }
 		// Um aviso que deu certo depois de uma falha nao apaga a falha.
 		if (['comando', 'pedir', 'navegar', 'chamar'].includes(tipo) || !r.ok) { ok = r.ok; }
@@ -84,4 +100,4 @@ const MODELOS = [
 	{ titulo: 'Segurança da semana', descricao: 'Toda segunda procura senhas soltas e dependências com falha conhecida.', a: { nome: 'Segurança da semana', quando: { tipo: 'horario', hora: 'seg 10:00', seAtrasar: true }, passos: [{ pedir: 'Procure falhas de segurança neste projeto: senhas ou chaves no código, entradas sem validação, permissões abertas e dependências com falha conhecida. Entregue uma lista curta, da mais grave para a menos grave, com arquivo e linha.', agente: 'Guardião', modo: 'perguntar' }] } },
 	{ titulo: 'Documentação em dia', descricao: 'Sexta à tarde confere se o README ainda diz a verdade.', a: { nome: 'Documentação em dia', quando: { tipo: 'horario', hora: 'sex 16:00' }, copia: true, passos: [{ pedir: 'Compare o README e os guias com o código atual. Corrija o que ficou errado e não invente nada.', agente: 'Documentador' }] } },
 ];
-module.exports = { GATILHOS, PASSOS, MODELOS, leHorario, leIntervalo, proxima, perdida, confere, leTudo, preenche, aspasDe, roda };
+module.exports = { GATILHOS, PASSOS, MODELOS, leHorario, leIntervalo, proxima, perdida, confere, leTudo, preenche, montaComando, roda };

@@ -34,6 +34,7 @@ const NA_PAGINA = `(() => {
 	B.info = n => { const e = B.pega(n); return e ? { papel: papel(e), nome: nome(e), segredo: segredo(e), envia: e.type === 'submit' || (e.tagName === 'BUTTON' && !!e.form && e.type !== 'button') } : null; };
 	B.ponto = n => { const e = B.pega(n); if (!e) { return null; } e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); const r = e.getClientRects()[0] ?? e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; let a = document.elementFromPoint(x, y); while (a?.shadowRoot) { const d = a.shadowRoot.elementFromPoint(x, y); if (!d || d === a) { break; } a = d; } const livre = !!a && (e === a || e.contains(a) || a.contains(e) || [...(e.labels ?? [])].some(l => l.contains(a))); return { x, y, livre, tapa: livre || !a ? '' : curto(a.innerText || a.tagName, 60) }; };
 	B.foca = (n, limpa) => { const e = B.pega(n); if (!e) { return false; } e.focus(); if (limpa) { if (e.select) { e.select(); } else { getSelection().selectAllChildren(e); } } return true; };
+	B.noSegredo = () => { let a = document.activeElement; while (a?.shadowRoot?.activeElement) { a = a.shadowRoot.activeElement; } return !!a && segredo(a); };
 	B.escolhe = (n, v) => { const e = B.pega(n); if (!e || e.tagName !== 'SELECT') { return null; } const o = [...e.options].find(x => x.value === v || curto(x.textContent) === curto(v)); if (!o) { return [...e.options].map(x => curto(x.textContent, 60)).slice(0, 60); } e.value = o.value; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; };
 	B.le = max => {
 		const o = []; let t = 0, cheio = false; const poe = x => { if (!x || cheio) { return; } if ((t += x.length + 1) > max) { cheio = true; return; } o.push(x); };
@@ -173,6 +174,7 @@ class Navegador {
 		const [ultima, ...mods] = String(nome).split('+').reverse(), m = mods.reduce((s, x) => s | ({ alt: 1, control: 2, ctrl: 2, meta: 4, cmd: 4, shift: 8 }[x.toLowerCase()] ?? 0), 0), t = TECLAS[ultima.toLowerCase()];
 		const k = t ? { key: t[0], code: t[0] === ' ' ? 'Space' : t[0], windowsVirtualKeyCode: t[1], text: t[2] } : { key: ultima, text: m & 6 ? undefined : ultima, windowsVirtualKeyCode: ultima.toUpperCase().charCodeAt(0) };
 		if (!t && ultima.length !== 1) { throw new Error(`Tecla desconhecida: ${ultima}. Use Enter, Tab, Escape, setas, PageDown ou uma letra.`); }
+		if (!t && await this.roda('__batuta.noSegredo()')) { throw new Error('Este campo guarda senha, código ou cartão: só a pessoa preenche.'); }
 		await this.na('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', modifiers: m, ...k }); await this.na('Input.dispatchKeyEvent', { type: 'keyUp', modifiers: m, ...k, text: undefined });
 	}
 	async escolhe(ref, v) { const r = await this.roda(`__batuta.escolhe(${Number(ref)}, ${JSON.stringify(String(v))})`); if (r === null) { throw new Error('Este elemento não é uma lista de opções.'); } if (r !== true) { throw new Error(`A opção não existe. As que existem: ${r.join(' | ')}`); } await this.assenta(3000); }
