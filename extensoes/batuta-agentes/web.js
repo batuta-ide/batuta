@@ -1844,7 +1844,7 @@ Every action returns the page after it. The refs are valid until the page change
 	},
 	{
 		name: 'computer', rotulo: 'Computador', computador: true, maquina: true, deFora: true,
-		description: "Act on the user's computer outside the project; the user approves each action. open(target): an app, a file or an address. apps: installed apps. windows: what is open. screenshot: see the screen. notify(text). read_clipboard, copy(text). type(text), key(text such as cmd+s), click(x, y): in the app that is in front. Prefer the other tools whenever they can do the job. Never type passwords.",
+		description: "Act on the user's computer outside the project; the user approves each action. open(target): an app, a file or an address. apps: installed apps. windows: what is open. screenshot: see the screen. notify(text). read_clipboard, copy(text). type(text), key(text such as cmd+s), click(x, y): coordinates of the last screenshot, in the app that is in front. Prefer the other tools whenever they can do the job. Never type passwords.",
 		input_schema: S({ action: t('', { enum: ['open', 'apps', 'windows', 'screenshot', 'notify', 'read_clipboard', 'copy', 'type', 'key', 'click'] }), target: t('For open.'), text: t(''), x: { type: 'integer' }, y: { type: 'integer' } }, ['action']),
 		acao: e => ({ tipo: 'computador', alvo: `${e.action} ${e.target ?? e.text ?? ''}`, serio: { screenshot: 'a foto da sua tela vai para o provedor da IA', read_clipboard: 'o que você copiou vai para o provedor da IA', type: 'digita no programa que estiver na frente', key: 'aperta teclas no programa que estiver na frente', click: 'clica no que estiver na tela' }[e.action] }),
 		resumo: e => ({ open: `abrir ${e.target}`, apps: 'ver os aplicativos', windows: 'ver o que está aberto', screenshot: 'fotografar a tela', notify: `avisar: ${e.text}`, read_clipboard: 'ler o que foi copiado', copy: `copiar: ${e.text}`, type: `digitar: ${e.text}`, key: `tecla ${e.text}`, click: `clicar em ${e.x}, ${e.y}` })[e.action] ?? e.action,
@@ -1853,7 +1853,7 @@ Every action returns the page after it. The refs are valid until the page change
 			switch (e.action) {
 				case 'open': return c.abrir(String(f('target'))); case 'apps': return c.aplicativos(); case 'windows': return c.janelas(); case 'notify': return c.avisar(String(f('text')));
 				case 'read_clipboard': return semChaves(await c.copiado()); case 'copy': return c.copiar(String(f('text'))); case 'type': return c.digitar(String(f('text'))); case 'key': return c.tecla(f('text')); case 'click': return c.clicar(f('x'), f('y'));
-				case 'screenshot': return { texto: 'Screenshot of the main screen.', imagens: [await c.foto()] };
+				case 'screenshot': { const { largura, altura, ...i } = await c.foto(); return { texto: `Screenshot of the main screen, ${largura}x${altura}. For click, use the coordinates of this picture.`, imagens: [i] }; }
 			}
 		},
 	},

@@ -15,13 +15,20 @@ const roda = (p, a, { entra, limite = 20000, texto = true } = {}) => new Promise
 	f.stdin?.on('error', () => { }); f.stdin?.end(entra ?? '');
 });
 const ps = (codigo, vars = {}) => new Promise((ok, nao) => { cp.execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;${codigo}`], { timeout: 20000, windowsHide: true, maxBuffer: 5e7, env: limpaEnv(Object.fromEntries(Object.entries(vars).map(([k, v]) => [`BATUTA_${k}`, String(v)]))) }, (e, o, x) => e ? nao(new Error(String(x || e.message).trim().slice(0, 400))) : ok(o)); });
+const SEM_ACESSO = 'O macOS ainda não deixa a Batuta controlar o teclado e o mouse. Libere em Ajustes do Sistema, Privacidade e Segurança, Acessibilidade.';
 /** AppleScript que recebe os valores por "argv": aspas no texto nao saem do lugar. */
-const osa = (codigo, ...a) => roda('osascript', ['-e', `on run argv\n${codigo}\nend run`, ...a.map(String)]).catch(e => { throw /assistive|not allowed|-1719|-25211|1002/i.test(e.message) ? new Error('O macOS ainda não deixa a Batuta controlar o teclado e o mouse. Libere em Ajustes do Sistema, Privacidade e Segurança, Acessibilidade.') : e; });
+const osa = (codigo, ...a) => roda('osascript', ['-e', `on run argv\n${codigo}\nend run`, ...a.map(String)]).catch(e => { throw /assistive|not allowed|-1719|-25211|1002/i.test(e.message) ? new Error(SEM_ACESSO) : e; });
 const falta = n => { throw new Error(`Isto precisa do programa ${n}, que não achei neste computador.`); };
 
 const TECLAS_MAC = { enter: 36, return: 36, tab: 48, space: 49, escape: 53, delete: 51, backspace: 51, left: 123, right: 124, down: 125, up: 126, home: 115, end: 119, pageup: 116, pagedown: 121 };
 const MODS_MAC = { cmd: 'command down', command: 'command down', meta: 'command down', ctrl: 'control down', control: 'control down', alt: 'option down', option: 'option down', shift: 'shift down' };
 const TECLAS_WIN = { enter: '{ENTER}', return: '{ENTER}', tab: '{TAB}', space: ' ', escape: '{ESC}', delete: '{DEL}', backspace: '{BACKSPACE}', left: '{LEFT}', right: '{RIGHT}', down: '{DOWN}', up: '{UP}', home: '{HOME}', end: '{END}', pageup: '{PGUP}', pagedown: '{PGDN}' };
+
+/** A foto vai reduzida para o modelo. Os cliques dele vem nos pontos da foto, e "escala" leva de volta aos pontos da tela. */
+const LADO = 1568; let escala = 1;
+const jxa = (codigo, ...a) => roda('osascript', ['-l', 'JavaScript', '-e', codigo, ...a.map(String)]);
+function medida(b) { if (b[0] === 0x89) { return [b.readUInt32BE(16), b.readUInt32BE(20)]; } for (let i = 2; i + 9 < b.length;) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) { return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; } i += 2 + b.readUInt16BE(i + 2); } return [0, 0]; }
+function imagem(formato, arq, tela) { const b = fs.readFileSync(arq), [largura, altura] = medida(b); escala = largura ? (tela || largura) / largura : 1; return { formato, dados: b.toString('base64'), largura, altura }; }
 
 const acoes = {
 	async abrir(alvo) {
@@ -47,10 +54,10 @@ const acoes = {
 	async foto() {
 		const d = fs.mkdtempSync(path.join(os.tmpdir(), 'batuta-foto-')), png = path.join(d, 't.png'), jpg = path.join(d, 't.jpg');
 		try {
-			if (SO === 'darwin') { await roda('screencapture', ['-x', '-m', png]).catch(() => { throw new Error('O macOS ainda não deixa a Batuta ver a tela. Libere em Ajustes do Sistema, Privacidade e Segurança, Gravação de Tela.'); }); await roda('sips', ['-Z', '1568', '-s', 'format', 'jpeg', '-s', 'formatOptions', '70', png, '--out', jpg]); return { formato: 'image/jpeg', dados: fs.readFileSync(jpg).toString('base64') }; }
-			if (SO === 'win32') { await ps('Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);$i.Save($env:BATUTA_A,[Drawing.Imaging.ImageFormat]::Jpeg)', { A: jpg }); return { formato: 'image/jpeg', dados: fs.readFileSync(jpg).toString('base64') }; }
+			if (SO === 'darwin') { await roda('screencapture', ['-x', '-m', png]).catch(() => { throw new Error('O macOS ainda não deixa a Batuta ver a tela. Libere em Ajustes do Sistema, Privacidade e Segurança, Gravação de Tela.'); }); const [l, a] = (await jxa('ObjC.import("AppKit"); const f = $.NSScreen.screens.objectAtIndex(0).frame.size; f.width + "x" + f.height')).trim().split('x').map(Number); await roda('sips', ['-Z', String(Math.round(Math.min(LADO, Math.max(l, a)))), '-s', 'format', 'jpeg', '-s', 'formatOptions', '70', png, '--out', jpg]); return imagem('image/jpeg', jpg, l); }
+			if (SO === 'win32') { const l = await ps('Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);$e=[Math]::Max($b.Width,$b.Height)/[double]$env:BATUTA_L;if($e -gt 1){$i=New-Object Drawing.Bitmap $i,([int]($b.Width/$e)),([int]($b.Height/$e))};$i.Save($env:BATUTA_A,[Drawing.Imaging.ImageFormat]::Jpeg);$b.Width', { A: jpg, L: LADO }); return imagem('image/jpeg', jpg, Number(l.trim())); }
 			const p = ['gnome-screenshot', 'grim', 'scrot', 'import'].map(n => [n, qual(n)]).find(x => x[1]); if (!p) { falta('gnome-screenshot, grim ou scrot'); }
-			await roda(p[1], p[0] === 'gnome-screenshot' ? ['-f', png] : p[0] === 'import' ? ['-window', 'root', png] : [png]); return { formato: 'image/png', dados: fs.readFileSync(png).toString('base64') };
+			await roda(p[1], p[0] === 'gnome-screenshot' ? ['-f', png] : p[0] === 'import' ? ['-window', 'root', png] : [png]); const [l, a] = medida(fs.readFileSync(png)), im = Math.max(l, a) > LADO && (qual('magick') || qual('convert')); if (im) { await roda(im, [png, '-resize', `${LADO}x${LADO}`, jpg]); return imagem('image/jpeg', jpg, l); } return imagem('image/png', png, l);
 		} finally { fs.rmSync(d, { recursive: true, force: true }); }
 	},
 	async avisar(texto, titulo = 'Batuta') {
@@ -75,8 +82,8 @@ const acoes = {
 		return 'Tecla enviada.';
 	},
 	async clicar(x, y) {
-		x = Math.round(Number(x)); y = Math.round(Number(y)); if (!(x >= 0 && y >= 0 && x < 20000 && y < 20000)) { throw new Error('Diga x e y em pontos da tela.'); }
-		if (SO === 'darwin') { await osa('tell application "System Events" to click at {(item 1 of argv) as integer, (item 2 of argv) as integer}', x, y); }
+		x = Math.round(Number(x) * escala); y = Math.round(Number(y) * escala); if (!(x >= 0 && y >= 0 && x < 20000 && y < 20000)) { throw new Error('Diga x e y em pontos da tela.'); }
+		if (SO === 'darwin') { await jxa('ObjC.import("ApplicationServices"); function run(a) { if (!$.AXIsProcessTrusted()) { throw new Error("not allowed assistive"); } const p = { x: Number(a[0]), y: Number(a[1]) }; for (const t of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent(null, t, p, 0)); delay(0.05); } }', x, y).catch(e => { throw /assistive/.test(e.message) ? new Error(SEM_ACESSO) : e; }); }
 		else if (SO === 'win32') { await ps('Add-Type -MemberDefinition \'[DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);[DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,int e);\' -Name M -Namespace B;[B.M]::SetCursorPos([int]$env:BATUTA_X,[int]$env:BATUTA_Y)|Out-Null;[B.M]::mouse_event(2,0,0,0,0);[B.M]::mouse_event(4,0,0,0,0)', { X: x, Y: y }); }
 		else { await roda(qual('xdotool') || falta('xdotool'), ['mousemove', String(x), String(y), 'click', '1']); }
 		return `Clique em ${x}, ${y}.`;
