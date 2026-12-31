@@ -147,7 +147,7 @@ class Navegador {
 		while (Date.now() < fim && calmo < 3 && !sinal?.aborted) { const g = this.paginas.get(this.atual); calmo = g && g.pedidos <= 0 ? calmo + 1 : 0; await new Promise(r => setTimeout(r, 120)); }
 	}
 	async vai(url, sinal) {
-		await this.liga(); const u = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(url) ? url : `${/^(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(url) ? 'http' : 'https'}://${url}`);
+		await this.liga(); if (!url || url === 'about:blank') { return this.le(); } const u = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(url) ? url : `${/^(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(url) ? 'http' : 'https'}://${url}`);
 		if (!/^https?:$/.test(u.protocol)) { throw new Error('O navegador dos agentes só abre endereços http e https.'); }
 		const r = await this.na('Page.navigate', { url: u.href }, 45000); if (r.errorText && !/ERR_ABORTED/.test(r.errorText)) { throw new Error(`Não abriu: ${r.errorText}`); }
 		await this.assenta(12000, sinal); return this.le();

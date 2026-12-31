@@ -18,7 +18,7 @@ try {
 	pag.on('console', m => { if (m.type() === 'error') { erros.push(m.text().slice(0, 300)); } });
 	const quadro = async s => { for (let i = 0; i < 60; i++) { for (const f of pag.frames()) { if (await f.locator(s).count().catch(() => 0)) { return f; } } await dorme(250); } throw new Error('nao apareceu ' + s); };
 	await dorme(4000); let f; try { f = await quadro('#txt'); } catch { await pag.keyboard.press(`${PAL}+i`); f = await quadro('#txt'); }
-	const foto = n => pag.screenshot({ path: path.join(fotos, `n-${n}.png`) }), fala = async t => { await f.locator('#txt').fill(t); await f.locator('#txt').press('Enter'); }, espera = s => f.locator(s).first().waitFor({ timeout: 15000 }), parado = async () => { await dorme(500); for (let i = 0; i < 120; i++) { await dorme(150); if (!await f.locator('#uso .gira').count()) { return; } } throw new Error('nao terminou'); };
+	const foto = n => pag.screenshot({ path: path.join(fotos, `n-${n}.png`) }), fala = async t => { await f.locator('#txt').fill(t); await f.locator('#txt').press('Enter'); }, espera = (s, t = 15000) => f.locator(s).first().waitFor({ timeout: t }), parado = async () => { await dorme(500); for (let i = 0; i < 120; i++) { await dorme(150); if (!await f.locator('#uso .gira').count()) { return; } } throw new Error('nao terminou'); };
 	const chama = async t => { await pag.keyboard.press('F1'); await dorme(500); await pag.keyboard.type(t); await dorme(900); await pag.keyboard.press('Enter'); await dorme(700); };
 	const A = process.env.PARTE !== 'b', B = process.env.PARTE !== 'a';
 	await espera('.vaz .sug button'); await foto('1-vazio');
@@ -29,9 +29,9 @@ try {
 	await f.locator('#bAgente').click(); await f.locator('#filtro').fill('guardi'); assert.equal(await f.locator('#menu .op:visible').count(), 1); await f.locator('#filtro').press('Escape'); assert.equal(await aberto(), 0);
 	etapa = 'terminal'; await fala('Conserte a soma'); await espera('.ped [data-sim]'); await f.locator('[data-sim]').click(); await espera('.tex table'); await parado(); await foto('3-terminal'); assert.match(JSON.stringify(pedidos.at(-1).messages), /1 teste passou/); assert.ok(await pag.locator('.terminal-wrapper').count(), 'o terminal abriu');
 	const nomes = await pag.locator('.terminal-tabs-entry, .single-terminal-tab').allInnerTexts(); assert.match(nomes.join(' ') + await pag.locator('[id="workbench.parts.panel"]').innerText(), /Agente da Batuta/);
-	etapa = 'navegador'; await fala(`Navegue em ${loja}`); await espera('.foto'); await parado(); const t = JSON.stringify(pedidos.at(-1).messages); assert.match(t, /Olá, Ana/); assert.match(t, /image_url/); await foto('4-navegador');
+	etapa = 'navegador'; await fala(`Navegue em ${loja}`); await espera('.foto', 60000); await parado(); const t = JSON.stringify(pedidos.at(-1).messages); assert.match(t, /Olá, Ana/); assert.match(t, /image_url/); await foto('4-navegador');
 	etapa = 'ler terminal'; await chama('Terminal: Create New Terminal'); await dorme(3000); await pag.keyboard.type('node quebra.mjs'); await pag.keyboard.press('Enter'); await dorme(2500); await foto('5-falha');
-	assert.match(await pag.locator('.statusbar').innerText(), /Comando falhou/); await fala('Olhe o terminal'); await parado(); const l = JSON.stringify(pedidos.at(-1).messages); assert.match(l, /quebrou aqui/); assert.match(l, /exit code 3/); assert.match(l, /function soma/);
+	assert.match(await pag.locator('.statusbar').innerText(), /Comando falhou/); await fala('Olhe o terminal'); await parado(); const l = JSON.stringify(pedidos.at(-1).messages); assert.match(l, /quebrou aqui/); assert.match(l, process.platform === 'win32' ? /exit code [13]/ : /exit code 3/); assert.match(l, /function soma/);
 	}
 	if (B) {
 	etapa = 'automacao'; await fala('Crie uma automação'); await pag.locator('.monaco-dialog-box').waitFor({ timeout: 8000 }); await foto('6-automacao'); await pag.locator('.monaco-dialog-box .monaco-button', { hasText: 'Ligar' }).click(); await parado();

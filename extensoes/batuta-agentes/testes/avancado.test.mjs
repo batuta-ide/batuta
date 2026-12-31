@@ -63,7 +63,7 @@ test('login de integracao: PKCE, estado conferido, renovacao e servidor que se p
 });
 test('navegador: abre, escreve, clica, le e fotografa', { skip: !acha() && 'sem Chrome neste computador', timeout: 40000 }, async t => {
 	const d = fs.mkdtempSync(path.join(os.tmpdir(), 'batuta-nav-')), u = await ouve(t, (q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end('<title>Loja</title><h1>Loja</h1><label>Nome <input></label><input type="password" aria-label="Senha" value="segredo-da-pessoa"><button onclick="document.querySelector(\'p\').textContent=\'Olá, \'+document.querySelector(\'input\').value;console.error(\'erro de prova\')">Cumprimentar</button><p></p>'); });
-	const n = new Navegador({ pasta: d, escondido: true }); t.after(async () => { await n.fecha(); await new Promise(o => setTimeout(o, 300)); fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); });
+	const n = new Navegador({ pasta: d, escondido: true }); t.after(async () => { await n.fecha(); await new Promise(o => setTimeout(o, 300)); fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 300 }); }); assert.match(await n.vai('about:blank'), /URL: about:blank/);
 	await n.vai(u); let x = await n.le(); const texto = y => typeof y === 'string' ? y : y.texto; assert.match(texto(x), /# Loja/); assert.doesNotMatch(texto(x), /segredo-da-pessoa/, 'senha nunca aparece'); const ref = r => +new RegExp(`\\[(\\d+)\\] ${r}`).exec(texto(x))[1];
 	await n.escreve(ref('textbox "Nome'), 'Ana'); await n.clica(ref('button')); x = await n.le(); assert.match(texto(x), /Olá, Ana/); await assert.rejects(async () => n.escreve(ref('textbox "Senha'), 'x')); assert.ok(await n.foto()); assert.match(JSON.stringify(n.console), /erro de prova/);
 });
