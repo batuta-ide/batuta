@@ -6,7 +6,7 @@ const { procuraMcp } = require('./nucleo/registro');
 const { INTEGRACOES } = require('./nucleo/catalogo');
 const { MODELOS: AUTOMACOES } = require('./nucleo/automacoes');
 const { leConfig } = require('./nucleo/mcp');
-const { deOutros, emPartes, emLinhas } = require('./importa');
+const { deOutros, emPartes, emLinhas, enderecoSimples } = require('./importa');
 const { ollama } = require('./nucleo/locais');
 const { entraOpenRouter } = require('./entrar');
 const maquina = require('./nucleo/maquina');
@@ -136,7 +136,9 @@ class Central {
 			/* automacoes */
 			autoLiga: a => M.automacoes.liga(String(a.nome), !!a.sim), autoRoda: a => { void M.automacoes.roda(M.automacoes.acha(String(a.nome)), {}, true).catch(e => vscode.window.showErrorMessage(`Batuta: ${e.message}`)); }, autoPara: a => M.automacoes.para(String(a.nome)), autoEdita: () => vscode.commands.executeCommand('batuta.automacoesArquivo'),
 			autoTira: async a => { if (await vscode.window.showWarningMessage(`Apagar a automação ${a.nome}?`, { modal: true }, 'Apagar') === 'Apagar') { await M.automacoes.muda(l => l.filter(x => x.nome !== a.nome)); } },
-			autoModelo: async a => { const { titulo: _t, descricao: _d, ...x } = AUTOMACOES[Number(a.i)] ?? {}; if (!x.nome) { throw new Error('Modelo desconhecido.'); } if (!M.host.pasta) { throw new Error('Abra uma pasta primeiro: as automações ficam no projeto.'); } if (M.automacoes.lista.some(y => y.nome === x.nome)) { throw new Error(`A automação ${x.nome} já está no projeto.`); } await M.automacoes.guarda(x); await M.automacoes.liga(x.nome, true); },
+			autoModelo: async a => { let x = AUTOMACOES[Number(a.i)]?.a; if (!x) { throw new Error('Modelo desconhecido.'); } if (!M.host.pasta) { throw new Error('Abra uma pasta primeiro: as automações ficam no projeto.'); } if (M.automacoes.lista.some(y => y.nome === x.nome)) { throw new Error(`A automação ${x.nome} já está no projeto.`); }
+				if (JSON.stringify(x).includes('https://example.com')) { const u = await vscode.window.showInputBox({ title: x.nome, prompt: 'Endereço que a automação deve conferir', value: 'https://', validateInput: v => enderecoSimples(v) ? '' : 'Escreva um endereço http ou https, sem aspas nem espaços.' }); if (!u) { return; } x = JSON.parse(JSON.stringify(x).replaceAll('https://example.com', enderecoSimples(u))); }
+				await M.automacoes.guarda(x); await M.automacoes.liga(x.nome, true); },
 			autoPede: async a => { await vscode.commands.executeCommand('batuta.abrir'); void M.manda(`Crie uma automação neste projeto: ${String(a.texto).slice(0, 2000)}`, { conversa: M.nova('Jarvis') }); },
 			canal: a => M.automacoes.configuraCanal(a.id), canalTira: a => M.automacoes.tiraCanal(a.id),
 			/* Jarvis e opcoes */

@@ -1356,6 +1356,20 @@
 					"icon": "comment-discussion"
 				}
 			]
-		}
+		},
+		"themes": [
+			{
+				"id": "Batuta Escuro",
+				"label": "Batuta Escuro",
+				"uiTheme": "vs-dark",
+				"path": "./themes/batuta-escuro.json"
+			},
+			{
+				"id": "Batuta Claro",
+				"label": "Batuta Claro",
+				"uiTheme": "vs",
+				"path": "./themes/batuta-claro.json"
+			}
+		]
 	}
 }

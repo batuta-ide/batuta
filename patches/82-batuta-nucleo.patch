@@ -41,10 +41,10 @@ index a3f53de0..67f98473 100644
  		let macWindowMenuItem: MenuItem | undefined;
  		if (this.shouldDrawMenu('Window')) {
 diff --git a/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts b/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
-index a63f37ce..fc976c37 100644
+index a63f37ce..eab21818 100644
 --- a/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
 +++ b/src/vs/workbench/browser/parts/editor/editorGroupWatermark.ts
-@@ -3,15 +3,15 @@
+@@ -3,21 +3,26 @@
   *  Licensed under the MIT License. See License.txt in the project root for license information.
   *--------------------------------------------------------------------------------------------*/
  
@@ -64,7 +64,18 @@ index a63f37ce..fc976c37 100644
  import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
  import { ContextKeyExpr, ContextKeyExpression, IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
  import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
-@@ -29,50 +29,31 @@ interface WatermarkEntry {
+ import { IKeybindingService } from '../../../../platform/keybinding/common/keybinding.js';
+ import { IStorageService, StorageScope, StorageTarget, WillSaveStateReason } from '../../../../platform/storage/common/storage.js';
+ import { defaultKeybindingLabelStyles } from '../../../../platform/theme/browser/defaultStyles.js';
++import { IWorkspacesService, isRecentFolder } from '../../../../platform/workspaces/common/workspaces.js';
++import { IHostService } from '../../../services/host/browser/host.js';
++import { basename, dirname } from '../../../../base/common/resources.js';
++import { ILabelService } from '../../../../platform/label/common/label.js';
++import { IExtensionService } from '../../../services/extensions/common/extensions.js';
+ import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
+ 
+ interface WatermarkEntry {
+@@ -29,50 +34,34 @@ interface WatermarkEntry {
  	};
  }
  
@@ -87,25 +98,32 @@ index a63f37ce..fc976c37 100644
 -	openChat,
 -	showCommands,
 -];
--
++const terminal = { web: ContextKeyExpr.equals('terminalProcessSupported', true) };
++const soNoComputador = { web: ContextKeyExpr.false() };
+ 
 -const emptyWindowEntries: WatermarkEntry[] = coalesce([
 -	...baseEntries,
 -	openRecent,
 -	...(isMacintosh && !isWeb ? [openFileOrFolder] : [openFile, openFolder]),
 -	isMacintosh && !isWeb ? newUntitledFile : undefined, // fill in one more on macOS to get to 5 entries
 -]);
-+const terminal = { web: ContextKeyExpr.equals('terminalProcessSupported', true) };
-+const soNoComputador = { web: ContextKeyExpr.false() };
- 
--const workspaceEntries: WatermarkEntry[] = [
--	...baseEntries,
 +const emptyWindowEntries: WatermarkEntry[] = [
 +	{ text: localize('watermark.batuta.pasta', "Abrir uma pasta"), id: 'workbench.action.files.openFolder' },
 +	{ text: localize('watermark.batuta.repositorio', "Trazer um repositório"), id: 'batuta.github' },
-+	{ text: localize('watermark.batuta.recente', "Abrir recente"), id: 'workbench.action.openRecent' },
 +	{ text: localize('watermark.batuta.agente', "Novo agente"), id: 'batuta.telaCheia' },
 +	{ text: localize('watermark.batuta.central', "Contas e modelos de IA"), id: 'batuta.central' },
-+	{ text: localize('watermark.batuta.comandos', "Todos os comandos"), id: 'workbench.action.showCommands' },
++	{ text: localize('watermark.batuta.paleta', "Todas as ações"), id: 'batuta.paleta' },
++];
+ 
+ const workspaceEntries: WatermarkEntry[] = [
+-	...baseEntries,
++	{ text: localize('watermark.batuta.agente', "Novo agente"), id: 'batuta.nova' },
++	{ text: localize('watermark.batuta.jarvis', "Falar com o Jarvis"), id: 'batuta.jarvis', when: soNoComputador },
++	{ text: localize('watermark.batuta.arquivos', "Procurar arquivos"), id: 'workbench.action.quickOpen' },
++	{ text: localize('watermark.batuta.terminal', "Mostrar o terminal"), id: 'workbench.action.terminal.toggleTerminal', when: terminal },
++	{ text: localize('watermark.batuta.navegador', "Abrir o navegador"), id: 'workbench.action.browser.open', when: soNoComputador },
++	{ text: localize('watermark.batuta.automacoes', "Automações"), id: 'batuta.automacoes', when: soNoComputador },
++	{ text: localize('watermark.batuta.paleta', "Todas as ações"), id: 'batuta.paleta' },
  ];
  
 -const otherEntries: WatermarkEntry[] = [
@@ -114,14 +132,9 @@ index a63f37ce..fc976c37 100644
 -	startDebugging,
 -	toggleTerminal,
 -	openSettings,
-+const workspaceEntries: WatermarkEntry[] = [
-+	{ text: localize('watermark.batuta.agente', "Novo agente"), id: 'batuta.nova' },
-+	{ text: localize('watermark.batuta.arquivos', "Procurar arquivos"), id: 'workbench.action.quickOpen' },
-+	{ text: localize('watermark.batuta.terminal', "Mostrar o terminal"), id: 'workbench.action.terminal.toggleTerminal', when: terminal },
-+	{ text: localize('watermark.batuta.navegador', "Abrir o navegador"), id: 'workbench.action.browser.open', when: soNoComputador },
-+	{ text: localize('watermark.batuta.cheia', "Agentes em tela cheia"), id: 'batuta.telaCheia' },
-+	{ text: localize('watermark.batuta.central', "Contas e modelos de IA"), id: 'batuta.central' },
- ];
+-];
++/** O que a extensão dos agentes conta sobre o momento. */
++interface Situacao { modelo?: string; mcp?: number; github?: string; automacoes?: number; conversas?: { id: string; titulo: string }[] }
  
  export class EditorGroupWatermark extends Disposable {
  
@@ -131,17 +144,21 @@ index a63f37ce..fc976c37 100644
  
  	private readonly cachedWhen: { [when: string]: boolean };
  
-@@ -91,7 +72,8 @@ export class EditorGroupWatermark extends Disposable {
+@@ -91,7 +80,12 @@ export class EditorGroupWatermark extends Disposable {
  		@IContextKeyService private readonly contextKeyService: IContextKeyService,
  		@IConfigurationService private readonly configurationService: IConfigurationService,
  		@IStorageService private readonly storageService: IStorageService,
 -		@IInstantiationService private readonly instantiationService: IInstantiationService
 +		@IInstantiationService private readonly instantiationService: IInstantiationService,
-+		@ICommandService private readonly commandService: ICommandService
++		@ICommandService private readonly commandService: ICommandService,
++		@IWorkspacesService private readonly workspacesService: IWorkspacesService,
++		@IHostService private readonly hostService: IHostService,
++		@ILabelService private readonly labelService: ILabelService,
++		@IExtensionService private readonly extensionService: IExtensionService
  	) {
  		super();
  
-@@ -142,7 +124,7 @@ export class EditorGroupWatermark extends Disposable {
+@@ -142,7 +136,7 @@ export class EditorGroupWatermark extends Disposable {
  
  		this._register(this.storageService.onWillSaveState(e => {
  			if (e.reason === WillSaveStateReason.SHUTDOWN) {
@@ -150,7 +167,7 @@ index a63f37ce..fc976c37 100644
  				for (const entry of entries) {
  					const when = isWeb ? entry.when?.web : entry.when?.native;
  					if (when) {
-@@ -166,11 +148,6 @@ export class EditorGroupWatermark extends Disposable {
+@@ -166,11 +160,6 @@ export class EditorGroupWatermark extends Disposable {
  		}
  
  		const entries = this.filterEntries(this.workbenchState !== WorkbenchState.EMPTY ? workspaceEntries : emptyWindowEntries);
@@ -162,7 +179,7 @@ index a63f37ce..fc976c37 100644
  
  		const box = append(this.shortcuts, $('.watermark-box'));
  
-@@ -179,19 +156,15 @@ export class EditorGroupWatermark extends Disposable {
+@@ -179,24 +168,59 @@ export class EditorGroupWatermark extends Disposable {
  			this.keybindingLabels.clear();
  
  			for (const entry of entries) {
@@ -189,7 +206,51 @@ index a63f37ce..fc976c37 100644
  			}
  		};
  
-@@ -209,8 +182,8 @@ export class EditorGroupWatermark extends Disposable {
+ 		update();
+ 		this.transientDisposables.add(this.keybindingService.onDidUpdateKeybindings(update));
++		this.renderSituation(append(this.shortcuts, $('.watermark-box.watermark-situation'))).catch(onUnexpectedError);
++	}
++
++	/** Por onde continuar e o que está ligado. Chega depois, sem atrasar a janela. */
++	private async renderSituation(box: HTMLElement): Promise<void> {
++		const store = this.transientDisposables.add(new DisposableStore());
++		const title = (text: string) => { append(box, $('.watermark-title')).textContent = text; };
++		const entry = (text: string, detail: string, run: () => Promise<unknown>) => {
++			const button = append(box, $<HTMLButtonElement>('button.watermark-entry'));
++			button.type = 'button';
++			button.title = detail ? `${text}\n${detail}` : text;
++			append(button, $('span.watermark-name')).textContent = text;
++			if (detail) { append(button, $('span.watermark-detail')).textContent = detail; }
++			store.add(addDisposableListener(button, EventType.CLICK, () => run().then(undefined, onUnexpectedError)));
++		};
++
++		if (this.workbenchState === WorkbenchState.EMPTY) {
++			const folders = (await this.workspacesService.getRecentlyOpened()).workspaces.filter(isRecentFolder).slice(0, 4);
++			if (store.isDisposed) { return; }
++			if (folders.length) { title(localize('watermark.batuta.recentes', "Projetos recentes")); }
++			for (const folder of folders) {
++				entry(basename(folder.folderUri), this.labelService.getUriLabel(dirname(folder.folderUri)), () => this.hostService.openWindow([{ folderUri: folder.folderUri }], { remoteAuthority: folder.remoteAuthority || null }));
++			}
++		}
++
++		await this.extensionService.whenInstalledExtensionsRegistered();
++		const now = await this.commandService.executeCommand<Situacao>('batuta.situacao').catch(() => undefined);
++		if (store.isDisposed || !now) { return; }
++		if (this.workbenchState !== WorkbenchState.EMPTY && now.conversas?.length) {
++			title(localize('watermark.batuta.continuar', "Continuar uma conversa"));
++			for (const chat of now.conversas.slice(0, 3)) { entry(chat.titulo, '', () => this.commandService.executeCommand('batuta.conversa', chat.id)); }
++		}
++		const parts = [
++			now.modelo || localize('watermark.batuta.semModelo', "Nenhuma IA conectada"),
++			now.mcp ? (now.mcp === 1 ? localize('watermark.batuta.mcp1', "1 integração") : localize('watermark.batuta.mcps', "{0} integrações", now.mcp)) : '',
++			now.automacoes ? (now.automacoes === 1 ? localize('watermark.batuta.auto1', "1 automação ligada") : localize('watermark.batuta.autos', "{0} automações ligadas", now.automacoes)) : '',
++			now.github ? `GitHub: ${now.github}` : '',
++		].filter(part => !!part);
++		append(box, $('.watermark-state')).textContent = parts.join(', ');
+ 	}
+ 
+ 	private filterEntries(entries: WatermarkEntry[]): WatermarkEntry[] {
+@@ -209,8 +233,8 @@ export class EditorGroupWatermark extends Disposable {
  				const contextKey = isWeb ? entry.when?.web : entry.when?.native;
  				return !contextKey /* works without context */ || this.contextKeyService.contextMatchesRules(contextKey);
  			})
@@ -201,7 +262,7 @@ index a63f37ce..fc976c37 100644
  		return filteredEntries;
  	}
 diff --git a/src/vs/workbench/browser/parts/editor/media/editorgroupview.css b/src/vs/workbench/browser/parts/editor/media/editorgroupview.css
-index cfe47f50..b9d72702 100644
+index cfe47f50..77d125f0 100644
 --- a/src/vs/workbench/browser/parts/editor/media/editorgroupview.css
 +++ b/src/vs/workbench/browser/parts/editor/media/editorgroupview.css
 @@ -100,7 +100,7 @@
@@ -209,7 +270,7 @@ index cfe47f50..b9d72702 100644
  	display: flex;
  	height: 100%;
 -	max-width: 272px;
-+	max-width: 300px;
++	max-width: 320px;
  	margin: auto;
  	flex-direction: column;
  	align-items: center;
@@ -218,11 +279,11 @@ index cfe47f50..b9d72702 100644
  	background-position-x: center;
  	background-repeat: no-repeat;
 -	max-width: 256px;
-+	max-width: 132px;
++	max-width: 104px;
  }
  
  .monaco-workbench.vs-dark .part.editor > .content .editor-group-container .editor-group-watermark .letterpress {
-@@ -164,29 +164,25 @@
+@@ -164,29 +164,55 @@
  	flex-direction: column;
  }
  
@@ -247,22 +308,46 @@ index cfe47f50..b9d72702 100644
  
 -.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dl:first-of-type {
 -	margin-top: 0;
--}
--
--.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dl:last-of-type {
--	margin-bottom: 0;
--}
--
--.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dt {
--	letter-spacing: 0.04em;
--}
--
--.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dd {
--	text-align: left;
--	margin-inline-start: 24px;
 +.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-entry:hover {
 +	color: var(--vscode-foreground);
 +	background: var(--vscode-list-hoverBackground);
+ }
+ 
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dl:last-of-type {
+-	margin-bottom: 0;
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-title,
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-state {
++	margin-top: 14px;
++	padding: 2px 8px;
++	font-size: 12px;
++	color: var(--vscode-descriptionForeground);
+ }
+ 
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dt {
+-	letter-spacing: 0.04em;
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-title {
++	color: var(--vscode-foreground);
+ }
+ 
+-.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts dd {
+-	text-align: left;
+-	margin-inline-start: 24px;
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-name,
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-detail {
++	overflow: hidden;
++	text-overflow: ellipsis;
++	white-space: nowrap;
++}
++
++.monaco-workbench .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .shortcuts .watermark-detail {
++	min-width: 0;
++	flex: 0 1 auto;
++	font-size: 12px;
++	opacity: .75;
++}
++
++.monaco-workbench .part.editor > .content .editor-group-container.max-height-478px > .editor-group-watermark-wrapper .watermark-situation {
++	display: none;
  }
  
  /* Title */
@@ -297,6 +382,21 @@ index d0f5bd1b..ac5cbb61 100644
  		} else {
  			this.avatarImg.removeAttribute('src');
  			this.avatarImg.style.display = 'none';
+diff --git a/src/vs/workbench/services/themes/common/workbenchThemeService.ts b/src/vs/workbench/services/themes/common/workbenchThemeService.ts
+index 35917200..cff49813 100644
+--- a/src/vs/workbench/services/themes/common/workbenchThemeService.ts
++++ b/src/vs/workbench/services/themes/common/workbenchThemeService.ts
+@@ -40,8 +40,8 @@ export enum ThemeSettings {
+ }
+ 
+ export namespace ThemeSettingDefaults {
+-	export const COLOR_THEME_DARK = 'Dark 2026';
+-	export const COLOR_THEME_LIGHT = 'Light 2026';
++	export const COLOR_THEME_DARK = 'Batuta Escuro';
++	export const COLOR_THEME_LIGHT = 'Batuta Claro';
+ 	export const COLOR_THEME_HC_DARK = 'Default High Contrast';
+ 	export const COLOR_THEME_HC_LIGHT = 'Default High Contrast Light';
+ 
 diff --git a/src/vs/workbench/workbench.common.main.ts b/src/vs/workbench/workbench.common.main.ts
 index b2aaf10f..cb7c9096 100644
 --- a/src/vs/workbench/workbench.common.main.ts

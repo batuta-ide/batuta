@@ -3,6 +3,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import './media/batuta.css';
+import './voz.js';
 import { Codicon } from '../../../../base/common/codicons.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
 import { mainWindow } from '../../../../base/browser/window.js';
@@ -38,12 +39,18 @@ const naWeb = IsWebContext.negate();
 const itens: [string, string, string, typeof naWeb?][] = [
 	['1', 'batuta.abrir', localize('batuta.m.abrir', "Abrir os agentes")],
 	['1', 'batuta.nova', localize('batuta.m.nova', "Nova conversa")],
+	['1', 'batuta.jarvis', localize('batuta.m.jarvis', "Falar com o Jarvis"), naWeb],
+	['1', 'batuta.paleta', localize('batuta.m.paleta', "Todas as ações...")],
 	['1', 'batuta.telaCheia', localize('batuta.m.cheia', "Agentes em tela cheia")],
 	['2', 'batuta.modelo', localize('batuta.m.modelo', "Escolher o modelo...")],
 	['2', 'batuta.contas', localize('batuta.m.contas', "Conectar contas de IA...")],
 	['2', 'batuta.modelos', localize('batuta.m.modelos', "Baixar e gerenciar modelos...")],
 	['2', 'batuta.skills', localize('batuta.m.skills', "Skills e comandos...")],
+	['2', 'batuta.integracoes', localize('batuta.m.integracoes', "Integrações...")],
 	['2', 'batuta.central', localize('batuta.m.central', "Central da Batuta")],
+	['3', 'batuta.automacoes', localize('batuta.m.automacoes', "Automações..."), naWeb],
+	['3', 'batuta.comandoNoTerminal', localize('batuta.m.comando', "Pedir um comando no terminal..."), naWeb],
+	['3', 'batuta.navegador', localize('batuta.m.navegador', "Abrir o navegador do agente..."), naWeb],
 	['3', 'batuta.comparar', localize('batuta.m.comparar', "Comparar modelos na mesma tarefa..."), naWeb],
 	['3', 'batuta.separar', localize('batuta.m.separar', "Trabalhar numa cópia separada"), naWeb],
 	['4', 'batuta.github', localize('batuta.m.github', "GitHub: conta e repositórios...")],

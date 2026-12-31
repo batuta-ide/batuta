@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+# O macOS 26 escurece o fundo de icones .icns. O Assets.car traz o mesmo icone com a cor da marca em todos os modos.
+APP_CONTENTS="VSCode-darwin-${VSCODE_ARCH}/${APP_NAME}.app/Contents"
+cp marca/Assets.car "${APP_CONTENTS}/Resources/Assets.car"
+plutil -replace CFBundleIconName -string Batuta "${APP_CONTENTS}/Info.plist"
+
 if [[ -n "${CERTIFICATE_OSX_P12_DATA}" ]]; then
   if [[ "${CI_BUILD}" == "no" ]]; then
     RUNNER_TEMP="${TMPDIR}"

@@ -103,7 +103,7 @@ class Conversa {
 		try { await this.maestro.manda(t, { conversa: this.c }); } catch (e) { this.poe(`\x1b[31m${e.message}\x1b[0m`); } this.pronto();
 	}
 	recebe(m) {
-		if (m.t === 'delta') { const i = this.c.itens.find(x => x.id === m.id); if (i?.tipo === 'texto') { this.poe(semChaves(m.texto).replace(/\r?\n/g, '\r\n')); } return; }
+		if (m.t === 'delta') { const i = this.c.itens.find(x => x.id === m.id); if (i?.tipo === 'texto') { this.poe(semChaves(m.texto).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').replace(/\n/g, '\r\n')); } return; }
 		const i = m.item; if (!i || (m.t !== 'item' && m.t !== 'muda') || i.tipo === 'usuario') { return; }
 		if (i.tipo === 'ferramenta') {
 			const k = `${i.estado}`; if (this.visto.get(i.id) === k) { return; } this.visto.set(i.id, k);

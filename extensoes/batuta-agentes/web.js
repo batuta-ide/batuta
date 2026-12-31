@@ -3092,7 +3092,7 @@ const { procuraMcp } = __pede('nucleo/registro.js');
 const { INTEGRACOES } = __pede('nucleo/catalogo.js');
 const { MODELOS: AUTOMACOES } = __pede('nucleo/automacoes.js');
 const { leConfig } = __pede('nucleo/mcp.js');
-const { deOutros, emPartes, emLinhas } = __pede('importa.js');
+const { deOutros, emPartes, emLinhas, enderecoSimples } = __pede('importa.js');
 const { ollama } = __pede('nucleo/locais.js');
 const { entraOpenRouter } = __pede('entrar.js');
 const maquina = __pede('nucleo/maquina.js');
@@ -3222,7 +3222,9 @@ class Central {
 			/* automacoes */
 			autoLiga: a => M.automacoes.liga(String(a.nome), !!a.sim), autoRoda: a => { void M.automacoes.roda(M.automacoes.acha(String(a.nome)), {}, true).catch(e => vscode.window.showErrorMessage(`Batuta: ${e.message}`)); }, autoPara: a => M.automacoes.para(String(a.nome)), autoEdita: () => vscode.commands.executeCommand('batuta.automacoesArquivo'),
 			autoTira: async a => { if (await vscode.window.showWarningMessage(`Apagar a automação ${a.nome}?`, { modal: true }, 'Apagar') === 'Apagar') { await M.automacoes.muda(l => l.filter(x => x.nome !== a.nome)); } },
-			autoModelo: async a => { const { titulo: _t, descricao: _d, ...x } = AUTOMACOES[Number(a.i)] ?? {}; if (!x.nome) { throw new Error('Modelo desconhecido.'); } if (!M.host.pasta) { throw new Error('Abra uma pasta primeiro: as automações ficam no projeto.'); } if (M.automacoes.lista.some(y => y.nome === x.nome)) { throw new Error(`A automação ${x.nome} já está no projeto.`); } await M.automacoes.guarda(x); await M.automacoes.liga(x.nome, true); },
+			autoModelo: async a => { let x = AUTOMACOES[Number(a.i)]?.a; if (!x) { throw new Error('Modelo desconhecido.'); } if (!M.host.pasta) { throw new Error('Abra uma pasta primeiro: as automações ficam no projeto.'); } if (M.automacoes.lista.some(y => y.nome === x.nome)) { throw new Error(`A automação ${x.nome} já está no projeto.`); }
+				if (JSON.stringify(x).includes('https://example.com')) { const u = await vscode.window.showInputBox({ title: x.nome, prompt: 'Endereço que a automação deve conferir', value: 'https://', validateInput: v => enderecoSimples(v) ? '' : 'Escreva um endereço http ou https, sem aspas nem espaços.' }); if (!u) { return; } x = JSON.parse(JSON.stringify(x).replaceAll('https://example.com', enderecoSimples(u))); }
+				await M.automacoes.guarda(x); await M.automacoes.liga(x.nome, true); },
 			autoPede: async a => { await vscode.commands.executeCommand('batuta.abrir'); void M.manda(`Crie uma automação neste projeto: ${String(a.texto).slice(0, 2000)}`, { conversa: M.nova('Jarvis') }); },
 			canal: a => M.automacoes.configuraCanal(a.id), canalTira: a => M.automacoes.tiraCanal(a.id),
 			/* Jarvis e opcoes */
@@ -3505,13 +3507,15 @@ const { leJson } = __pede('nucleo/texto.js');
 function emPartes(t) { return [...String(t).matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)].map(m => m[1] !== undefined ? m[1].replace(/\\(["\\])/g, '$1') : m[2] ?? m[3]); }
 /** NOME=valor ou Nome: valor, um por linha. */
 function emLinhas(t) { return Object.fromEntries(String(t ?? '').split(/\r?\n/).map(l => /^\s*([\w-]+)\s*[=:]\s*(.+?)\s*$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]])); }
+/** Um endereco que pode entrar num comando sem mudar o sentido dele, ou ''. */
+const enderecoSimples = v => { try { const u = new URL(String(v).trim()); return /^https?:$/.test(u.protocol) && /^[\w:/.?=%~+#@,-]+$/.test(u.href) ? u.href : ''; } catch { return ''; } };
 /** Servidores MCP que a pessoa ja usa em outros editores deste computador. So le quando ela pede. */
 function deOutros() {
 	if (!maquina.existe) { return []; } const fs = require('fs'), path = require('path'), casa = maquina.casa(), dados = process.platform === 'darwin' ? path.join(casa, 'Library', 'Application Support') : process.platform === 'win32' ? process.env.APPDATA ?? casa : path.join(casa, '.config');
 	const l = [['Cursor', path.join(casa, '.cursor', 'mcp.json')], ['VS Code', path.join(dados, 'Code', 'User', 'mcp.json')], ['Windsurf', path.join(casa, '.codeium', 'windsurf', 'mcp_config.json')], ['Claude no computador', path.join(dados, 'Claude', 'claude_desktop_config.json')], ['Claude Code', path.join(casa, '.claude.json')]], vistos = new Set(), o = [];
 	for (const [de, arq] of l) { let j; try { j = leJson(fs.readFileSync(arq, 'utf8')); } catch { continue; } for (const x of leConfig(j)) { const nome = x.nome.replace(/[^\w-]+/g, '-').slice(0, 60); if (nome && !vistos.has(nome) && !/\$\{(input|env):/.test(JSON.stringify(x.cfg))) { vistos.add(nome); o.push({ nome, de, cfg: x.cfg }); } } } return o;
 }
-module.exports = { emPartes, emLinhas, deOutros };
+module.exports = { emPartes, emLinhas, enderecoSimples, deOutros };
 
 },
 'entrar.js'(module, exports, __pede, require) {
@@ -3656,7 +3660,7 @@ class Conversa {
 		try { await this.maestro.manda(t, { conversa: this.c }); } catch (e) { this.poe(`\x1b[31m${e.message}\x1b[0m`); } this.pronto();
 	}
 	recebe(m) {
-		if (m.t === 'delta') { const i = this.c.itens.find(x => x.id === m.id); if (i?.tipo === 'texto') { this.poe(semChaves(m.texto).replace(/\r?\n/g, '\r\n')); } return; }
+		if (m.t === 'delta') { const i = this.c.itens.find(x => x.id === m.id); if (i?.tipo === 'texto') { this.poe(semChaves(m.texto).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').replace(/\n/g, '\r\n')); } return; }
 		const i = m.item; if (!i || (m.t !== 'item' && m.t !== 'muda') || i.tipo === 'usuario') { return; }
 		if (i.tipo === 'ferramenta') {
 			const k = `${i.estado}`; if (this.visto.get(i.id) === k) { return; } this.visto.set(i.id, k);
@@ -3936,15 +3940,8 @@ async function porServidor({ url, chave, modelo, campos = {} }, wav, lingua, sin
 	let j; try { j = JSON.parse(t); } catch { return limpa(t); } return limpa(j.text ?? '');
 }
 /** O Whisper escreve estas coisas quando so ha silencio ou barulho. */
-const limpa = t => { const s = String(t).replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim(); return /^(legendas? (pela|por)|obrigad[oa] por assistir|amara\.org|subtitles by|thanks for watching|\W*)/i.test(s) && s.length < 60 ? '' : s; };
+const limpa = t => { const s = String(t).replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ' ').replace(/\s+/g, ' ').trim(); return !/[\p{L}\p{N}]/u.test(s) || (s.length < 60 && /^(legendas? (pela|por)|obrigad[oa] por assistir|amara\.org|subtitles by|thanks for watching)/i.test(s)) ? '' : s; };
 
-/** WAV PCM de 16 bits, um canal. */
-function wav(amostras, taxa = 16000) {
-	const b = new DataView(new ArrayBuffer(44 + amostras.length * 2)), t = (o, s) => { for (let i = 0; i < s.length; i++) { b.setUint8(o + i, s.charCodeAt(i)); } };
-	t(0, 'RIFF'); b.setUint32(4, 36 + amostras.length * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, taxa, true); b.setUint32(28, taxa * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, amostras.length * 2, true);
-	for (let i = 0; i < amostras.length; i++) { const x = Math.max(-1, Math.min(1, amostras[i])); b.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
-	return new Uint8Array(b.buffer);
-}
 /** O que vale a pena ouvir: sem codigo, tabela, link nem marcacao. */
 function paraFalar(t, max = 700) {
 	let s = String(t).replace(/```[\s\S]*?(```|$)/g, ' O código está na tela. ').replace(/^\s*\|.*\|\s*$/gm, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, 'o endereço na tela').replace(/`([^`]*)`/g, '$1').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*+]\s+/gm, '').replace(/[*_~#>]/g, '').replace(/(O código está na tela\.\s*)+/g, 'O código está na tela. ').replace(/\n{2,}/g, '. ').replace(/\s+/g, ' ').replace(/([.!?:,])\s*\./g, '$1').trim();
@@ -3954,7 +3951,7 @@ function paraFalar(t, max = 700) {
 const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** "Jarvis, roda os testes" vira "roda os testes". Sem o nome no comeco, devolve null. */
 function chamou(t, nome = 'Jarvis') { const s = semAcento(t), n = semAcento(nome), m = new RegExp(`^\\W*(?:ei|oi|ola|hey|ok)?\\W*(?:${n}|jarves|jarbas|djarvis|javis|charvis)\\b[\\s,.:!?]*`).exec(s); return m ? String(t).normalize('NFC').slice(m[0].length).trim() : null; }
-module.exports = { NUVEM, porServidor, limpa, wav, paraFalar, chamou };
+module.exports = { NUVEM, porServidor, limpa, paraFalar, chamou };
 
 },
 'paleta.js'(module, exports, __pede, require) {

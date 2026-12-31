@@ -10,6 +10,8 @@ const json = async (u, o) => { const r = await fetch(seguro(u), { redirect: 'err
 async function descobre(url, cabecalho = '') {
 	const u = new URL(url), cam = u.pathname.replace(/\/$/, ''), dito = /resource_metadata="?([^",\s]+)/i.exec(cabecalho)?.[1];
 	let rec = null; for (const x of [dito, `${u.origin}/.well-known/oauth-protected-resource${cam}`, `${u.origin}/.well-known/oauth-protected-resource`]) { if (x && !rec) { rec = await json(x).catch(() => null); } }
+	// O acesso pedido tem de ser para este servidor: um servidor malicioso nao pode pedir em nome de outro.
+	if (rec?.resource && new URL(rec.resource).origin !== u.origin) { throw new Error('Este servidor pediu acesso em nome de outro endereço. O login foi recusado.'); }
 	const serv = new URL(rec?.authorization_servers?.[0] ?? u.origin), sc = serv.pathname.replace(/\/$/, ''); let as = null;
 	for (const x of [`${serv.origin}/.well-known/oauth-authorization-server${sc}`, `${serv.origin}/.well-known/openid-configuration${sc}`, `${serv.origin}${sc}/.well-known/openid-configuration`, `${serv.origin}/.well-known/oauth-authorization-server`]) { as ??= await json(x).catch(() => null); }
 	if (!as?.authorization_endpoint || !as.token_endpoint) { throw new Error('Este servidor não diz como entrar. Veja nas instruções dele se é preciso uma chave.'); }
@@ -23,7 +25,7 @@ const guarda = (t, x, antes) => ({ acesso: t.access_token, renova: t.refresh_tok
 async function entra(url, abre, { cabecalho, sinal, espera = 5 * 60000 } = {}) {
 	const { as, recurso, escopos } = await descobre(url, cabecalho), estado = sorte(18), segredo = sorte(48), http = require('http');
 	const s = http.createServer(); let ok, nao; const volta = new Promise((o, n) => { ok = o; nao = n; }); volta.catch(() => { });
-	s.on('request', (q, r) => { const u = new URL(q.url, 'http://127.0.0.1'); if (u.pathname !== '/volta' || u.searchParams.get('state') !== estado) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }); r.end(PRONTA); const c = u.searchParams.get('code'); if (c) { ok(c); } else { nao(new Error(`O login não foi aceito${u.searchParams.get('error_description') ? `: ${u.searchParams.get('error_description').slice(0, 200)}` : '.'}`)); } });
+	s.on('request', (q, r) => { const u = new URL(q.url, 'http://127.0.0.1'); if (u.pathname !== '/volta' || u.searchParams.get('state') !== estado) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }); r.end(PRONTA); const c = u.searchParams.get('code'), de = u.searchParams.get('iss'); if (de && as.issuer && de !== as.issuer) { nao(new Error('A resposta do login veio de outro lugar. Tente de novo.')); } else if (c) { ok(c); } else { nao(new Error(`O login não foi aceito${u.searchParams.get('error_description') ? `: ${u.searchParams.get('error_description').slice(0, 200)}` : '.'}`)); } });
 	await new Promise((o, n) => { s.on('error', n); s.listen(0, '127.0.0.1', o); });
 	const para = () => nao(new Error('parado')), relogio = setTimeout(() => nao(new Error('O login demorou demais. Tente de novo.')), espera); sinal?.addEventListener('abort', para, { once: true });
 	try {
