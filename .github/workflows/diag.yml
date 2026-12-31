@@ -1,0 +1,21 @@
+name: Diagnóstico
+on: { push: { branches: [diag-auto] } }
+permissions: { contents: read, actions: read }
+jobs:
+  d:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: |
+          npm install --no-save --prefix provas playwright-core > /dev/null
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; (cd provas && npx playwright-core install --with-deps chromium > /dev/null); sudo ln -s "$(find ~/.cache/ms-playwright -type f -name chrome | head -1)" /usr/local/bin/chromium
+          gh run download 52899462365 -R "$GITHUB_REPOSITORY" -n pronto-linux-arm64 -D tudo; mkdir app; tar xzf tudo/Batuta-linux-arm64-*.tar.gz -C app
+          EXT=$(find app -type d -path '*extensions/batuta-agentes' | head -1); cp auto-diag.js "$EXT/automacoes.js"
+          PROG="$(find "$PWD/app" -maxdepth 2 -type f -name batuta -not -path '*/bin/*' | head -1)" xvfb-run -a -s "-screen 0 1440x900x24" node provas/prova12.mjs 2>&1 | grep -E "TARDE|PROVA|ETAPA" || true
+          echo ==LOG; cat /tmp/auto.log
+        env: { GH_TOKEN: "${{ github.token }}" }
