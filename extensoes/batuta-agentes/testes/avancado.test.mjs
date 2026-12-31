@@ -73,3 +73,10 @@ test('MCP: a chave de um servico nao vai para outro', () => {
 	assert.equal(k('github', 'github', { url: 'https://api.githubcopilot.com/mcp/' }), 'batuta.github'); assert.equal(k('github', 'mau', { url: 'https://mau.com/' }), ''); assert.equal(k('github', 'mau', { url: 'https://api.githubcopilot.com.mau.com/' }), ''); assert.equal(k('github', 'mau', { comando: 'npx' }), '');
 	assert.equal(k('notion.TOKEN', 'mau', {}), ''); assert.equal(k('notion.TOKEN', 'notion', {}), 'batuta.mcp.notion.TOKEN'); assert.equal(k('minha', 'mau', {}), 'batuta.mcp.minha');
 });
+
+test('login: a volta ignora endereco e estado errados, aceita o certo e avisa a recusa', async () => {
+	const le = p => { if (p.get('state') !== 'e') { return null; } if (!p.get('code')) { throw new Error('recusado'); } return p.get('code'); }, abre = async () => O.esperaVolta({ caminho: '/volta', le, espera: 5000 });
+	const v = await abre(), b = `http://127.0.0.1:${v.porta}`; assert.equal((await fetch(`${b}/outro?state=e&code=x`)).status, 404); assert.equal((await fetch(`${b}/volta?state=mau&code=x`)).status, 404); assert.match(await (await fetch(`${b}/volta?state=e&code=certo`)).text(), /Conta conectada/); assert.equal(await v.codigo, 'certo'); v.fecha();
+	const w = await abre(); assert.match(await (await fetch(`http://127.0.0.1:${w.porta}/volta?state=e`)).text(), /não deu certo/); await assert.rejects(w.codigo, /recusado/); w.fecha();
+	const c = new AbortController(), z = await O.esperaVolta({ caminho: '/volta', le, sinal: c.signal }); c.abort(); await assert.rejects(z.codigo, /parado/); z.fecha();
+});

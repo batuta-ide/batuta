@@ -6,6 +6,18 @@ const PRONTA = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>B
 const seguro = u => { const x = new URL(u); if (x.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(x.hostname)) { throw new Error('O servidor pediu login por um endereço sem segurança (http).'); } return x.href; };
 const json = async (u, o) => { const r = await fetch(seguro(u), { redirect: 'error', signal: AbortSignal.timeout(20000), ...o }); if (!r.ok) { throw Object.assign(new Error(`${new URL(u).host} respondeu ${r.status}`), { status: r.status, corpo: (await r.text().catch(() => '')).slice(0, 300) }); } return r.json(); };
 
+const resumoDe = async t => url64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+/**
+ * A volta do navegador, num endereco so deste computador. "le" recebe os parametros e devolve o codigo, null para ignorar, ou lanca o erro.
+ */
+async function esperaVolta({ caminho, le, sinal, espera = 5 * 60000 }) {
+	const s = require('http').createServer(); let ok, nao; const codigo = new Promise((o, n) => { ok = o; nao = n; }); codigo.catch(() => { });
+	s.on('request', (q, r) => { const u = new URL(q.url, 'http://127.0.0.1'); let c = null, erro; if (u.pathname === caminho) { try { c = le(u.searchParams); } catch (e) { erro = e; } } if (!c && !erro) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }); r.end(erro ? PRONTA.replace('Conta conectada. Pode fechar', 'O login não deu certo. Feche') : PRONTA); if (erro) { nao(erro); } else { ok(c); } });
+	await new Promise((o, n) => { s.on('error', n); s.listen(0, '127.0.0.1', o); });
+	const para = () => nao(new Error('parado')), relogio = setTimeout(() => nao(new Error('O login demorou demais. Tente de novo.')), espera); sinal?.addEventListener('abort', para, { once: true });
+	return { porta: s.address().port, codigo, fecha() { clearTimeout(relogio); sinal?.removeEventListener('abort', para); s.close(); s.closeAllConnections?.(); } };
+}
+
 /** Onde fica o login deste servidor: o proprio servidor diz, ou usamos os caminhos do padrao. */
 async function descobre(url, cabecalho = '') {
 	const u = new URL(url), cam = u.pathname.replace(/\/$/, ''), dito = /resource_metadata="?([^",\s]+)/i.exec(cabecalho)?.[1];
@@ -23,21 +35,18 @@ const guarda = (t, x, antes) => ({ acesso: t.access_token, renova: t.refresh_tok
 
 /** Abre o navegador, espera a volta num endereco deste computador e devolve o acesso, pronto para guardar no cofre. */
 async function entra(url, abre, { cabecalho, sinal, espera = 5 * 60000 } = {}) {
-	const { as, recurso, escopos } = await descobre(url, cabecalho), estado = sorte(18), segredo = sorte(48), http = require('http');
-	const s = http.createServer(); let ok, nao; const volta = new Promise((o, n) => { ok = o; nao = n; }); volta.catch(() => { });
-	s.on('request', (q, r) => { const u = new URL(q.url, 'http://127.0.0.1'); if (u.pathname !== '/volta' || u.searchParams.get('state') !== estado) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }); r.end(PRONTA); const c = u.searchParams.get('code'), de = u.searchParams.get('iss'); if (de && as.issuer && de !== as.issuer) { nao(new Error('A resposta do login veio de outro lugar. Tente de novo.')); } else if (c) { ok(c); } else { nao(new Error(`O login não foi aceito${u.searchParams.get('error_description') ? `: ${u.searchParams.get('error_description').slice(0, 200)}` : '.'}`)); } });
-	await new Promise((o, n) => { s.on('error', n); s.listen(0, '127.0.0.1', o); });
-	const para = () => nao(new Error('parado')), relogio = setTimeout(() => nao(new Error('O login demorou demais. Tente de novo.')), espera); sinal?.addEventListener('abort', para, { once: true });
+	const { as, recurso, escopos } = await descobre(url, cabecalho), estado = sorte(18), segredo = sorte(48);
+	const v = await esperaVolta({ caminho: '/volta', sinal, espera, le: p => { const de = p.get('iss'); if (p.get('state') !== estado) { return null; } if (de && as.issuer && de !== as.issuer) { throw new Error('A resposta do login veio de outro lugar. Tente de novo.'); } if (!p.get('code')) { throw new Error(`O login não foi aceito${p.get('error_description') ? `: ${p.get('error_description').slice(0, 200)}` : '.'}`); } return p.get('code'); } });
 	try {
-		const redirect_uri = `http://127.0.0.1:${s.address().port}/volta`;
+		const redirect_uri = `http://127.0.0.1:${v.porta}/volta`;
 		if (!as.registration_endpoint) { throw new Error('Este servidor não aceita login automático. Veja nas instruções dele como criar uma chave.'); }
 		const c = await json(as.registration_endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Batuta', redirect_uris: [redirect_uri], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }) });
 		const cliente = { id: c.client_id, segredo: c.client_secret ?? '' }, u = new URL(seguro(as.authorization_endpoint));
-		for (const [k, v] of Object.entries({ response_type: 'code', client_id: cliente.id, redirect_uri, state: estado, code_challenge: url64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(segredo))), code_challenge_method: 'S256', resource: recurso, ...(escopos.length ? { scope: escopos.join(' ') } : {}) })) { u.searchParams.set(k, v); }
-		await abre(u.href); const code = await volta;
+		for (const [k, v] of Object.entries({ response_type: 'code', client_id: cliente.id, redirect_uri, state: estado, code_challenge: await resumoDe(segredo), code_challenge_method: 'S256', resource: recurso, ...(escopos.length ? { scope: escopos.join(' ') } : {}) })) { u.searchParams.set(k, v); }
+		await abre(u.href); const code = await v.codigo;
 		return guarda(await pedeToken(as, cliente, { grant_type: 'authorization_code', code, redirect_uri, code_verifier: segredo, resource: recurso }), { as, cliente, recurso });
-	} finally { clearTimeout(relogio); sinal?.removeEventListener('abort', para); s.close(); s.closeAllConnections?.(); }
+	} finally { v.fecha(); }
 }
 /** Renova quando falta menos de um minuto. Devolve o mesmo objeto se ainda vale. */
 async function renova(t, forca) { if (!forca && (!t.ate || t.ate - Date.now() > 60000)) { return t; } if (!t.renova) { throw new Error('pede login'); } return guarda(await pedeToken(t.as, t.cliente, { grant_type: 'refresh_token', refresh_token: t.renova, resource: t.recurso }), t, t); }
-module.exports = { existe: true, descobre, entra, renova };
+module.exports = { existe: true, descobre, entra, renova, esperaVolta, resumoDe, sorte };
