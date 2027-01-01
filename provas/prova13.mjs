@@ -14,6 +14,6 @@ try {
 	const ate = async (re, s) => { for (let i = 0; i < s * 4; i++) { if (re.test(await texto())) { return; } await dorme(250); } throw new Error(`nao apareceu ${re}: ${(await texto()).slice(0, 600)}`); };
 	etapa = 'modelos'; assert.match(JSON.parse(fs.readFileSync(path.join(H, '.batuta/locais.json'), 'utf8')).pasta, /locais$/);
 	etapa = 'terminal'; await pag.keyboard.press('Control+`'); await dorme(1500); await foto('1-carrega'); await ate(/Peça qualquer coisa|shift\+tab/, 45); await dorme(700); await foto('2-ttyai');
-	etapa = 'volta'; await pag.locator('.terminal-wrapper .xterm').last().click(); await pag.keyboard.press('Control+c'); await dorme(400); await pag.keyboard.press('Control+c'); await ate(/continua aqui/, 15); await pag.keyboard.type('echo ola$((40+2))'); await pag.keyboard.press('Enter'); await ate(/ola42/, 10); await foto('3-shell');
+	etapa = 'volta'; await pag.locator('.terminal-wrapper .xterm').last().click(); await pag.keyboard.press('Control+c'); await dorme(400); await pag.keyboard.press('Control+c'); await ate(/continua aqui[\s\S]*[$%#>]\s*$/, 30); await dorme(500); await pag.keyboard.type('echo ola$((40+2))'); await pag.keyboard.press('Enter'); await ate(/ola42/, 10); await foto('3-shell');
 	console.log('ok: terminal abre com a ttyai, o shell volta e a pasta dos modelos fica anotada'); clearTimeout(prazo); fim(0);
 } catch (e) { console.error(`falhou em ${etapa}: ${e.message}`); await pag?.screenshot({ path: path.join(fotos, 't-erro.png') }).catch(() => { }); fim(1); }
