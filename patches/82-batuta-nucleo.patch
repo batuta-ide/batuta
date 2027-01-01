@@ -382,6 +382,25 @@ index d0f5bd1b..ac5cbb61 100644
  		} else {
  			this.avatarImg.removeAttribute('src');
  			this.avatarImg.style.display = 'none';
+diff --git a/src/vs/workbench/contrib/terminal/browser/terminalProfileService.ts b/src/vs/workbench/contrib/terminal/browser/terminalProfileService.ts
+index c098f31..b527885 100644
+--- a/src/vs/workbench/contrib/terminal/browser/terminalProfileService.ts
++++ b/src/vs/workbench/contrib/terminal/browser/terminalProfileService.ts
+@@ -298,7 +298,13 @@ export class TerminalProfileService extends Disposable implements ITerminalProfi
+ 			const key = await this.getPlatformKey();
+ 			const defaultProfileName = this._configurationService.getValue(`${TerminalSettingPrefix.DefaultProfile}${key}`);
+ 			const contributedDefaultProfile = this.contributedProfiles.find(p => p.title === defaultProfileName);
+-			return contributedDefaultProfile;
++			if (contributedDefaultProfile || !defaultProfileName || this._availableProfiles?.some(p => p.profileName === defaultProfileName)) {
++				return contributedDefaultProfile;
++			}
++			// Batuta: os shells podem ser achados antes de as extensoes serem lidas. Sem isto, o primeiro terminal ignora o perfil da extensao.
++			await this._extensionService.whenInstalledExtensionsRegistered();
++			await this._updateContributedProfiles();
++			return this.contributedProfiles.find(p => p.title === defaultProfileName);
+ 		}
+ 		return undefined;
+ 	}
 diff --git a/src/vs/workbench/services/themes/common/workbenchThemeService.ts b/src/vs/workbench/services/themes/common/workbenchThemeService.ts
 index 35917200..cff49813 100644
 --- a/src/vs/workbench/services/themes/common/workbenchThemeService.ts

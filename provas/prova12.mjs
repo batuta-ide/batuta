@@ -30,7 +30,7 @@ try {
 	etapa = 'terminal'; await fala('Conserte a soma'); await espera('.ped [data-sim]'); await f.locator('[data-sim]').click(); await espera('.tex table'); await parado(); await foto('3-terminal'); assert.match(JSON.stringify(pedidos.at(-1).messages), /1 teste passou/); assert.ok(await pag.locator('.terminal-wrapper').count(), 'o terminal abriu');
 	const nomes = await pag.locator('.terminal-tabs-entry, .single-terminal-tab').allInnerTexts(); assert.match(nomes.join(' ') + await pag.locator('[id="workbench.parts.panel"]').innerText(), /Agente da Batuta/);
 	etapa = 'navegador'; await fala(`Navegue em ${loja}`); await espera('.foto', 60000); await parado(); const t = JSON.stringify(pedidos.at(-1).messages); assert.match(t, /Olá, Ana/); assert.match(t, /image_url/); await foto('4-navegador');
-	etapa = 'ler terminal'; await chama('Terminal: Create New Terminal'); await dorme(3000); await pag.keyboard.type('node quebra.mjs'); await pag.keyboard.press('Enter'); await dorme(2500); await foto('5-falha');
+	etapa = 'ler terminal'; await chama('Batuta: Abrir um terminal comum'); await dorme(3000); await pag.keyboard.type('node quebra.mjs'); await pag.keyboard.press('Enter'); await dorme(2500); await foto('5-falha');
 	assert.match(await pag.locator('.statusbar').innerText(), /Comando falhou/); await fala('Olhe o terminal'); await parado(); const l = JSON.stringify(pedidos.at(-1).messages); assert.match(l, /quebrou aqui/); assert.match(l, process.platform === 'win32' ? /exit code [13]/ : /exit code 3/); assert.match(l, /function soma/);
 	}
 	if (B) {
