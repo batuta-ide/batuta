@@ -24,7 +24,7 @@ e ao lado uma equipe que lê, escreve, testa e revisa o seu projeto. Você rege.
 
 | Agentes | IA | Código | Controle |
 |---|---|---|---|
-| Onze prontos, que trabalham ao mesmo tempo, e os seus | Entre com a conta que você já tem: Claude, ChatGPT, Gemini, Grok | Edição no lugar com `Ctrl+I` | Antes e depois de cada arquivo |
+| Doze prontos, que trabalham ao mesmo tempo, e os seus | Entre com a conta que você já tem: Claude, ChatGPT, Gemini, Grok | Edição no lugar com `Ctrl+I` | Antes e depois de cada arquivo |
 | Terminal integrado, navegador e 92 integrações | Ou cole uma chave: 25 provedores na nuvem | Conserto de erro pela lâmpada | Voltar a conversa e os arquivos a qualquer mensagem |
 | Comparar modelos na mesma tarefa | Ou baixe um modelo e use sem internet | Completar enquanto digita (opcional) | Licença antes de comandos, segredos e publicações |
 | Automações e o Jarvis, com voz | Uma Central para cuidar de tudo isso | Mensagem de commit no estilo do repositório | Projetos e configurações guardados no seu GitHub |
@@ -50,8 +50,8 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 
 | | |
 |---|---|
-| **11** agentes e **9** skills prontos, e quantos você criar | **25** ferramentas dos agentes, mais as do MCP |
-| **28** origens de IA prontas, **3** delas no seu computador | **54** configurações próprias em JSON |
+| **12** agentes e **10** skills prontos, e quantos você criar | **25** ferramentas dos agentes, mais as do MCP |
+| **28** origens de IA prontas, **3** delas no seu computador | **58** configurações próprias em JSON |
 | **92** integrações prontas e até **8** agentes ao mesmo tempo | **0** servidores nossos entre você e a IA |
 
 ## Agentes
@@ -69,6 +69,7 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 | Depurador | reproduz o erro e prova o conserto |
 | Guardião | procura falhas de segurança |
 | Navegador | usa e testa sites de verdade |
+| Engenheiro | cria e melhora agentes de IA |
 
 <img src="docs/telas/equipe.webp" alt="Três agentes lendo o projeto ao mesmo tempo" />
 
