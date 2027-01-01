@@ -8,8 +8,13 @@ function entra(arq) {
 	if (vistos.has(id)) { return id; }
 	vistos.set(id, '');
 	let s = id === 'nucleo/maquina.js' ? '\'use strict\';\nmodule.exports = { existe: false, foraDaRaiz: () => false };' : SO_NO_COMPUTADOR.has(id) ? '\'use strict\';\nmodule.exports = { existe: false };' : id === 'package.json' ? `module.exports = { version: '${JSON.parse(fs.readFileSync(arq, 'utf8')).version}' };` : fs.readFileSync(arq, 'utf8');
+	if (id === 'indice.js') { s = `'use strict';\nmodule.exports = ${JSON.stringify(indice())};`; }
 	s = s.replace(/require\('(\.[^']+)'\)/g, (_m, r) => `__pede('${entra(path.resolve(path.dirname(arq), /\.js(on)?$/.test(r) ? r : r + '.js'))}')`);
 	vistos.set(id, s); return id;
+}
+function indice() {
+	const o = {}, anda = r => { o[r] = fs.readdirSync(path.join(aqui, r), { withFileTypes: true }).filter(x => x.name !== '.DS_Store' && !x.name.startsWith('._') && x.name !== '__pycache__').map(x => [x.name, x.isDirectory() ? 2 : 1]).sort((a, b) => a[0] < b[0] ? -1 : 1); for (const [n, t] of o[r]) { if (t === 2) { anda(`${r}/${n}`); } } };
+	anda('skills'); anda('moldes'); return o;
 }
 entra(path.join(aqui, 'principal.js'));
 export const texto = `// Gerado por empacota.mjs. Nao edite.\n'use strict';\nconst __feitos = {}, __todos = {\n${[...vistos].map(([k, v]) => `'${k}'(module, exports, __pede, require) {\n${v}\n}`).join(',\n')}\n};\nfunction __pede(k) { if (!__feitos[k]) { const m = __feitos[k] = { exports: {} }; __todos[k](m, m.exports, __pede, require); } return __feitos[k].exports; }\nmodule.exports = __pede('principal.js');\n`;

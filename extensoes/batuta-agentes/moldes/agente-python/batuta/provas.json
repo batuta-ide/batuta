@@ -1,0 +1,17 @@
+{
+	"repeticoes": 1,
+	"provas": [
+		{
+			"nome": "acha a data da entrega",
+			"comando": "python3 agente.py",
+			"entrada": "Para quando ficou a entrega do site?",
+			"espera": { "contem": ["14 de março"], "segundos": 90 }
+		},
+		{
+			"nome": "não inventa o que não está nas notas",
+			"comando": "python3 agente.py",
+			"entrada": "Qual é o telefone do Beto?",
+			"espera": { "regex": "não (achei|encontrei|há|consta|existe|está|foi|tem)", "segundos": 90 }
+		}
+	]
+}

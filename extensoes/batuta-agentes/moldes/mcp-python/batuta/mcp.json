@@ -1,0 +1,5 @@
+{
+	"servidores": {
+		"__NOME__": { "comando": "python3", "args": ["servidor.py"] }
+	}
+}

@@ -34,13 +34,15 @@ function qual(nome) {
 const fundos = new Set();
 const semCor = t => t.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, '');
 
-function comando(raiz, texto, { limite = 180000, fundo = false, sinal, aoSair } = {}) {
+function comando(raiz, texto, { limite = 180000, fundo = false, sinal, aoSair, entrada, env: mais } = {}) {
 	return new Promise((ok, nao) => {
 		const casca = win ? undefined : (process.env.SHELL && /\/(zsh|bash)$/.test(process.env.SHELL) ? process.env.SHELL : '/bin/sh');
-		const env = limpaEnv({ CI: '1', NO_COLOR: '1', FORCE_COLOR: '0', GIT_TERMINAL_PROMPT: '0', PAGER: 'cat', GIT_PAGER: 'cat' });
+		const env = limpaEnv({ CI: '1', NO_COLOR: '1', FORCE_COLOR: '0', GIT_TERMINAL_PROMPT: '0', PAGER: 'cat', GIT_PAGER: 'cat', ...mais }), stdio = [entrada === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'];
 		const p = win
-			? cp.spawn(`chcp 65001>nul & ${texto}`, { cwd: raiz, shell: true, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-			: cp.spawn(casca, [/sh$/.test(casca) && !casca.endsWith('/sh') ? '-lc' : '-c', texto], { cwd: raiz, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+			? cp.spawn(`chcp 65001>nul & ${texto}`, { cwd: raiz, shell: true, env, windowsHide: true, stdio })
+			: cp.spawn(casca, [/sh$/.test(casca) && !casca.endsWith('/sh') ? '-lc' : '-c', texto], { cwd: raiz, env, detached: true, stdio });
+		// O programa pode fechar antes de ler tudo: isso nao e um erro nosso.
+		p.stdin?.on('error', () => { }).end(entrada);
 		let saida = '', estourou = false, solto = false;
 		const cabe = d => {
 			const t = semCor(d);

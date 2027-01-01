@@ -2,6 +2,9 @@
 const { eventos } = require('./sse');
 
 const VERSAO = require('../package.json').version;
+/** A versao de 2026-07-28 tirou a sessao e o initialize. Falamos as duas. */
+const NOVA = '2026-07-28', IO = 'io.modelcontextprotocol/';
+const cabeca = v => /^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(v) && !/^=\?base64\?/i.test(v) ? v : `=?base64?${btoa(String.fromCharCode(...new TextEncoder().encode(v)))}?=`;
 
 /** Cliente MCP: programas locais (stdio) e enderecos http. */
 class ServidorMcp {
@@ -16,9 +19,12 @@ class ServidorMcp {
 				this.p = this.maquina.processoMcp(this.raiz, this.cfg, { aoLer: m => this.chegou(m), aoFim: x => this.caiu(x) });
 			}
 			// Na primeira vez o npx e o uvx ainda baixam o programa.
-			const oi = await this.pede('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'batuta', version: VERSAO } }, /mcp-remote/.test(String(this.cfg.args)) ? 300000 : /(npx|uvx|bunx|docker)(\.cmd|\.exe)?$/.test(this.cfg.comando ?? '') ? 240000 : 60000);
-			await this.avisa('notifications/initialized');
-			this.pode = oi.capabilities ?? {}; this.titulo = oi.serverInfo?.title ?? '';
+			let oi; this.moderno = '';
+			try { oi = await this.pede('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'batuta', version: VERSAO } }, /mcp-remote/.test(String(this.cfg.args)) ? 300000 : /(npx|uvx|bunx|docker)(\.cmd|\.exe)?$/.test(this.cfg.comando ?? '') ? 240000 : 60000);
+			await this.avisa('notifications/initialized'); }
+			// Quem so fala a versao nova recusa o aperto de mao: nela cada pedido ja diz quem somos.
+			catch (e) { if (this.pedeEntrar || this.estado !== 'ligando') { throw e; } this.moderno = NOVA; oi = await this.pede('server/discover', {}, 30000).catch(() => { throw e; }); const v = (oi.supportedVersions ?? []).filter(x => x >= NOVA).sort().at(-1); if (!v) { throw e; } if (!oi.supportedVersions.includes(NOVA)) { this.moderno = v; } }
+			this.pode = oi.capabilities ?? {}; this.titulo = (oi.serverInfo ?? oi._meta?.[`${IO}serverInfo`])?.title ?? '';
 			await this.relista();
 			this.estado = 'ligado';
 		} catch (e) { this.caiu(e.message); this.p?.para(); }
@@ -61,14 +67,14 @@ class ServidorMcp {
 	}
 	async manda(m, sinal) {
 		if (!this.cfg.url) { this.p.envia(m); return; }
-		const vai = async token => fetch(this.cfg.url, { method: 'POST', signal: sinal, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18', ...(this.sessao ? { 'mcp-session-id': this.sessao } : {}), ...(this.cfg.headers ?? {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(m) });
+		const vai = async token => fetch(this.cfg.url, { method: 'POST', signal: sinal, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': this.moderno || '2025-06-18', ...(this.moderno ? { 'mcp-method': m.method, ...(m.params?.name ? { 'mcp-name': cabeca(m.params.name) } : {}) } : {}), ...(this.sessao ? { 'mcp-session-id': this.sessao } : {}), ...(this.cfg.headers ?? {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(m) });
 		const token = await this.acesso?.().catch(() => '');
 		let r = await vai(token);
 		if (r.status === 401 && token) { const novo = await this.acesso(true).catch(() => ''); if (novo && novo !== token) { r = await vai(novo); } }
 		this.sessao = r.headers.get('mcp-session-id') ?? this.sessao;
 		if (r.status === 401) { this.pedeEntrar = true; this.desafio = r.headers.get('www-authenticate') ?? ''; throw new Error('pede login'); }
 		if (r.status === 404 && this.sessao && m.method !== 'initialize') { this.caiu('a sessão venceu'); throw new Error('a sessão venceu'); }
-		if (!r.ok) { throw new Error(`o servidor respondeu ${r.status}`); }
+		if (!r.ok) { const e = await r.json().then(j => j?.error?.message, () => ''); throw new Error(`o servidor respondeu ${r.status}${e ? `: ${String(e).slice(0, 300)}` : ''}`); }
 		if ((r.headers.get('content-type') ?? '').includes('event-stream')) { for await (const e of eventos(r.body)) { this.chegou(JSON.parse(e.dados)); if (!this.espera.has(m.id)) { break; } } }
 		else { const t = await r.text(); if (t) { const j = JSON.parse(t); (Array.isArray(j) ? j : [j]).forEach(x => this.chegou(x)); } }
 	}
@@ -82,6 +88,7 @@ class ServidorMcp {
 			const para = () => { this.espera.delete(id); n(new Error('parado')); };
 			sinal?.addEventListener('abort', para, { once: true });
 			this.espera.set(id, { ok: o, nao: n });
+			if (this.moderno) { params = { ...params, _meta: { [`${IO}protocolVersion`]: this.moderno, [`${IO}clientInfo`]: { name: 'batuta', version: VERSAO }, [`${IO}clientCapabilities`]: {} } }; }
 			this.manda({ jsonrpc: '2.0', id, method, params }, sinal).catch(e => { this.espera.delete(id); n(new Error(`${this.nome}: ${e.message}`)); });
 		});
 	}
@@ -97,6 +104,7 @@ class ServidorMcp {
 			faz: async (e, _h, ctx) => {
 				if (this.estado === 'erro') { await this.liga(); if (this.estado !== 'ligado') { throw new Error(`${this.nome} não voltou: ${this.erro}`); } }
 				const r = await this.pede('tools/call', { name: f.name, arguments: e }, 300000, ctx.sinal);
+				if (r.resultType === 'input_required') { throw new Error('esta ferramenta pede uma informação que a Batuta ainda não sabe perguntar'); }
 				const t = (r.content ?? []).map(c => c.type === 'text' ? c.text : c.type === 'resource' ? c.resource?.text ?? c.resource?.uri : c.type === 'resource_link' ? c.uri : `[${c.type}]`).join('\n').slice(0, 60000);
 				if (r.isError) { throw new Error(t || 'a ferramenta falhou'); }
 				const imagens = (r.content ?? []).filter(c => c.type === 'image' && /^image\/(png|jpeg|gif|webp)$/.test(c.mimeType) && c.data?.length < 5e6).slice(0, 4).map(c => ({ formato: c.mimeType, dados: c.data }));

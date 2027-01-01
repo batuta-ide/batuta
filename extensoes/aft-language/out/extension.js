@@ -4,9 +4,9 @@ var __commonJS = (cb, mod) => function __require() {
   return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
 };
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/aft.js
+// ../obra31/alx270.X8w6/v/extension/out/aft.js
 var require_aft = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/aft.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/aft.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -49,6 +49,8 @@ var require_aft = __commonJS({
     exports2.executavel = executavel;
     exports2.esquecerExecutavel = esquecerExecutavel;
     exports2.ambienteExtra = ambienteExtra;
+    exports2.soLeitura = soLeitura;
+    exports2.confiavel = confiavel;
     exports2.rodar = rodar;
     exports2.json = json;
     exports2.raizDe = raizDe;
@@ -72,13 +74,27 @@ var require_aft = __commonJS({
         return [];
       }
     }
+    function noPath(nome) {
+      const sufixos = process.platform === "win32" ? [".exe", ".cmd", ".bat"] : [""];
+      const achados = [];
+      for (const pasta of (process.env.PATH ?? "").split(path.delimiter)) {
+        if (!path.isAbsolute(pasta))
+          continue;
+        for (const s of sufixos) {
+          const alvo = path.join(pasta, nome + s);
+          if (fs.existsSync(alvo))
+            achados.push(alvo);
+        }
+      }
+      return achados;
+    }
     function candidatos() {
       const config = vscode2.workspace.getConfiguration("aft");
       const definido = config.get("caminho", "").trim();
-      const lista = definido ? [definido] : [];
+      const lista = !definido ? [] : path.isAbsolute(definido) ? [definido] : /^[\w.-]+$/.test(definido) ? noPath(definido) : [];
       const casa = process.env.HOME || process.env.USERPROFILE || "";
       return lista.concat(daBatuta(casa), [
-        "aft",
+        ...noPath("aft"),
         path.join(casa, ".aft", "bin", "aft"),
         path.join(casa, ".aft", "Scripts", "aft.exe"),
         "/usr/local/bin/aft",
@@ -91,7 +107,9 @@ var require_aft = __commonJS({
         return achado;
       for (const alvo of candidatos()) {
         try {
-          await rodar(alvo, ["--version"], 4e3);
+          const { codigo } = await rodar(alvo, ["--version"], 8e3);
+          if (codigo !== 0)
+            continue;
           achado = alvo;
           return alvo;
         } catch {
@@ -111,11 +129,55 @@ var require_aft = __commonJS({
     function ambiente() {
       return { ...process.env, ...ambienteExtra() };
     }
-    function rodar(comando, args, prazo = 2e4, cwd) {
+    var SO_LEITURA = /* @__PURE__ */ new Set([
+      "--version",
+      "version",
+      "help",
+      "check",
+      "lint",
+      "fmt",
+      "guia",
+      "palavras",
+      "explain",
+      "erros",
+      "idioma",
+      "gramatica",
+      "tokens",
+      "ast",
+      "custo",
+      "big-o",
+      "oop",
+      "deps",
+      "stats",
+      "info",
+      "list",
+      "tree",
+      "seguranca",
+      "converter",
+      "search",
+      "praticar"
+    ]);
+    function soLeitura(args) {
+      return SO_LEITURA.has(args[0]) && !args.includes("--medir") && !args.includes("--conferir");
+    }
+    function confiavel() {
+      if (vscode2.workspace.isTrusted)
+        return true;
+      void vscode2.window.showWarningMessage("Aft: esta pasta est\xE1 no modo restrito. Libere-a para executar o c\xF3digo dela.", "Gerenciar confian\xE7a").then((e) => {
+        if (e)
+          void vscode2.commands.executeCommand("workbench.trust.manage");
+      });
+      return false;
+    }
+    function rodar(comando, args, prazo = 2e4, cwd, extra = {}) {
+      if (!soLeitura(args) && !confiavel()) {
+        return Promise.reject(new Error("a pasta est\xE1 no modo restrito"));
+      }
       return new Promise((resolver, rejeitar) => {
-        (0, child_process_1.execFile)(comando, args, { timeout: prazo, cwd, maxBuffer: 12 * 1024 * 1024, env: ambiente() }, (falha, saida, erro) => {
-          const codigo = falha ? falha.code ?? 1 : 0;
-          if (falha && falha.code === void 0) {
+        (0, child_process_1.execFile)(comando, args, { timeout: prazo, cwd, maxBuffer: 12 * 1024 * 1024, env: { ...ambiente(), ...extra } }, (falha, saida, erro) => {
+          const cru = falha?.code;
+          const codigo = typeof cru === "number" ? cru : 0;
+          if (falha && typeof cru !== "number") {
             rejeitar(falha);
             return;
           }
@@ -175,9 +237,9 @@ var require_aft = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/custo.js
+// ../obra31/alx270.X8w6/v/extension/out/custo.js
 var require_custo = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/custo.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/custo.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -289,9 +351,9 @@ adopt ${casou[1]}.{ sqrt, floor }
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/conexoes.js
+// ../obra31/alx270.X8w6/v/extension/out/conexoes.js
 var require_conexoes = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/conexoes.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/conexoes.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -332,16 +394,36 @@ var require_conexoes = __commonJS({
     })();
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Item = exports2.ArvoreDeConexoes = void 0;
+    exports2.semSenha = semSenha;
     var vscode2 = __importStar2(require("vscode"));
     var aft_12 = require_aft();
     var CHAVE = "aft.conexoes";
     var MARCA_SENHA = "***";
+    function partir(url) {
+      const m = /^([a-z][a-z0-9+.-]*:\/\/[^:@/]*):(.+)$/i.exec(url);
+      if (!m)
+        return null;
+      const barra2 = m[2].search(/[/?#]/);
+      let fim = m[2].lastIndexOf("@", barra2 < 0 ? void 0 : barra2);
+      if (fim < 0)
+        fim = m[2].lastIndexOf("@");
+      if (fim < 1)
+        return null;
+      return { antes: m[1], senha: m[2].slice(0, fim), depois: m[2].slice(fim) };
+    }
     function semSenha(url) {
-      return url.replace(/:\/\/([^:@/]+):([^@]+)@/, `://$1:${MARCA_SENHA}@`);
+      const p = partir(url);
+      return p ? `${p.antes}:${MARCA_SENHA}${p.depois}` : url;
     }
     function temMarca(url) {
-      return url.includes(`:${MARCA_SENHA}@`);
+      return partir(url)?.senha === MARCA_SENHA;
     }
+    var VARIAVEL = "AFT_CONEXAO_DO_EDITOR";
+    var ABRIR = [
+      "adopt Forge",
+      "adopt Arcane.OS as OS",
+      `db := Forge.conectar(OS.get_env("${VARIAVEL}"))`
+    ];
     var ArvoreDeConexoes = class {
       constructor(contexto) {
         this.contexto = contexto;
@@ -382,13 +464,12 @@ var require_conexoes = __commonJS({
         if (!exe || !url)
           return [];
         const programa = [
-          "adopt Forge",
-          `db := Forge.conectar("${url.replace(/"/g, '\\"')}")`,
+          ...ABRIR,
           "cycle t in Forge.tabelas(db):",
           "    out t"
         ].join("\n");
         try {
-          const { saida, codigo } = await (0, aft_12.rodar)(exe, ["eval", programa], 2e4);
+          const { saida, codigo } = await (0, aft_12.rodar)(exe, ["eval", programa], 2e4, void 0, { [VARIAVEL]: url });
           if (codigo !== 0) {
             const erro = new Item("n\xE3o conectou", vscode2.TreeItemCollapsibleState.None);
             erro.iconPath = new vscode2.ThemeIcon("error");
@@ -413,12 +494,16 @@ var require_conexoes = __commonJS({
         const senha = await this.contexto.secrets.get(`${CHAVE}:${conexao.nome}`);
         if (!senha)
           return conexao.url;
-        return conexao.url.replace(`:${MARCA_SENHA}@`, `:${senha}@`);
+        const p = partir(conexao.url);
+        return `${p.antes}:${senha}${p.depois}`;
       }
       async adicionar() {
         const nome = await vscode2.window.showInputBox({
           title: "Nome da conex\xE3o",
-          placeHolder: "produ\xE7\xE3o, local, staging\u2026"
+          placeHolder: "produ\xE7\xE3o, local, staging\u2026",
+          // O nome é a chave da senha no cofre: repetir trocaria a senha da
+          // conexão que já existe.
+          validateInput: (v) => this.contexto.globalState.get(CHAVE, []).some((c) => c.nome === v.trim()) ? "j\xE1 existe uma conex\xE3o com este nome" : null
         });
         if (!nome)
           return;
@@ -430,7 +515,7 @@ var require_conexoes = __commonJS({
         });
         if (!url)
           return;
-        const senha = /:\/\/[^:@/]+:([^@]+)@/.exec(url)?.[1];
+        const senha = partir(url)?.senha;
         if (senha) {
           await this.contexto.secrets.store(`${CHAVE}:${nome}`, senha);
         }
@@ -454,13 +539,12 @@ var require_conexoes = __commonJS({
           return;
         const url = await this.urlCompleta(conexao);
         const programa = [
-          "adopt Forge",
-          `db := Forge.conectar("${url.replace(/"/g, '\\"')}")`,
+          ...ABRIR,
           'out "ok", Forge.versao(db)'
         ].join("\n");
         await vscode2.window.withProgress({ location: vscode2.ProgressLocation.Notification, title: `Testando ${conexao.nome}\u2026` }, async () => {
           try {
-            const { saida, erro, codigo } = await (0, aft_12.rodar)(exe, ["eval", programa], 2e4);
+            const { saida, erro, codigo } = await (0, aft_12.rodar)(exe, ["eval", programa], 2e4, void 0, { [VARIAVEL]: url });
             if (codigo === 0) {
               vscode2.window.showInformationMessage(`${conexao.nome}: ${saida.trim() || "conectou"}`);
             } else {
@@ -480,13 +564,11 @@ var require_conexoes = __commonJS({
         if (!editor)
           return;
         const linhas = item.tabela ? [
-          `linhas := Forge.de(db, "${item.tabela}")`,
-          `    .limite(20)`,
-          `    .buscar()`
+          `linhas := Forge.consultar(db, "select * from ${item.tabela} limit 20")`
         ] : [
           `adopt Forge`,
           ``,
-          `db := Forge.conectar(ambiente("DATABASE_URL"))`
+          `db := Forge.de_ambiente()    // l\xEA DATABASE_URL`
         ];
         await editor.edit((edicao) => {
           edicao.insert(editor.selection.active, linhas.join("\n") + "\n");
@@ -500,9 +582,9 @@ var require_conexoes = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/ferramentas.js
+// ../obra31/alx270.X8w6/v/extension/out/ferramentas.js
 var require_ferramentas = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/ferramentas.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/ferramentas.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -643,6 +725,10 @@ var require_ferramentas = __commonJS({
           { titulo: "\xC1rvore sint\xE1tica", descricao: "a AST", comando: "aft.verAst", icone: "list-tree", precisaDeArquivo: true },
           { titulo: "Invent\xE1rio", descricao: "a\xE7\xF5es, blueprints, o mais longo", comando: "aft.verEstatisticas", icone: "graph-scatter", precisaDeArquivo: true },
           { titulo: "Por que isto \xE9 assim?", descricao: "as decis\xF5es da linguagem", comando: "aft.porQue", icone: "lightbulb" },
+          { titulo: "Exerc\xEDcios", descricao: "com corre\xE7\xE3o na hora", comando: "aft.exercicios", icone: "mortar-board" },
+          { titulo: "O manual", descricao: "por assunto ou m\xF3dulo", comando: "aft.guia", icone: "notebook" },
+          { titulo: "IDE no navegador", descricao: "sem instalar nada", comando: "aft.abrirIde", icone: "globe" },
+          { titulo: "Ensinar ao agente de IA", descricao: "skill e AGENTS.md", comando: "aft.ensinarAgente", icone: "hubot" },
           { titulo: "Como se escreve?", descricao: "a gram\xE1tica", comando: "aft.gramatica", icone: "book" },
           { titulo: "Diagrama de classes", descricao: "em Mermaid", comando: "aft.oopDiagrama", icone: "type-hierarchy", precisaDeArquivo: true },
           { titulo: "Quem adota quem", descricao: "e os ciclos", comando: "aft.grafoDeImports", icone: "references" },
@@ -705,9 +791,9 @@ var require_ferramentas = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/complexidade.js
+// ../obra31/alx270.X8w6/v/extension/out/complexidade.js
 var require_complexidade = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/complexidade.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/complexidade.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -856,9 +942,9 @@ var require_complexidade = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/bigo.js
+// ../obra31/alx270.X8w6/v/extension/out/bigo.js
 var require_bigo = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/bigo.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/bigo.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -1022,6 +1108,7 @@ Ela \xE9 a diferen\xE7a entre responder e n\xE3o responder em n = 100.000.</p>`;
     }
     function esqueleto(conteudo) {
       return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
   body { font-family: var(--vscode-font-family); padding: 18px 22px;
          color: var(--vscode-foreground); font-size: 13px; line-height: 1.6; }
@@ -1042,9 +1129,9 @@ Ela \xE9 a diferen\xE7a entre responder e n\xE3o responder em n = 100.000.</p>`;
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/projetos.js
+// ../obra31/alx270.X8w6/v/extension/out/projetos.js
 var require_projetos = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/projetos.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/projetos.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -1186,9 +1273,9 @@ var require_projetos = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/diagnosticos.js
+// ../obra31/alx270.X8w6/v/extension/out/diagnosticos.js
 var require_diagnosticos = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/diagnosticos.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/diagnosticos.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -1282,6 +1369,8 @@ var require_diagnosticos = __commonJS({
           return;
         try {
           const { saida, erro } = await (0, aft_12.rodar)(exe, ["check", documento.uri.fsPath, "--no-color"], 2e4, (0, aft_12.raizDe)(documento));
+          if (!this.ligado)
+            return;
           this.colecao.set(documento.uri, this.interpretar(saida + "\n" + erro, documento));
         } catch {
           this.colecao.delete(documento.uri);
@@ -1311,7 +1400,7 @@ var require_diagnosticos = __commonJS({
 ${proxima[2].trim()}`;
             i++;
           }
-          const codigo = /\bDF\d{4}\b/.exec(mensagem);
+          const codigo = /\bAFT\d{4}\b/.exec(mensagem);
           if (codigo) {
             diagnostico.code = {
               value: codigo[0],
@@ -1330,9 +1419,9 @@ ${proxima[2].trim()}`;
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/depuracao.js
+// ../obra31/alx270.X8w6/v/extension/out/depuracao.js
 var require_depuracao = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/depuracao.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/depuracao.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -1416,9 +1505,9 @@ var require_depuracao = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/utils/is.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/utils/is.js
 var require_is = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/utils/is.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/utils/is.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.asPromise = exports2.thenable = exports2.typedArray = exports2.stringArray = exports2.array = exports2.func = exports2.error = exports2.number = exports2.string = exports2.boolean = void 0;
@@ -1473,9 +1562,9 @@ var require_is = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/is.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/is.js
 var require_is2 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/is.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/is.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.stringArray = exports2.array = exports2.func = exports2.error = exports2.number = exports2.string = exports2.boolean = void 0;
@@ -1510,9 +1599,9 @@ var require_is2 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messages.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messages.js
 var require_messages = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messages.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messages.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Message = exports2.NotificationType9 = exports2.NotificationType8 = exports2.NotificationType7 = exports2.NotificationType6 = exports2.NotificationType5 = exports2.NotificationType4 = exports2.NotificationType3 = exports2.NotificationType2 = exports2.NotificationType1 = exports2.NotificationType0 = exports2.NotificationType = exports2.RequestType9 = exports2.RequestType8 = exports2.RequestType7 = exports2.RequestType6 = exports2.RequestType5 = exports2.RequestType4 = exports2.RequestType3 = exports2.RequestType2 = exports2.RequestType1 = exports2.RequestType = exports2.RequestType0 = exports2.AbstractMessageSignature = exports2.ParameterStructures = exports2.ResponseError = exports2.ErrorCodes = void 0;
@@ -1748,9 +1837,9 @@ var require_messages = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/linkedMap.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/linkedMap.js
 var require_linkedMap = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/linkedMap.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/linkedMap.js"(exports2) {
     "use strict";
     var _a;
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -2118,9 +2207,9 @@ var require_linkedMap = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/disposable.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/disposable.js
 var require_disposable = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/disposable.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/disposable.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Disposable = void 0;
@@ -2136,9 +2225,9 @@ var require_disposable = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/ral.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/ral.js
 var require_ral = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/ral.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/ral.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var _ral;
@@ -2161,9 +2250,9 @@ var require_ral = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/events.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/events.js
 var require_events = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/events.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/events.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Emitter = exports2.Event = void 0;
@@ -2290,9 +2379,9 @@ var require_events = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/cancellation.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/cancellation.js
 var require_cancellation = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/cancellation.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/cancellation.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CancellationTokenSource = exports2.CancellationToken = void 0;
@@ -2379,9 +2468,9 @@ var require_cancellation = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js
 var require_sharedArrayCancellation = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/sharedArrayCancellation.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SharedArrayReceiverStrategy = exports2.SharedArraySenderStrategy = void 0;
@@ -2457,9 +2546,9 @@ var require_sharedArrayCancellation = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/semaphore.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/semaphore.js
 var require_semaphore = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/semaphore.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/semaphore.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Semaphore = void 0;
@@ -2525,9 +2614,9 @@ var require_semaphore = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messageReader.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messageReader.js
 var require_messageReader = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messageReader.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messageReader.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ReadableStreamMessageReader = exports2.AbstractMessageReader = exports2.MessageReader = void 0;
@@ -2714,9 +2803,9 @@ ${JSON.stringify(Object.fromEntries(headers))}`));
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messageWriter.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messageWriter.js
 var require_messageWriter = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messageWriter.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messageWriter.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WriteableStreamMessageWriter = exports2.AbstractMessageWriter = exports2.MessageWriter = void 0;
@@ -2826,9 +2915,9 @@ var require_messageWriter = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messageBuffer.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messageBuffer.js
 var require_messageBuffer = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/messageBuffer.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/messageBuffer.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.AbstractMessageBuffer = void 0;
@@ -2974,9 +3063,9 @@ ${header}`);
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/connection.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/connection.js
 var require_connection = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/connection.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/connection.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.createMessageConnection = exports2.ConnectionOptions = exports2.MessageStrategy = exports2.CancellationStrategy = exports2.CancellationSenderStrategy = exports2.CancellationReceiverStrategy = exports2.RequestCancellationReceiverStrategy = exports2.IdCancellationReceiverStrategy = exports2.ConnectionStrategy = exports2.ConnectionError = exports2.ConnectionErrors = exports2.LogTraceNotification = exports2.SetTraceNotification = exports2.TraceFormat = exports2.TraceValues = exports2.Trace = exports2.NullLogger = exports2.ProgressType = exports2.ProgressToken = void 0;
@@ -4102,9 +4191,9 @@ ${JSON.stringify(message, null, 4)}`);
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/api.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/api.js
 var require_api = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/common/api.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/common/api.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ProgressType = exports2.ProgressToken = exports2.createMessageConnection = exports2.NullLogger = exports2.ConnectionOptions = exports2.ConnectionStrategy = exports2.AbstractMessageBuffer = exports2.WriteableStreamMessageWriter = exports2.AbstractMessageWriter = exports2.MessageWriter = exports2.ReadableStreamMessageReader = exports2.AbstractMessageReader = exports2.MessageReader = exports2.SharedArrayReceiverStrategy = exports2.SharedArraySenderStrategy = exports2.CancellationToken = exports2.CancellationTokenSource = exports2.Emitter = exports2.Event = exports2.Disposable = exports2.LRUCache = exports2.Touch = exports2.LinkedMap = exports2.ParameterStructures = exports2.NotificationType9 = exports2.NotificationType8 = exports2.NotificationType7 = exports2.NotificationType6 = exports2.NotificationType5 = exports2.NotificationType4 = exports2.NotificationType3 = exports2.NotificationType2 = exports2.NotificationType1 = exports2.NotificationType0 = exports2.NotificationType = exports2.ErrorCodes = exports2.ResponseError = exports2.RequestType9 = exports2.RequestType8 = exports2.RequestType7 = exports2.RequestType6 = exports2.RequestType5 = exports2.RequestType4 = exports2.RequestType3 = exports2.RequestType2 = exports2.RequestType1 = exports2.RequestType0 = exports2.RequestType = exports2.Message = exports2.RAL = void 0;
@@ -4304,9 +4393,9 @@ var require_api = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/node/ril.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/node/ril.js
 var require_ril = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/node/ril.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/node/ril.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var util_1 = require("util");
@@ -4460,9 +4549,9 @@ var require_ril = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/node/main.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/node/main.js
 var require_main = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/lib/node/main.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/lib/node/main.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -4720,17 +4809,17 @@ var require_main = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/node.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/node.js
 var require_node = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-jsonrpc/node.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-jsonrpc/node.js"(exports2, module2) {
     "use strict";
     module2.exports = require_main();
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-types/lib/umd/main.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-types/lib/umd/main.js
 var require_main2 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-types/lib/umd/main.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-types/lib/umd/main.js"(exports2, module2) {
     (function(factory) {
       if (typeof module2 === "object" && typeof module2.exports === "object") {
         var v = factory(require, exports2);
@@ -6245,9 +6334,9 @@ var require_main2 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/messages.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/messages.js
 var require_messages2 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/messages.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/messages.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ProtocolNotificationType = exports2.ProtocolNotificationType0 = exports2.ProtocolRequestType = exports2.ProtocolRequestType0 = exports2.RegistrationType = exports2.MessageDirection = void 0;
@@ -6291,9 +6380,9 @@ var require_messages2 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/utils/is.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/utils/is.js
 var require_is3 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/utils/is.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/utils/is.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.objectLiteral = exports2.typedArray = exports2.stringArray = exports2.array = exports2.func = exports2.error = exports2.number = exports2.string = exports2.boolean = void 0;
@@ -6336,9 +6425,9 @@ var require_is3 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js
 var require_protocol_implementation = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.implementation.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ImplementationRequest = void 0;
@@ -6352,9 +6441,9 @@ var require_protocol_implementation = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js
 var require_protocol_typeDefinition = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeDefinition.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TypeDefinitionRequest = void 0;
@@ -6368,9 +6457,9 @@ var require_protocol_typeDefinition = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js
 var require_protocol_workspaceFolder = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.workspaceFolder.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DidChangeWorkspaceFoldersNotification = exports2.WorkspaceFoldersRequest = void 0;
@@ -6390,9 +6479,9 @@ var require_protocol_workspaceFolder = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js
 var require_protocol_configuration = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.configuration.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ConfigurationRequest = void 0;
@@ -6406,9 +6495,9 @@ var require_protocol_configuration = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js
 var require_protocol_colorProvider = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.colorProvider.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ColorPresentationRequest = exports2.DocumentColorRequest = void 0;
@@ -6428,9 +6517,9 @@ var require_protocol_colorProvider = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js
 var require_protocol_foldingRange = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.foldingRange.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FoldingRangeRefreshRequest = exports2.FoldingRangeRequest = void 0;
@@ -6450,9 +6539,9 @@ var require_protocol_foldingRange = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js
 var require_protocol_declaration = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.declaration.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DeclarationRequest = void 0;
@@ -6466,9 +6555,9 @@ var require_protocol_declaration = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js
 var require_protocol_selectionRange = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.selectionRange.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SelectionRangeRequest = void 0;
@@ -6482,9 +6571,9 @@ var require_protocol_selectionRange = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js
 var require_protocol_progress = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.progress.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WorkDoneProgressCancelNotification = exports2.WorkDoneProgressCreateRequest = exports2.WorkDoneProgress = void 0;
@@ -6513,9 +6602,9 @@ var require_protocol_progress = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js
 var require_protocol_callHierarchy = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.callHierarchy.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CallHierarchyOutgoingCallsRequest = exports2.CallHierarchyIncomingCallsRequest = exports2.CallHierarchyPrepareRequest = void 0;
@@ -6541,9 +6630,9 @@ var require_protocol_callHierarchy = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js
 var require_protocol_semanticTokens = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.semanticTokens.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SemanticTokensRefreshRequest = exports2.SemanticTokensRangeRequest = exports2.SemanticTokensDeltaRequest = exports2.SemanticTokensRequest = exports2.SemanticTokensRegistrationType = exports2.TokenFormat = void 0;
@@ -6587,9 +6676,9 @@ var require_protocol_semanticTokens = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js
 var require_protocol_showDocument = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.showDocument.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ShowDocumentRequest = void 0;
@@ -6603,9 +6692,9 @@ var require_protocol_showDocument = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js
 var require_protocol_linkedEditingRange = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.linkedEditingRange.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.LinkedEditingRangeRequest = void 0;
@@ -6619,9 +6708,9 @@ var require_protocol_linkedEditingRange = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js
 var require_protocol_fileOperations = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.fileOperations.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WillDeleteFilesRequest = exports2.DidDeleteFilesNotification = exports2.DidRenameFilesNotification = exports2.WillRenameFilesRequest = exports2.DidCreateFilesNotification = exports2.WillCreateFilesRequest = exports2.FileOperationPatternKind = void 0;
@@ -6670,9 +6759,9 @@ var require_protocol_fileOperations = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js
 var require_protocol_moniker = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.moniker.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.MonikerRequest = exports2.MonikerKind = exports2.UniquenessLevel = void 0;
@@ -6700,9 +6789,9 @@ var require_protocol_moniker = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js
 var require_protocol_typeHierarchy = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.typeHierarchy.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TypeHierarchySubtypesRequest = exports2.TypeHierarchySupertypesRequest = exports2.TypeHierarchyPrepareRequest = void 0;
@@ -6728,9 +6817,9 @@ var require_protocol_typeHierarchy = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js
 var require_protocol_inlineValue = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineValue.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InlineValueRefreshRequest = exports2.InlineValueRequest = void 0;
@@ -6750,9 +6839,9 @@ var require_protocol_inlineValue = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js
 var require_protocol_inlayHint = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlayHint.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InlayHintRefreshRequest = exports2.InlayHintResolveRequest = exports2.InlayHintRequest = void 0;
@@ -6778,9 +6867,9 @@ var require_protocol_inlayHint = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js
 var require_protocol_diagnostic = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.diagnostic.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DiagnosticRefreshRequest = exports2.WorkspaceDiagnosticRequest = exports2.DocumentDiagnosticRequest = exports2.DocumentDiagnosticReportKind = exports2.DiagnosticServerCancellationData = void 0;
@@ -6823,9 +6912,9 @@ var require_protocol_diagnostic = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js
 var require_protocol_notebook = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.notebook.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DidCloseNotebookDocumentNotification = exports2.DidSaveNotebookDocumentNotification = exports2.DidChangeNotebookDocumentNotification = exports2.NotebookCellArrayChange = exports2.DidOpenNotebookDocumentNotification = exports2.NotebookDocumentSyncRegistrationType = exports2.NotebookDocument = exports2.NotebookCell = exports2.ExecutionSummary = exports2.NotebookCellKind = void 0;
@@ -7012,9 +7101,9 @@ var require_protocol_notebook = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js
 var require_protocol_inlineCompletion = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.inlineCompletion.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InlineCompletionRequest = void 0;
@@ -7028,9 +7117,9 @@ var require_protocol_inlineCompletion = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.js
 var require_protocol = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/protocol.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/protocol.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WorkspaceSymbolRequest = exports2.CodeActionResolveRequest = exports2.CodeActionRequest = exports2.DocumentSymbolRequest = exports2.DocumentHighlightRequest = exports2.ReferencesRequest = exports2.DefinitionRequest = exports2.SignatureHelpRequest = exports2.SignatureHelpTriggerKind = exports2.HoverRequest = exports2.CompletionResolveRequest = exports2.CompletionRequest = exports2.CompletionTriggerKind = exports2.PublishDiagnosticsNotification = exports2.WatchKind = exports2.RelativePattern = exports2.FileChangeType = exports2.DidChangeWatchedFilesNotification = exports2.WillSaveTextDocumentWaitUntilRequest = exports2.WillSaveTextDocumentNotification = exports2.TextDocumentSaveReason = exports2.DidSaveTextDocumentNotification = exports2.DidCloseTextDocumentNotification = exports2.DidChangeTextDocumentNotification = exports2.TextDocumentContentChangeEvent = exports2.DidOpenTextDocumentNotification = exports2.TextDocumentSyncKind = exports2.TelemetryEventNotification = exports2.LogMessageNotification = exports2.ShowMessageRequest = exports2.ShowMessageNotification = exports2.MessageType = exports2.DidChangeConfigurationNotification = exports2.ExitNotification = exports2.ShutdownRequest = exports2.InitializedNotification = exports2.InitializeErrorCodes = exports2.InitializeRequest = exports2.WorkDoneProgressOptions = exports2.TextDocumentRegistrationOptions = exports2.StaticRegistrationOptions = exports2.PositionEncodingKind = exports2.FailureHandlingKind = exports2.ResourceOperationKind = exports2.UnregistrationRequest = exports2.RegistrationRequest = exports2.DocumentSelector = exports2.NotebookCellTextDocumentFilter = exports2.NotebookDocumentFilter = exports2.TextDocumentFilter = void 0;
@@ -7664,9 +7753,9 @@ var require_protocol = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/connection.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/connection.js
 var require_connection2 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/connection.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/connection.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.createProtocolConnection = void 0;
@@ -7681,9 +7770,9 @@ var require_connection2 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/api.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/api.js
 var require_api2 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/common/api.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/common/api.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -7723,9 +7812,9 @@ var require_api2 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/node/main.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/node/main.js
 var require_main3 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/lib/node/main.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/lib/node/main.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -7755,9 +7844,9 @@ var require_main3 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/utils/async.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/utils/async.js
 var require_async = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/utils/async.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/utils/async.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.forEach = exports2.mapAsync = exports2.map = exports2.clearTestMode = exports2.setTestMode = exports2.Semaphore = exports2.Delayer = void 0;
@@ -8018,9 +8107,9 @@ var require_async = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCompletionItem.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCompletionItem.js
 var require_protocolCompletionItem = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCompletionItem.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCompletionItem.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code = require("vscode");
@@ -8033,9 +8122,9 @@ var require_protocolCompletionItem = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCodeLens.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCodeLens.js
 var require_protocolCodeLens = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCodeLens.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCodeLens.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code = require("vscode");
@@ -8048,9 +8137,9 @@ var require_protocolCodeLens = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolDocumentLink.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolDocumentLink.js
 var require_protocolDocumentLink = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolDocumentLink.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolDocumentLink.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code = require("vscode");
@@ -8063,9 +8152,9 @@ var require_protocolDocumentLink = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCodeAction.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCodeAction.js
 var require_protocolCodeAction = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCodeAction.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCodeAction.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var vscode2 = require("vscode");
@@ -8079,9 +8168,9 @@ var require_protocolCodeAction = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolDiagnostic.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolDiagnostic.js
 var require_protocolDiagnostic = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolDiagnostic.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolDiagnostic.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ProtocolDiagnostic = exports2.DiagnosticCode = void 0;
@@ -8106,9 +8195,9 @@ var require_protocolDiagnostic = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCallHierarchyItem.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCallHierarchyItem.js
 var require_protocolCallHierarchyItem = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolCallHierarchyItem.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolCallHierarchyItem.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code = require("vscode");
@@ -8124,9 +8213,9 @@ var require_protocolCallHierarchyItem = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolTypeHierarchyItem.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolTypeHierarchyItem.js
 var require_protocolTypeHierarchyItem = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolTypeHierarchyItem.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolTypeHierarchyItem.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code = require("vscode");
@@ -8142,9 +8231,9 @@ var require_protocolTypeHierarchyItem = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolWorkspaceSymbol.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolWorkspaceSymbol.js
 var require_protocolWorkspaceSymbol = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolWorkspaceSymbol.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolWorkspaceSymbol.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code = require("vscode");
@@ -8162,9 +8251,9 @@ var require_protocolWorkspaceSymbol = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolInlayHint.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolInlayHint.js
 var require_protocolInlayHint = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolInlayHint.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolInlayHint.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var code = require("vscode");
@@ -8177,9 +8266,9 @@ var require_protocolInlayHint = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/codeConverter.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/codeConverter.js
 var require_codeConverter = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/codeConverter.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/codeConverter.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.createConverter = void 0;
@@ -9037,9 +9126,9 @@ var require_codeConverter = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolConverter.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolConverter.js
 var require_protocolConverter = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/protocolConverter.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/protocolConverter.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.createConverter = void 0;
@@ -10117,9 +10206,9 @@ ${JSON.stringify(change, void 0, 4)}`);
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/utils/uuid.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/utils/uuid.js
 var require_uuid = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/utils/uuid.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/utils/uuid.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.generateUuid = exports2.parse = exports2.isUUID = exports2.v4 = exports2.empty = void 0;
@@ -10208,9 +10297,9 @@ var require_uuid = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/progressPart.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/progressPart.js
 var require_progressPart = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/progressPart.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/progressPart.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ProgressPart = void 0;
@@ -10302,9 +10391,9 @@ var require_progressPart = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/features.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/features.js
 var require_features = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/features.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/features.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WorkspaceFeature = exports2.TextDocumentLanguageFeature = exports2.TextDocumentEventFeature = exports2.DynamicDocumentFeature = exports2.DynamicFeature = exports2.StaticFeature = exports2.ensure = exports2.LSPCancellationError = void 0;
@@ -10576,17 +10665,17 @@ var require_features = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/minimatch/lib/path.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/minimatch/lib/path.js
 var require_path = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/minimatch/lib/path.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/minimatch/lib/path.js"(exports2, module2) {
     var isWindows = typeof process === "object" && process && process.platform === "win32";
     module2.exports = isWindows ? { sep: "\\" } : { sep: "/" };
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/balanced-match/index.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/balanced-match/index.js
 var require_balanced_match = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/balanced-match/index.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/balanced-match/index.js"(exports2, module2) {
     "use strict";
     module2.exports = balanced;
     function balanced(a, b, str) {
@@ -10642,9 +10731,9 @@ var require_balanced_match = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/brace-expansion/index.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/brace-expansion/index.js
 var require_brace_expansion = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/brace-expansion/index.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/brace-expansion/index.js"(exports2, module2) {
     var balanced = require_balanced_match();
     module2.exports = expandTop;
     var escSlash = "\0SLASH" + Math.random().toFixed(16) + "\0";
@@ -11037,9 +11126,9 @@ var require_brace_expansion = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/minimatch/minimatch.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/minimatch/minimatch.js
 var require_minimatch = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/minimatch/minimatch.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/minimatch/minimatch.js"(exports2, module2) {
     var minimatch = module2.exports = (p, pattern, options = {}) => {
       assertValidPattern(pattern);
       if (!options.nocomment && pattern.charAt(0) === "#") {
@@ -11690,9 +11779,9 @@ var require_minimatch = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/diagnostic.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/diagnostic.js
 var require_diagnostic = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/diagnostic.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/diagnostic.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DiagnosticFeature = exports2.DiagnosticPullMode = exports2.vsdiag = void 0;
@@ -12435,9 +12524,9 @@ var require_diagnostic = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/notebook.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/notebook.js
 var require_notebook = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/notebook.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/notebook.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NotebookDocumentSyncFeature = void 0;
@@ -13218,9 +13307,9 @@ var require_notebook = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/configuration.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/configuration.js
 var require_configuration = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/configuration.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/configuration.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SyncConfigurationFeature = exports2.toJSONObject = exports2.ConfigurationFeature = void 0;
@@ -13416,9 +13505,9 @@ var require_configuration = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/textSynchronization.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/textSynchronization.js
 var require_textSynchronization = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/textSynchronization.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/textSynchronization.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DidSaveTextDocumentFeature = exports2.WillSaveWaitUntilFeature = exports2.WillSaveFeature = exports2.DidChangeTextDocumentFeature = exports2.DidCloseTextDocumentFeature = exports2.DidOpenTextDocumentFeature = void 0;
@@ -13806,9 +13895,9 @@ var require_textSynchronization = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/completion.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/completion.js
 var require_completion = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/completion.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/completion.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CompletionItemFeature = void 0;
@@ -13932,9 +14021,9 @@ var require_completion = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/hover.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/hover.js
 var require_hover = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/hover.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/hover.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.HoverFeature = void 0;
@@ -13990,9 +14079,9 @@ var require_hover = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/definition.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/definition.js
 var require_definition = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/definition.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/definition.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DefinitionFeature = void 0;
@@ -14045,9 +14134,9 @@ var require_definition = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/signatureHelp.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/signatureHelp.js
 var require_signatureHelp = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/signatureHelp.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/signatureHelp.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SignatureHelpFeature = void 0;
@@ -14115,9 +14204,9 @@ var require_signatureHelp = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/documentHighlight.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/documentHighlight.js
 var require_documentHighlight = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/documentHighlight.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/documentHighlight.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DocumentHighlightFeature = void 0;
@@ -14165,9 +14254,9 @@ var require_documentHighlight = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/documentSymbol.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/documentSymbol.js
 var require_documentSymbol = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/documentSymbol.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/documentSymbol.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DocumentSymbolFeature = exports2.SupportedSymbolTags = exports2.SupportedSymbolKinds = void 0;
@@ -14266,9 +14355,9 @@ var require_documentSymbol = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/workspaceSymbol.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/workspaceSymbol.js
 var require_workspaceSymbol = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/workspaceSymbol.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/workspaceSymbol.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WorkspaceSymbolFeature = void 0;
@@ -14341,9 +14430,9 @@ var require_workspaceSymbol = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/reference.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/reference.js
 var require_reference = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/reference.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/reference.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ReferencesFeature = void 0;
@@ -14394,9 +14483,9 @@ var require_reference = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/codeAction.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/codeAction.js
 var require_codeAction = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/codeAction.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/codeAction.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CodeActionFeature = void 0;
@@ -14486,9 +14575,9 @@ var require_codeAction = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/codeLens.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/codeLens.js
 var require_codeLens = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/codeLens.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/codeLens.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CodeLensFeature = void 0;
@@ -14560,9 +14649,9 @@ var require_codeLens = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/formatting.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/formatting.js
 var require_formatting = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/formatting.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/formatting.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DocumentOnTypeFormattingFeature = exports2.DocumentRangeFormattingFeature = exports2.DocumentFormattingFeature = void 0;
@@ -14736,9 +14825,9 @@ var require_formatting = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/rename.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/rename.js
 var require_rename = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/rename.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/rename.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.RenameFeature = void 0;
@@ -14839,9 +14928,9 @@ var require_rename = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/documentLink.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/documentLink.js
 var require_documentLink = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/documentLink.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/documentLink.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DocumentLinkFeature = void 0;
@@ -14906,9 +14995,9 @@ var require_documentLink = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/executeCommand.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/executeCommand.js
 var require_executeCommand = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/executeCommand.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/executeCommand.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ExecuteCommandFeature = void 0;
@@ -14978,9 +15067,9 @@ var require_executeCommand = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/fileSystemWatcher.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/fileSystemWatcher.js
 var require_fileSystemWatcher = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/fileSystemWatcher.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/fileSystemWatcher.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FileSystemWatcherFeature = void 0;
@@ -15075,9 +15164,9 @@ var require_fileSystemWatcher = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/colorProvider.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/colorProvider.js
 var require_colorProvider = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/colorProvider.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/colorProvider.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ColorProviderFeature = void 0;
@@ -15147,9 +15236,9 @@ var require_colorProvider = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/implementation.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/implementation.js
 var require_implementation = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/implementation.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/implementation.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ImplementationFeature = void 0;
@@ -15201,9 +15290,9 @@ var require_implementation = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/typeDefinition.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/typeDefinition.js
 var require_typeDefinition = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/typeDefinition.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/typeDefinition.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TypeDefinitionFeature = void 0;
@@ -15256,9 +15345,9 @@ var require_typeDefinition = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/workspaceFolder.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/workspaceFolder.js
 var require_workspaceFolder = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/workspaceFolder.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/workspaceFolder.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WorkspaceFoldersFeature = exports2.arrayDiff = void 0;
@@ -15398,9 +15487,9 @@ var require_workspaceFolder = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/foldingRange.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/foldingRange.js
 var require_foldingRange = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/foldingRange.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/foldingRange.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.FoldingRangeFeature = void 0;
@@ -15463,9 +15552,9 @@ var require_foldingRange = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/declaration.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/declaration.js
 var require_declaration = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/declaration.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/declaration.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.DeclarationFeature = void 0;
@@ -15517,9 +15606,9 @@ var require_declaration = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/selectionRange.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/selectionRange.js
 var require_selectionRange = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/selectionRange.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/selectionRange.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SelectionRangeFeature = void 0;
@@ -15574,9 +15663,9 @@ var require_selectionRange = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/progress.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/progress.js
 var require_progress = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/progress.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/progress.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ProgressFeature = void 0;
@@ -15620,9 +15709,9 @@ var require_progress = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/callHierarchy.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/callHierarchy.js
 var require_callHierarchy = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/callHierarchy.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/callHierarchy.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.CallHierarchyFeature = void 0;
@@ -15713,9 +15802,9 @@ var require_callHierarchy = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/semanticTokens.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/semanticTokens.js
 var require_semanticTokens = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/semanticTokens.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/semanticTokens.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SemanticTokensFeature = void 0;
@@ -15881,9 +15970,9 @@ var require_semanticTokens = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/fileOperations.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/fileOperations.js
 var require_fileOperations = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/fileOperations.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/fileOperations.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.WillDeleteFilesFeature = exports2.WillRenameFilesFeature = exports2.WillCreateFilesFeature = exports2.DidDeleteFilesFeature = exports2.DidRenameFilesFeature = exports2.DidCreateFilesFeature = void 0;
@@ -16179,9 +16268,9 @@ var require_fileOperations = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/linkedEditingRange.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/linkedEditingRange.js
 var require_linkedEditingRange = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/linkedEditingRange.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/linkedEditingRange.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.LinkedEditingFeature = void 0;
@@ -16232,9 +16321,9 @@ var require_linkedEditingRange = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/typeHierarchy.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/typeHierarchy.js
 var require_typeHierarchy = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/typeHierarchy.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/typeHierarchy.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.TypeHierarchyFeature = void 0;
@@ -16324,9 +16413,9 @@ var require_typeHierarchy = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/inlineValue.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/inlineValue.js
 var require_inlineValue = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/inlineValue.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/inlineValue.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InlineValueFeature = void 0;
@@ -16389,9 +16478,9 @@ var require_inlineValue = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/inlayHint.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/inlayHint.js
 var require_inlayHint = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/inlayHint.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/inlayHint.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InlayHintsFeature = void 0;
@@ -16475,9 +16564,9 @@ var require_inlayHint = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/inlineCompletion.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/inlineCompletion.js
 var require_inlineCompletion = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/inlineCompletion.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/inlineCompletion.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.InlineCompletionItemFeature = void 0;
@@ -16529,9 +16618,9 @@ var require_inlineCompletion = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/client.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/client.js
 var require_client = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/client.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/client.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.ProposedFeatures = exports2.BaseLanguageClient = exports2.MessageTransports = exports2.SuspendMode = exports2.State = exports2.CloseAction = exports2.ErrorAction = exports2.RevealOutputChannelOn = void 0;
@@ -17971,9 +18060,9 @@ ${error.message}`, void 0, handlerResult.handled === true ? false : "force");
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/node/processes.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/node/processes.js
 var require_processes = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/node/processes.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/node/processes.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.terminate = void 0;
@@ -18013,17 +18102,17 @@ var require_processes = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/node.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/node.js
 var require_node2 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageserver-protocol/node.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageserver-protocol/node.js"(exports2, module2) {
     "use strict";
     module2.exports = require_main3();
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/debug.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/debug.js
 var require_debug = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/debug.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/debug.js"(exports2, module2) {
     "use strict";
     var debug = typeof process === "object" && process.env && process.env.NODE_DEBUG && /\bsemver\b/i.test(process.env.NODE_DEBUG) ? (...args) => console.error("SEMVER", ...args) : () => {
     };
@@ -18031,9 +18120,9 @@ var require_debug = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/constants.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/constants.js
 var require_constants = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/constants.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/constants.js"(exports2, module2) {
     "use strict";
     var SEMVER_SPEC_VERSION = "2.0.0";
     var MAX_LENGTH = 256;
@@ -18091,9 +18180,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/re.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/re.js
 var require_re = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/re.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/re.js"(exports2, module2) {
     "use strict";
     var {
       MAX_SAFE_COMPONENT_LENGTH,
@@ -18179,9 +18268,9 @@ var require_re = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/parse-options.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/parse-options.js
 var require_parse_options = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/parse-options.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/parse-options.js"(exports2, module2) {
     "use strict";
     var looseOption = Object.freeze({ loose: true });
     var emptyOpts = Object.freeze({});
@@ -18198,9 +18287,9 @@ var require_parse_options = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/identifiers.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/identifiers.js
 var require_identifiers = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/identifiers.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/identifiers.js"(exports2, module2) {
     "use strict";
     var numeric = /^[0-9]+$/;
     var compareIdentifiers = (a, b) => {
@@ -18223,9 +18312,9 @@ var require_identifiers = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/classes/semver.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/classes/semver.js
 var require_semver = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/classes/semver.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/classes/semver.js"(exports2, module2) {
     "use strict";
     var debug = require_debug();
     var { MAX_LENGTH, MAX_SAFE_INTEGER } = require_constants();
@@ -18515,9 +18604,9 @@ var require_semver = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/parse.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/parse.js
 var require_parse = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/parse.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/parse.js"(exports2, module2) {
     "use strict";
     var SemVer = require_semver();
     var parse = (version, options, throwErrors = false) => {
@@ -18537,9 +18626,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/lrucache.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/lrucache.js
 var require_lrucache = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/lrucache.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/lrucache.js"(exports2, module2) {
     "use strict";
     var LRUCache = class {
       constructor() {
@@ -18575,9 +18664,9 @@ var require_lrucache = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/compare.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/compare.js
 var require_compare = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/compare.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/compare.js"(exports2, module2) {
     "use strict";
     var SemVer = require_semver();
     var compare = (a, b, loose) => new SemVer(a, loose).compare(new SemVer(b, loose));
@@ -18585,9 +18674,9 @@ var require_compare = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/eq.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/eq.js
 var require_eq = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/eq.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/eq.js"(exports2, module2) {
     "use strict";
     var compare = require_compare();
     var eq = (a, b, loose) => compare(a, b, loose) === 0;
@@ -18595,9 +18684,9 @@ var require_eq = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/neq.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/neq.js
 var require_neq = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/neq.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/neq.js"(exports2, module2) {
     "use strict";
     var compare = require_compare();
     var neq = (a, b, loose) => compare(a, b, loose) !== 0;
@@ -18605,9 +18694,9 @@ var require_neq = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/gt.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/gt.js
 var require_gt = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/gt.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/gt.js"(exports2, module2) {
     "use strict";
     var compare = require_compare();
     var gt = (a, b, loose) => compare(a, b, loose) > 0;
@@ -18615,9 +18704,9 @@ var require_gt = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/gte.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/gte.js
 var require_gte = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/gte.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/gte.js"(exports2, module2) {
     "use strict";
     var compare = require_compare();
     var gte = (a, b, loose) => compare(a, b, loose) >= 0;
@@ -18625,9 +18714,9 @@ var require_gte = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/lt.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/lt.js
 var require_lt = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/lt.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/lt.js"(exports2, module2) {
     "use strict";
     var compare = require_compare();
     var lt = (a, b, loose) => compare(a, b, loose) < 0;
@@ -18635,9 +18724,9 @@ var require_lt = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/lte.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/lte.js
 var require_lte = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/lte.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/lte.js"(exports2, module2) {
     "use strict";
     var compare = require_compare();
     var lte = (a, b, loose) => compare(a, b, loose) <= 0;
@@ -18645,9 +18734,9 @@ var require_lte = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/cmp.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/cmp.js
 var require_cmp = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/cmp.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/cmp.js"(exports2, module2) {
     "use strict";
     var eq = require_eq();
     var neq = require_neq();
@@ -18695,9 +18784,9 @@ var require_cmp = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/classes/comparator.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/classes/comparator.js
 var require_comparator = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/classes/comparator.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/classes/comparator.js"(exports2, module2) {
     "use strict";
     var ANY = /* @__PURE__ */ Symbol("SemVer ANY");
     var Comparator = class _Comparator {
@@ -18808,9 +18897,9 @@ var require_comparator = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/trim-comparator-whitespace.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/trim-comparator-whitespace.js
 var require_trim_comparator_whitespace = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/internal/trim-comparator-whitespace.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/internal/trim-comparator-whitespace.js"(exports2, module2) {
     "use strict";
     var {
       MAX_LENGTH,
@@ -18999,9 +19088,9 @@ var require_trim_comparator_whitespace = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/classes/range.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/classes/range.js
 var require_range = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/classes/range.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/classes/range.js"(exports2, module2) {
     "use strict";
     var SPACE_CHARACTERS = /\s+/g;
     var Range = class _Range {
@@ -19384,9 +19473,9 @@ var require_range = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/satisfies.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/satisfies.js
 var require_satisfies = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/semver/functions/satisfies.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/semver/functions/satisfies.js"(exports2, module2) {
     "use strict";
     var Range = require_range();
     var satisfies = (version, range, options) => {
@@ -19401,9 +19490,9 @@ var require_satisfies = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/api.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/api.js
 var require_api3 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/common/api.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/common/api.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -19436,9 +19525,9 @@ var require_api3 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/node/main.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/node/main.js
 var require_main4 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/lib/node/main.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/lib/node/main.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -19965,17 +20054,17 @@ var require_main4 = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/node.js
+// ../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/node.js
 var require_node3 = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/node_modules/vscode-languageclient/node.js"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/node_modules/vscode-languageclient/node.js"(exports2, module2) {
     "use strict";
     module2.exports = require_main4();
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/servidor.js
+// ../obra31/alx270.X8w6/v/extension/out/servidor.js
 var require_servidor = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/servidor.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/servidor.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -20055,9 +20144,10 @@ var require_servidor = __commonJS({
       if (registro) {
         argumentos.push(`--log=${registro}`);
       }
+      const options = { env: { ...process.env, ...(0, aft_12.ambienteExtra)() } };
       const servidor = {
-        run: { command: binario, args: argumentos, transport: lib.TransportKind.stdio },
-        debug: { command: binario, args: argumentos, transport: lib.TransportKind.stdio }
+        run: { command: binario, args: argumentos, transport: lib.TransportKind.stdio, options },
+        debug: { command: binario, args: argumentos, transport: lib.TransportKind.stdio, options }
       };
       const opcoes = {
         documentSelector: [{ scheme: "file", language: "aft" }],
@@ -20101,176 +20191,9 @@ var require_servidor = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/executar.js
-var require_executar = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/executar.js"(exports2) {
-    "use strict";
-    var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
-      if (k2 === void 0) k2 = k;
-      var desc = Object.getOwnPropertyDescriptor(m, k);
-      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-        desc = { enumerable: true, get: function() {
-          return m[k];
-        } };
-      }
-      Object.defineProperty(o, k2, desc);
-    }) : (function(o, m, k, k2) {
-      if (k2 === void 0) k2 = k;
-      o[k2] = m[k];
-    }));
-    var __setModuleDefault2 = exports2 && exports2.__setModuleDefault || (Object.create ? (function(o, v) {
-      Object.defineProperty(o, "default", { enumerable: true, value: v });
-    }) : function(o, v) {
-      o["default"] = v;
-    });
-    var __importStar2 = exports2 && exports2.__importStar || /* @__PURE__ */ (function() {
-      var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function(o2) {
-          var ar = [];
-          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
-          return ar;
-        };
-        return ownKeys(o);
-      };
-      return function(mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) {
-          for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding2(result, mod, k[i]);
-        }
-        __setModuleDefault2(result, mod);
-        return result;
-      };
-    })();
-    Object.defineProperty(exports2, "__esModule", { value: true });
-    exports2.fecharTerminal = fecharTerminal;
-    exports2.rodarNoTerminal = rodarNoTerminal;
-    exports2.rodarMedindo = rodarMedindo;
-    exports2.obterCanal = obterCanal;
-    exports2.rodarEMostrarTempo = rodarEMostrarTempo;
-    exports2.formatarTempo = formatarTempo;
-    exports2.medirRepetido = medirRepetido;
-    var path = __importStar2(require("path"));
-    var vscode2 = __importStar2(require("vscode"));
-    var aft_12 = require_aft();
-    var terminal;
-    function obterTerminal() {
-      if (!terminal || terminal.exitStatus !== void 0) {
-        terminal = vscode2.window.createTerminal({
-          name: "Aft",
-          iconPath: new vscode2.ThemeIcon("flame")
-        });
-      }
-      return terminal;
-    }
-    function fecharTerminal() {
-      terminal?.dispose();
-      terminal = void 0;
-    }
-    async function garantirSalvo(documento) {
-      if (!documento.isDirty)
-        return true;
-      return documento.save();
-    }
-    async function rodarNoTerminal(documento, extras = []) {
-      const exe = await (0, aft_12.exigirExecutavel)();
-      if (!exe)
-        return;
-      if (!await garantirSalvo(documento))
-        return;
-      const t = obterTerminal();
-      t.show(true);
-      const cwd = (0, aft_12.projetoDe)(documento.uri.fsPath) ?? (0, aft_12.raizDe)(documento);
-      const arquivo = path.relative(cwd, documento.uri.fsPath) || documento.uri.fsPath;
-      const partes = [exe, ...extras, `"${arquivo}"`];
-      t.sendText(`cd "${cwd}"`, true);
-      t.sendText(partes.join(" "), true);
-    }
-    async function rodarMedindo(documento) {
-      const exe = await (0, aft_12.exigirExecutavel)();
-      if (!exe)
-        return null;
-      if (!await garantirSalvo(documento))
-        return null;
-      const cwd = (0, aft_12.projetoDe)(documento.uri.fsPath) ?? (0, aft_12.raizDe)(documento);
-      const inicio = Date.now();
-      const { saida, erro, codigo } = await (0, aft_12.rodar)(exe, ["run", documento.uri.fsPath], 12e4, cwd);
-      return { saida, erro, codigo, ms: Date.now() - inicio };
-    }
-    var canal;
-    function obterCanal() {
-      if (!canal)
-        canal = vscode2.window.createOutputChannel("Aft");
-      return canal;
-    }
-    async function rodarEMostrarTempo(documento) {
-      const saida = obterCanal();
-      saida.show(true);
-      const nome = path.basename(documento.uri.fsPath);
-      saida.appendLine("");
-      saida.appendLine(`\u2500\u2500\u2500 ${nome} \xB7 ${(/* @__PURE__ */ new Date()).toLocaleTimeString()} \u2500\u2500\u2500`);
-      const medida = await vscode2.window.withProgress({ location: vscode2.ProgressLocation.Window, title: `Rodando ${nome}\u2026` }, () => rodarMedindo(documento));
-      if (!medida)
-        return;
-      if (medida.saida.trim())
-        saida.appendLine(medida.saida.trimEnd());
-      if (medida.erro.trim())
-        saida.appendLine(medida.erro.trimEnd());
-      const tempo = formatarTempo(medida.ms);
-      saida.appendLine(medida.codigo === 0 ? `\u2713 terminou em ${tempo}  (inclui ~40ms de partida do interpretador)` : `\u2717 saiu com c\xF3digo ${medida.codigo} depois de ${tempo}`);
-      if (medida.codigo === 0) {
-        vscode2.window.setStatusBarMessage(`Aft: ${nome} em ${tempo}`, 6e3);
-      }
-    }
-    function formatarTempo(ms) {
-      if (ms < 1e3)
-        return `${ms} ms`;
-      if (ms < 6e4)
-        return `${(ms / 1e3).toFixed(2)} s`;
-      return `${Math.floor(ms / 6e4)} min ${(ms % 6e4 / 1e3).toFixed(0)} s`;
-    }
-    async function medirRepetido(documento) {
-      const resposta = await vscode2.window.showInputBox({
-        prompt: "Quantas execu\xE7\xF5es?",
-        value: "10",
-        validateInput: (v) => /^\d+$/.test(v) && +v > 0 && +v <= 500 ? null : "um n\xFAmero entre 1 e 500"
-      });
-      if (!resposta)
-        return;
-      const vezes = parseInt(resposta, 10);
-      const saida = obterCanal();
-      saida.show(true);
-      saida.appendLine("");
-      saida.appendLine(`\u2500\u2500\u2500 ${path.basename(documento.uri.fsPath)} \xD7 ${vezes} \u2500\u2500\u2500`);
-      const tempos = [];
-      await vscode2.window.withProgress({ location: vscode2.ProgressLocation.Notification, title: "Medindo\u2026", cancellable: true }, async (progresso, cancelar) => {
-        for (let i = 0; i < vezes; i++) {
-          if (cancelar.isCancellationRequested)
-            break;
-          const m = await rodarMedindo(documento);
-          if (!m)
-            break;
-          tempos.push(m.ms);
-          progresso.report({ increment: 100 / vezes, message: `${i + 1}/${vezes}` });
-        }
-      });
-      if (!tempos.length)
-        return;
-      tempos.sort((a, b) => a - b);
-      const soma = tempos.reduce((a, b) => a + b, 0);
-      saida.appendLine(`  execu\xE7\xF5es  ${tempos.length}`);
-      saida.appendLine(`  m\xE9dia      ${formatarTempo(Math.round(soma / tempos.length))}`);
-      saida.appendLine(`  mediana    ${formatarTempo(tempos[Math.floor(tempos.length / 2)])}`);
-      saida.appendLine(`  m\xEDnimo     ${formatarTempo(tempos[0])}`);
-      saida.appendLine(`  m\xE1ximo     ${formatarTempo(tempos[tempos.length - 1])}`);
-      saida.appendLine(`  p95        ${formatarTempo(tempos[Math.min(tempos.length - 1, Math.floor(tempos.length * 0.95))])}`);
-    }
-  }
-});
-
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/tarefas.js
+// ../obra31/alx270.X8w6/v/extension/out/tarefas.js
 var require_tarefas = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/tarefas.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/tarefas.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -20371,6 +20294,8 @@ var require_tarefas = __commonJS({
       return tarefa;
     }
     async function executar(nome, args, cwd = raizDoTrabalho()) {
+      if (!(0, aft_12.confiavel)())
+        return;
       const exe = await (0, aft_12.exigirExecutavel)();
       if (!exe)
         return;
@@ -20434,9 +20359,155 @@ var require_tarefas = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/comandos.js
+// ../obra31/alx270.X8w6/v/extension/out/executar.js
+var require_executar = __commonJS({
+  "../obra31/alx270.X8w6/v/extension/out/executar.js"(exports2) {
+    "use strict";
+    var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault2 = exports2 && exports2.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar2 = exports2 && exports2.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) {
+          for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding2(result, mod, k[i]);
+        }
+        __setModuleDefault2(result, mod);
+        return result;
+      };
+    })();
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.rodarNoTerminal = rodarNoTerminal;
+    exports2.rodarMedindo = rodarMedindo;
+    exports2.obterCanal = obterCanal;
+    exports2.rodarEMostrarTempo = rodarEMostrarTempo;
+    exports2.formatarTempo = formatarTempo;
+    exports2.medirRepetido = medirRepetido;
+    var path = __importStar2(require("path"));
+    var vscode2 = __importStar2(require("vscode"));
+    var aft_12 = require_aft();
+    var tarefas_1 = require_tarefas();
+    async function garantirSalvo(documento) {
+      if (!documento.isDirty)
+        return true;
+      return documento.save();
+    }
+    async function rodarNoTerminal(documento, extras = []) {
+      if (!await garantirSalvo(documento))
+        return;
+      const cwd = (0, aft_12.projetoDe)(documento.uri.fsPath) ?? (0, aft_12.raizDe)(documento);
+      const arquivo = path.relative(cwd, documento.uri.fsPath) || documento.uri.fsPath;
+      await (0, tarefas_1.executar)(path.basename(arquivo), [...extras.length ? extras : ["run"], arquivo], cwd);
+    }
+    async function rodarMedindo(documento) {
+      const exe = await (0, aft_12.exigirExecutavel)();
+      if (!exe)
+        return null;
+      if (!await garantirSalvo(documento))
+        return null;
+      const cwd = (0, aft_12.projetoDe)(documento.uri.fsPath) ?? (0, aft_12.raizDe)(documento);
+      const inicio = Date.now();
+      const { saida, erro, codigo } = await (0, aft_12.rodar)(exe, ["run", documento.uri.fsPath], 12e4, cwd);
+      return { saida, erro, codigo, ms: Date.now() - inicio };
+    }
+    var canal;
+    function obterCanal() {
+      if (!canal)
+        canal = vscode2.window.createOutputChannel("Aft");
+      return canal;
+    }
+    async function rodarEMostrarTempo(documento) {
+      const saida = obterCanal();
+      saida.show(true);
+      const nome = path.basename(documento.uri.fsPath);
+      saida.appendLine("");
+      saida.appendLine(`\u2500\u2500\u2500 ${nome} \xB7 ${(/* @__PURE__ */ new Date()).toLocaleTimeString()} \u2500\u2500\u2500`);
+      const medida = await vscode2.window.withProgress({ location: vscode2.ProgressLocation.Window, title: `Rodando ${nome}\u2026` }, () => rodarMedindo(documento));
+      if (!medida)
+        return;
+      if (medida.saida.trim())
+        saida.appendLine(medida.saida.trimEnd());
+      if (medida.erro.trim())
+        saida.appendLine(medida.erro.trimEnd());
+      const tempo = formatarTempo(medida.ms);
+      saida.appendLine(medida.codigo === 0 ? `\u2713 terminou em ${tempo}  (inclui ~40ms de partida do interpretador)` : `\u2717 saiu com c\xF3digo ${medida.codigo} depois de ${tempo}`);
+      if (medida.codigo === 0) {
+        vscode2.window.setStatusBarMessage(`Aft: ${nome} em ${tempo}`, 6e3);
+      }
+    }
+    function formatarTempo(ms) {
+      if (ms < 1e3)
+        return `${ms} ms`;
+      if (ms < 6e4)
+        return `${(ms / 1e3).toFixed(2)} s`;
+      return `${Math.floor(ms / 6e4)} min ${(ms % 6e4 / 1e3).toFixed(0)} s`;
+    }
+    async function medirRepetido(documento) {
+      const resposta = await vscode2.window.showInputBox({
+        prompt: "Quantas execu\xE7\xF5es?",
+        value: "10",
+        validateInput: (v) => /^\d+$/.test(v) && +v > 0 && +v <= 500 ? null : "um n\xFAmero entre 1 e 500"
+      });
+      if (!resposta)
+        return;
+      const vezes = parseInt(resposta, 10);
+      const saida = obterCanal();
+      saida.show(true);
+      saida.appendLine("");
+      saida.appendLine(`\u2500\u2500\u2500 ${path.basename(documento.uri.fsPath)} \xD7 ${vezes} \u2500\u2500\u2500`);
+      const tempos = [];
+      await vscode2.window.withProgress({ location: vscode2.ProgressLocation.Notification, title: "Medindo\u2026", cancellable: true }, async (progresso, cancelar) => {
+        for (let i = 0; i < vezes; i++) {
+          if (cancelar.isCancellationRequested)
+            break;
+          const m = await rodarMedindo(documento);
+          if (!m)
+            break;
+          tempos.push(m.ms);
+          progresso.report({ increment: 100 / vezes, message: `${i + 1}/${vezes}` });
+        }
+      });
+      if (!tempos.length)
+        return;
+      tempos.sort((a, b) => a - b);
+      const soma = tempos.reduce((a, b) => a + b, 0);
+      saida.appendLine(`  execu\xE7\xF5es  ${tempos.length}`);
+      saida.appendLine(`  m\xE9dia      ${formatarTempo(Math.round(soma / tempos.length))}`);
+      saida.appendLine(`  mediana    ${formatarTempo(tempos[Math.floor(tempos.length / 2)])}`);
+      saida.appendLine(`  m\xEDnimo     ${formatarTempo(tempos[0])}`);
+      saida.appendLine(`  m\xE1ximo     ${formatarTempo(tempos[tempos.length - 1])}`);
+      saida.appendLine(`  p95        ${formatarTempo(tempos[Math.min(tempos.length - 1, Math.floor(tempos.length * 0.95))])}`);
+    }
+  }
+});
+
+// ../obra31/alx270.X8w6/v/extension/out/comandos.js
 var require_comandos = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/comandos.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/comandos.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -20519,8 +20590,8 @@ var require_comandos = __commonJS({
       await vscode2.window.withProgress({ location: vscode2.ProgressLocation.Window, title: `Aft: ${titulo}` }, async () => {
         const r = await (0, aft_12.rodar)(binario, args, 3e4, cwd);
         const texto = ajustar((r.saida || r.erro || "(sem sa\xEDda)").replace(/\x1b\[[0-9;]*m/g, "").trimEnd());
-        if (/n[aã]o [eé] um comando do Aft/i.test(texto)) {
-          const atualizar = await vscode2.window.showWarningMessage(`O Aft instalado ainda n\xE3o tem '${args[0]}'.`, "Atualizar");
+        if (/n[aã]o [eé] um comando d[oa] Aft/i.test(texto)) {
+          const atualizar = await vscode2.window.showWarningMessage(`A Aft instalada ainda n\xE3o tem '${args[0]}'.`, "Atualizar");
           if (atualizar)
             await (0, tarefas_1.executar)("atualizar", ["atualizar"]);
           return;
@@ -20577,7 +20648,7 @@ var require_comandos = __commonJS({
     }
     async function porQue() {
       const escolha = await vscode2.window.showInputBox({
-        prompt: "Por que isto \xE9 assim, no Aft?",
+        prompt: "Por que isto \xE9 assim, na Aft?",
         placeHolder: "yield, ~/, monitor, given\u2026"
       });
       if (!escolha)
@@ -20665,23 +20736,23 @@ var require_comandos = __commonJS({
       await mostrar(["search", termo], `pacotes: ${termo}`);
     }
     async function listarPacotes() {
-      const raiz = vscode2.workspace.workspaceFolders?.[0].uri.fsPath;
+      const raiz = vscode2.workspace.workspaceFolders?.[0]?.uri.fsPath;
       await mostrar(["list"], "pacotes instalados", "plaintext", raiz);
     }
     async function pacotesDesatualizados() {
-      const raiz = vscode2.workspace.workspaceFolders?.[0].uri.fsPath;
+      const raiz = vscode2.workspace.workspaceFolders?.[0]?.uri.fsPath;
       await mostrar(["outdated"], "pacotes desatualizados", "plaintext", raiz);
     }
     async function arvoreDeDependencias() {
-      const raiz = vscode2.workspace.workspaceFolders?.[0].uri.fsPath;
+      const raiz = vscode2.workspace.workspaceFolders?.[0]?.uri.fsPath;
       await mostrar(["tree"], "\xE1rvore de depend\xEAncias", "plaintext", raiz);
     }
     async function infoDoProjeto() {
-      const raiz = vscode2.workspace.workspaceFolders?.[0].uri.fsPath;
+      const raiz = vscode2.workspace.workspaceFolders?.[0]?.uri.fsPath;
       await mostrar(["info"], "o manifesto", "plaintext", raiz);
     }
     async function limpar() {
-      const raiz = vscode2.workspace.workspaceFolders?.[0].uri.fsPath;
+      const raiz = vscode2.workspace.workspaceFolders?.[0]?.uri.fsPath;
       const escolha = await vscode2.window.showWarningMessage("Apagar caches e artefatos de build?", { modal: true }, "Apagar");
       if (escolha !== "Apagar")
         return;
@@ -20773,7 +20844,7 @@ var require_comandos = __commonJS({
       {
         rotulo: "Vercel",
         sub: "vercel",
-        detalhe: "o site do Kiln sem servidor (1.2.0)"
+        detalhe: "o site do Kiln sem servidor"
       },
       {
         rotulo: "CI (GitHub Actions)",
@@ -20848,9 +20919,9 @@ var require_comandos = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/converter.js
+// ../obra31/alx270.X8w6/v/extension/out/converter.js
 var require_converter = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/converter.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/converter.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -20897,6 +20968,7 @@ var require_converter = __commonJS({
     var path = __importStar2(require("path"));
     var vscode2 = __importStar2(require("vscode"));
     var aft_12 = require_aft();
+    var tarefas_1 = require_tarefas();
     var CONVERSIVEIS = /* @__PURE__ */ new Set([
       ".py",
       ".js",
@@ -21019,9 +21091,6 @@ var require_converter = __commonJS({
       }
     }
     async function converterPasta() {
-      const exe = await (0, aft_12.exigirExecutavel)();
-      if (!exe)
-        return;
       const escolhida = await vscode2.window.showOpenDialog({
         canSelectFiles: false,
         canSelectFolders: true,
@@ -21029,19 +21098,15 @@ var require_converter = __commonJS({
       });
       if (!escolhida?.length)
         return;
-      const terminal = vscode2.window.createTerminal({
-        name: "Aft \u2014 converter",
-        iconPath: new vscode2.ThemeIcon("arrow-swap")
-      });
-      terminal.show(true);
-      terminal.sendText(`"${exe}" converter "${escolhida[0].fsPath}"`, true);
+      const pasta = escolhida[0].fsPath;
+      await (0, tarefas_1.executar)(`converter ${path.basename(pasta)}`, ["converter", pasta], pasta);
     }
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/kiln.js
+// ../obra31/alx270.X8w6/v/extension/out/kiln.js
 var require_kiln = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/kiln.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/kiln.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -21082,12 +21147,14 @@ var require_kiln = __commonJS({
     })();
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.prepararIndicador = prepararIndicador;
+    exports2.portaDoCodigo = portaDoCodigo;
     exports2.servidorIniciar = servidorIniciar;
     exports2.servidorParar = servidorParar;
     exports2.servidorReiniciar = servidorReiniciar;
     exports2.servidorAbrirNavegador = servidorAbrirNavegador;
     exports2.pararTudo = pararTudo;
     var fs = __importStar2(require("fs"));
+    var net = __importStar2(require("net"));
     var path = __importStar2(require("path"));
     var vscode2 = __importStar2(require("vscode"));
     var aft_12 = require_aft();
@@ -21105,7 +21172,16 @@ var require_kiln = __commonJS({
     function prepararIndicador(contexto) {
       indicador = vscode2.window.createStatusBarItem(vscode2.StatusBarAlignment.Left, 96);
       indicador.command = "aft.servidorParar";
-      contexto.subscriptions.push(indicador);
+      contexto.subscriptions.push(
+        indicador,
+        // Fechar o terminal na lixeira também é parar o servidor.
+        vscode2.window.onDidCloseTerminal((t) => {
+          for (const [raiz, s] of emPe)
+            if (s.terminal === t)
+              emPe.delete(raiz);
+          atualizarIndicador();
+        })
+      );
       atualizarIndicador();
     }
     function atualizarIndicador() {
@@ -21139,7 +21215,7 @@ var require_kiln = __commonJS({
       const aberto = vscode2.window.activeTextEditor?.document;
       if (aberto?.languageId === "aft" && !aberto.isUntitled) {
         const texto = aberto.getText();
-        if (/\bignite\b|\bV\.rodar\b|\bVitrine\.rodar\b/.test(texto)) {
+        if (/^\s*ignite\b|\.(?:start|listen|rodar|subir|servir)\(/m.test(texto)) {
           return aberto.uri.fsPath;
         }
       }
@@ -21161,6 +21237,43 @@ var require_kiln = __commonJS({
         return false;
       }
     }
+    function portaDoCodigo(texto) {
+      const limpo = texto.replace(/\/\/.*$/gm, "");
+      const m = /^\s*ignite\b.*\bon\s+(\d{2,5})\b/m.exec(limpo) ?? /\bporta?\s*:=\s*(\d{2,5})\b/.exec(limpo) ?? /\bport[a]?\s*:=.*\botherwise\s+(\d{2,5})\b/.exec(limpo) ?? /\bserver\s+\w+\s+on\s+(\d{2,5})\b/.exec(limpo);
+      return m ? Number(m[1]) : void 0;
+    }
+    function portaDe(arquivo) {
+      const pasta = path.dirname(arquivo);
+      const vizinhos = [arquivo, ...["app.aft", "servidor.aft", "server.aft"].map((n) => path.join(pasta, n))];
+      for (const f of vizinhos) {
+        try {
+          const p = portaDoCodigo(fs.readFileSync(f, "utf8"));
+          if (p)
+            return p;
+        } catch {
+        }
+      }
+      return void 0;
+    }
+    async function esperarPorta(porta, host, vivo) {
+      const fim = Date.now() + 2e4;
+      while (Date.now() < fim && vivo()) {
+        const abriu = await new Promise((r) => {
+          const s = net.connect({ port: porta, host, timeout: 800 });
+          const sair = (v) => {
+            s.destroy();
+            r(v);
+          };
+          s.once("connect", () => sair(true));
+          s.once("error", () => sair(false));
+          s.once("timeout", () => sair(false));
+        });
+        if (abriu)
+          return true;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      return false;
+    }
     function configuracao() {
       const config = vscode2.workspace.getConfiguration("aft");
       return {
@@ -21170,6 +21283,8 @@ var require_kiln = __commonJS({
       };
     }
     async function servidorIniciar() {
+      if (!(0, aft_12.confiavel)())
+        return;
       const exe = await (0, aft_12.exigirExecutavel)();
       if (!exe)
         return;
@@ -21191,21 +21306,29 @@ var require_kiln = __commonJS({
       }
       if (documento?.isDirty)
         await documento.save();
-      const { porta, host, abrirNavegador } = configuracao();
+      const { porta: portaPadrao, host, abrirNavegador } = configuracao();
       const vitrine = ehVitrine(arquivo);
+      const porta = vitrine ? portaPadrao : portaDe(arquivo) ?? portaPadrao;
       const relativo = path.relative(raiz, arquivo) || arquivo;
       const terminal = vscode2.window.createTerminal({
         name: `Aft \u2014 servidor (${path.basename(arquivo)})`,
-        iconPath: new vscode2.ThemeIcon("radio-tower")
+        iconPath: new vscode2.ThemeIcon("radio-tower"),
+        // O processo direto, sem shell no meio: o nome da pasta não é comando.
+        shellPath: exe,
+        shellArgs: vitrine ? ["vitrine", "run", relativo, `--porta=${porta}`, `--host=${host}`] : ["run", relativo],
+        cwd: raiz,
+        env: (0, aft_12.ambienteExtra)()
       });
       terminal.show(true);
-      terminal.sendText(`cd "${raiz}"`, true);
-      terminal.sendText(vitrine ? `"${exe}" vitrine run "${relativo}" --porta=${porta} --host=${host}` : `"${exe}" run "${relativo}"`, true);
       emPe.set(raiz, { terminal, arquivo, porta, vitrine });
       atualizarIndicador();
       if (abrirNavegador) {
-        await new Promise((r) => setTimeout(r, 1200));
-        await vscode2.env.openExternal(vscode2.Uri.parse(`http://${host === "0.0.0.0" ? "localhost" : host}:${porta}`));
+        const alvo = host === "0.0.0.0" ? "127.0.0.1" : host;
+        if (await esperarPorta(porta, alvo, () => emPe.get(raiz)?.terminal === terminal)) {
+          await vscode2.env.openExternal(vscode2.Uri.parse(`http://${alvo}:${porta}`));
+        } else if (emPe.get(raiz)?.terminal === terminal) {
+          vscode2.window.showWarningMessage(`O servidor n\xE3o atendeu na porta ${porta}. A mensagem est\xE1 no terminal.`);
+        }
       }
     }
     async function servidorParar(raizPedida) {
@@ -21242,9 +21365,9 @@ var require_kiln = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/barra.js
+// ../obra31/alx270.X8w6/v/extension/out/barra.js
 var require_barra = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/barra.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/barra.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -21573,9 +21696,9 @@ ${achada.porque}`);
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/testes.js
+// ../obra31/alx270.X8w6/v/extension/out/testes.js
 var require_testes = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/testes.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/testes.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -21617,11 +21740,15 @@ var require_testes = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.registrar = registrar;
     exports2.ehArquivoDeTeste = ehArquivoDeTeste;
+    exports2.lerJunit = lerJunit;
+    var fs = __importStar2(require("fs"));
+    var os = __importStar2(require("os"));
     var path = __importStar2(require("path"));
     var vscode2 = __importStar2(require("vscode"));
     var aft_12 = require_aft();
     var CRUCIBLE = /^\s*crucible\s+"([^"]+)"\s*:/;
     var TRIAL = /^\s*trial\s+"([^"]+)"/;
+    var ACAO = /^(?:async\s+)?action\s+(test_\w+)\s*\(/;
     function registrar(contexto, aoTerminar) {
       const painel = vscode2.tests.createTestController("aft", "Aft");
       contexto.subscriptions.push(painel);
@@ -21676,6 +21803,13 @@ var require_testes = __commonJS({
           arquivo.children.add(suite);
           continue;
         }
+        const daAcao = linhas[i].match(ACAO);
+        if (daAcao) {
+          const item = painel.createTestItem(`${uri.toString()}::${daAcao[1]}`, daAcao[1], uri);
+          item.range = new vscode2.Range(i, 0, i, linhas[i].length);
+          arquivo.children.add(item);
+          continue;
+        }
         const doTrial = linhas[i].match(TRIAL);
         if (doTrial) {
           const item = painel.createTestItem(`${uri.toString()}::${suite?.label ?? ""}::${doTrial[1]}`, doTrial[1], uri);
@@ -21712,6 +21846,8 @@ var require_testes = __commonJS({
       }
       let passaram = 0;
       let total = 0;
+      const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "aft-testes-"));
+      const relatorio = path.join(pasta, "r.xml");
       for (const [arquivo, itens] of porArquivo) {
         if (cancelar.isCancellationRequested)
           break;
@@ -21721,8 +21857,9 @@ var require_testes = __commonJS({
         const comeco = Date.now();
         let saida = "";
         let codigo = 0;
+        fs.rmSync(relatorio, { force: true });
         try {
-          const r = await (0, aft_12.rodar)(executavelAft, ["test", arquivo, "-v"], 12e4, raiz);
+          const r = await (0, aft_12.rodar)(executavelAft, ["test", arquivo, "-v", `--junit=${relatorio}`], 12e4, raiz);
           saida = (r.saida || "") + (r.erro || "");
           codigo = r.codigo;
         } catch (erro) {
@@ -21731,25 +21868,25 @@ var require_testes = __commonJS({
         }
         const gasto = Date.now() - comeco;
         corrida.appendOutput(saida.replace(/\n/g, "\r\n"));
-        const falhos = nomesQueFalharam(saida);
+        const casos = lerJunit(relatorio);
         for (const item of itens) {
           total++;
-          if (codigo === 0 || !falhos.has(item.label)) {
-            if (codigo !== 0 && falhos.size === 0) {
-              corrida.failed(item, new vscode2.TestMessage(primeiraLinhaDeErro(saida)), gasto / itens.length);
-              continue;
-            }
+          const suite = item.parent && item.parent.parent ? item.parent.label : "";
+          const caso = casos.get(suite ? `${suite} > ${item.label}` : item.label) ?? casos.get(item.label);
+          if (caso && caso.falha === null) {
             passaram++;
-            corrida.passed(item, gasto / itens.length);
-          } else {
-            const mensagem = new vscode2.TestMessage(falhos.get(item.label) || "falhou");
-            if (item.uri && item.range) {
-              mensagem.location = new vscode2.Location(item.uri, item.range);
-            }
-            corrida.failed(item, mensagem, gasto / itens.length);
+            corrida.passed(item, caso.ms);
+            continue;
           }
+          const mensagem = new vscode2.TestMessage(caso?.falha || primeiraLinhaDeErro(saida));
+          const linha = /:(\d+)\s*$/m.exec(caso?.falha ?? "");
+          if (item.uri && (linha || item.range)) {
+            mensagem.location = new vscode2.Location(item.uri, linha ? new vscode2.Position(Math.max(0, Number(linha[1]) - 1), 0) : item.range);
+          }
+          corrida.failed(item, mensagem, caso?.ms ?? gasto / itens.length);
         }
       }
+      fs.rmSync(pasta, { recursive: true, force: true });
       corrida.end();
       aoTerminar?.(passaram, total);
     }
@@ -21760,18 +21897,25 @@ var require_testes = __commonJS({
       }
       item.children.forEach((f) => juntar(f, saida));
     }
-    function nomesQueFalharam(saida) {
-      const mapa = /* @__PURE__ */ new Map();
-      const linhas = saida.split("\n");
-      for (let i = 0; i < linhas.length; i++) {
-        const casou = linhas[i].match(/[✗x]\s+(.+?)\s*$/);
-        if (!casou)
-          continue;
-        const nome = casou[1].replace(/\s*\([^)]*\)\s*$/, "").trim();
-        const motivo = linhas.slice(i + 1, i + 6).filter((l) => l.trim() && !/^[✓✗]/.test(l.trim())).join("\n").trim();
-        mapa.set(nome, motivo || linhas[i].trim());
+    function lerJunit(arquivo) {
+      const casos = /* @__PURE__ */ new Map();
+      let xml;
+      try {
+        xml = fs.readFileSync(arquivo, "utf8");
+      } catch {
+        return casos;
       }
-      return mapa;
+      const limpo = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#10;/g, "\n").replace(/&amp;/g, "&");
+      for (const m of xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+        const nome = /\bname="([^"]*)"/.exec(m[1])?.[1] ?? "";
+        const tempo = Number(/\btime="([^"]*)"/.exec(m[1])?.[1] ?? 0);
+        const falha = /<(?:failure|error)\b[^>]*>([\s\S]*?)<\/(?:failure|error)>/.exec(m[2] ?? "");
+        casos.set(limpo(nome), {
+          falha: falha ? limpo(falha[1]).trim() || "falhou" : null,
+          ms: tempo * 1e3
+        });
+      }
+      return casos;
     }
     function primeiraLinhaDeErro(saida) {
       const linha = saida.split("\n").find((l) => /erro|error|Traceback/i.test(l));
@@ -21780,9 +21924,9 @@ var require_testes = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/aprender.js
+// ../obra31/alx270.X8w6/v/extension/out/aprender.js
 var require_aprender = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/aprender.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/aprender.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -21920,7 +22064,7 @@ ${exemplo}
         { label: "$(color-mode) Aft Claro", tema: "Aft Claro" },
         { label: "$(color-mode) Aft Meia-noite", tema: "Aft Meia-noite" }
       ], {
-        title: "Tema de cores do Aft",
+        title: "Tema de cores da Aft",
         placeHolder: "cada fam\xEDlia de palavra tem a cor dela nos tr\xEAs"
       });
       if (!escolha)
@@ -21952,9 +22096,9 @@ ${exemplo}
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/avancado.js
+// ../obra31/alx270.X8w6/v/extension/out/avancado.js
 var require_avancado = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/avancado.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/avancado.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -22207,7 +22351,7 @@ ${trecho}
           if (nome)
             await (0, tarefas_1.executar)("telegram", ["telegram", "new", nome], raiz);
         } },
-        t("Conversar aqui", "simula no terminal, sem token (1.2.0)", ["simular"]),
+        t("Conversar aqui", "simula no terminal, sem token", ["simular"]),
         t("Rodar", "long polling; l\xEA TELEGRAM_TOKEN do ambiente", ["run"]),
         t("Por que n\xE3o responde?", "pergunta ao pr\xF3prio Telegram", ["doctor"]),
         { label: "Registrar o webhook\u2026", description: "o endere\xE7o p\xFAblico do bot", fazer: async () => {
@@ -22232,12 +22376,12 @@ ${trecho}
           fazer: () => (0, tarefas_1.executar)("atualizar", ["atualizar"], raiz)
         },
         { label: "Instalar outra ao lado\u2026", description: "n\xE3o mexe na atual", fazer: async () => {
-          const n = await perguntar("Qual vers\xE3o? Vazio pega a mais nova", "1.2.0", /^$|^\d+\.\d+(\.\d+)?$/, "algo como 1.2.0");
+          const n = await perguntar("Qual vers\xE3o? Vazio pega a mais nova", "2.7.0", /^$|^\d+\.\d+(\.\d+)?$/, "algo como 2.7.0");
           if (n !== void 0)
             await (0, tarefas_1.executar)("upgrade", n ? ["upgrade", n] : ["upgrade"], raiz);
         } },
         { label: "Fixar neste projeto\u2026", description: "grava no aft.toml", fazer: async () => {
-          const n = await perguntar("Vers\xE3o que este projeto exige", "1.2.0", VERSAO, "algo como 1.2.0");
+          const n = await perguntar("Vers\xE3o que este projeto exige", "2.7.0", VERSAO, "algo como 2.7.0");
           if (n)
             await (0, tarefas_1.executar)("use", ["use", n], raiz);
         } }
@@ -22268,8 +22412,8 @@ ${trecho}
             await (0, tarefas_1.executar)("publish", ["publish", "--remoto", "--github"], raiz);
           }
         } },
-        { label: "Retirar uma vers\xE3o\u2026", description: "continua valendo para quem j\xE1 fixou (1.2.0)", fazer: async () => {
-          const alvo = await perguntar("Pacote e vers\xE3o", "tabela@1.2.0", /^[a-z][\w-]*@\d+\.\d+\.\d+$/, "no formato pacote@1.2.0");
+        { label: "Retirar uma vers\xE3o\u2026", description: "continua valendo para quem j\xE1 fixou", fazer: async () => {
+          const alvo = await perguntar("Pacote e vers\xE3o", "tabela@1.0.0", /^[a-z][\w-]*@\d+\.\d+\.\d+$/, "no formato pacote@1.0.0");
           if (!alvo)
             return;
           const motivo = await perguntar("Motivo, mostrado a quem usa", "perde linha com aspas", /\S{3,}/, "escreva o motivo");
@@ -22300,23 +22444,31 @@ ${trecho}
         description,
         fazer: () => vscode2.commands.executeCommand(comando)
       });
-      await escolher("Novidades da 1.2.0", [
-        c("Adotar um m\xF3dulo\u2026", "procure pelo que ele faz", "aft.adotarModulo"),
-        c("Rodar a sele\xE7\xE3o", "s\xF3 o trecho, com os adopt do arquivo", "aft.rodarSelecao"),
+      await escolher("Novidades da 2.7.0", [
+        {
+          label: "Intelig\xEAncia artificial em Aft",
+          description: "redes neurais, modelos de linguagem e agentes",
+          fazer: () => vscode2.env.openExternal(vscode2.Uri.parse("https://aft-lang.com.br/docs/ia"))
+        },
+        {
+          label: "A documenta\xE7\xE3o dentro do seu agente",
+          description: "o endere\xE7o MCP aberto, s\xF3 de leitura",
+          fazer: () => vscode2.env.openExternal(vscode2.Uri.parse("https://aft-lang.com.br/docs/ia/mcp"))
+        },
+        c("O manual, sem sair do editor\u2026", "por assunto ou por m\xF3dulo", "aft.guia"),
+        c("Exerc\xEDcios\u2026", "abre um pronto para resolver", "aft.exercicios"),
+        c("Praticar no navegador", "a IDE da Aft, sem instalar nada", "aft.abrirIde"),
+        c("Ensinar a Aft ao agente de IA", "escreve a skill e o AGENTS.md no projeto", "aft.ensinarAgente"),
         c("Seguran\xE7a do projeto", "segredos e padr\xF5es arriscados", "aft.segurancaProjeto"),
-        c("Esta mudan\xE7a quebra quem usa?", "compara com o \xFAltimo commit", "aft.mudancaQuebra"),
-        c("Testes do projeto\u2026", "paralelo, falhas, lentos, cobertura", "aft.testarProjeto"),
-        c("M\xE9tricas de objetos", "cheiros de SOLID", "aft.oop"),
-        c("Bot de Telegram\u2026", "criar, simular, rodar", "aft.telegram"),
-        c("Como se escreve?", "a gram\xE1tica, com exemplos", "aft.gramatica")
+        c("Testes do projeto\u2026", "paralelo, falhas, lentos, cobertura", "aft.testarProjeto")
       ]);
     }
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/modulos.json
+// ../obra31/alx270.X8w6/v/extension/modulos.json
 var require_modulos = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/modulos.json"(exports2, module2) {
+  "../obra31/alx270.X8w6/v/extension/modulos.json"(exports2, module2) {
     module2.exports = [
       {
         nome: "Arcane.API",
@@ -22327,6 +22479,11 @@ var require_modulos = __commonJS({
         nome: "Arcane.Abi",
         apelido: "Abi",
         resumo: "A superficie de um modulo e o CONTRATO dele, e quebra-la e o mesmo problema que quebrar uma ABI \u2014 com outro nome e o mesmo sintoma: nao e erro de quem publicou, e erro de quem consome, depois. Compara duas versoes e diz o que quebrou (simbolo removido, aridade incompativel, parametro renomeado, tipo trocado, campo novo obrigatorio) e qual bump de semver a mudanca EXIGE. Mais o mapa de simbolos: de onde vem cada nome, o analogo do mapa que um ligador escreve."
+      },
+      {
+        nome: "Arcane.Agentes",
+        apelido: "Agentes",
+        resumo: "Agentes de IA: conversar com um modelo, ferramentas com licen\xE7a, mem\xF3ria, busca em documentos, equipe, avalia\xE7\xE3o e MCP."
       },
       {
         nome: "Arcane.Algoritmos",
@@ -22481,7 +22638,7 @@ var require_modulos = __commonJS({
       {
         nome: "Arcane.Ecossistema",
         apelido: "Ecossistema",
-        resumo: "O inventario da implementacao, CONFERIDO contra ela. Cada componente do desenho do ecossistema aponta arquivos de verdade e carrega um de tres estados: 'existe', 'equivale' (ha outra peca que responde a mesma pergunta, nomeada) ou 'nao-existe' (com o porque escrito). 'conferir()' cobra as duas direcoes \u2014 todo caminho citado existe no disco, e todo modulo do nucleo aparece em algum componente \u2014, e e isso que impede o mapa de mentir quando uma peca muda de nome. 'o_que_nao_existe()' e a resposta honesta a 'o Aft tem backend LLVM?'."
+        resumo: "O inventario da implementacao, CONFERIDO contra ela. Cada componente do desenho do ecossistema aponta arquivos de verdade e carrega um de tres estados: 'existe', 'equivale' (ha outra peca que responde a mesma pergunta, nomeada) ou 'nao-existe' (com o porque escrito). 'conferir()' cobra as duas direcoes \u2014 todo caminho citado existe no disco, e todo modulo do nucleo aparece em algum componente \u2014, e e isso que impede o mapa de mentir quando uma peca muda de nome. 'o_que_nao_existe()' e a resposta honesta a 'a Aft tem backend LLVM?'."
       },
       {
         nome: "Arcane.Email",
@@ -22589,6 +22746,11 @@ var require_modulos = __commonJS({
         resumo: "Aplica\xE7\xE3o de mesa nativa com zero depend\xEAncia: o Tk vem na biblioteca padr\xE3o. A \xE1rvore \xE9 separada do desenho, como na Vitrine \u2014 e por isso uma tela se testa sem display nenhum."
       },
       {
+        nome: "Arcane.LLM",
+        apelido: "LLM",
+        resumo: "Modelo de linguagem do zero: separar o texto em fichas (BPE), montar o transformador, treinar, ajustar com LoRA, gerar e salvar em safetensors."
+      },
+      {
         nome: "Arcane.Laco",
         apelido: "Laco",
         resumo: "O laco de eventos, o escalonador e as fibras: UMA thread dormindo no seletor do sistema (epoll, kqueue ou select) em vez de uma thread por conexao. Fila de prazos com 'apos' e 'a_cada', fila de prontas com teto opcional (contrapressao), executor para o trabalho que bloqueia, cancelamento, e fibras de verdade \u2014 um 'stream action' suspenso em cada 'emit'."
@@ -22632,6 +22794,11 @@ var require_modulos = __commonJS({
         nome: "Arcane.Meta",
         apelido: "Meta",
         resumo: "Metadados de decorador: ler @Nome em tempo de execu\xE7\xE3o."
+      },
+      {
+        nome: "Arcane.Neural",
+        apelido: "Neural",
+        resumo: "Redes neurais com retropropaga\xE7\xE3o: matrizes que calculam o pr\xF3prio gradiente, camadas, perdas, Adam e SGD."
       },
       {
         nome: "Arcane.OS",
@@ -22832,9 +22999,9 @@ var require_modulos = __commonJS({
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/completar.js
+// ../obra31/alx270.X8w6/v/extension/out/completar.js
 var require_completar = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/completar.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/completar.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -23043,9 +23210,9 @@ ${frase}`);
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/seguranca.js
+// ../obra31/alx270.X8w6/v/extension/out/seguranca.js
 var require_seguranca = __commonJS({
-  "../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/seguranca.js"(exports2) {
+  "../obra31/alx270.X8w6/v/extension/out/seguranca.js"(exports2) {
     "use strict";
     var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -23178,7 +23345,216 @@ ${a.dica}`, a.gravidade === "alto" ? vscode2.DiagnosticSeverity.Warning : vscode
   }
 });
 
-// ../../../../Volumes/obraseo/aft-batuta/editor/vscode/out/extension.js
+// ../obra31/alx270.X8w6/v/extension/out/estudar.js
+var require_estudar = __commonJS({
+  "../obra31/alx270.X8w6/v/extension/out/estudar.js"(exports2) {
+    "use strict";
+    var __createBinding2 = exports2 && exports2.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault2 = exports2 && exports2.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar2 = exports2 && exports2.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) {
+          for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding2(result, mod, k[i]);
+        }
+        __setModuleDefault2(result, mod);
+        return result;
+      };
+    })();
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.LenteDeExercicio = void 0;
+    exports2.guia = guia;
+    exports2.exercicios = exercicios;
+    exports2.exercicioDe = exercicioDe;
+    exports2.conferirExercicio = conferirExercicio;
+    exports2.abrirIde = abrirIde;
+    exports2.ensinarAgente = ensinarAgente;
+    var path = __importStar2(require("path"));
+    var vscode2 = __importStar2(require("vscode"));
+    var aft_12 = require_aft();
+    var tarefas_1 = require_tarefas();
+    var IDE = "https://aft-lang.com.br/ide";
+    async function ler(args, cwd) {
+      const exe = await (0, aft_12.exigirExecutavel)();
+      if (!exe)
+        return null;
+      try {
+        const { saida, erro, codigo } = await (0, aft_12.rodar)(exe, args, 3e4, cwd, { NO_COLOR: "1" });
+        if (codigo === 0)
+          return saida;
+        const motivo = (erro || saida).split("\n").map((l) => l.trim()).find(Boolean);
+        const escolha = await vscode2.window.showWarningMessage(`Aft: ${motivo ?? "o comando falhou"}`, "Atualizar a linguagem");
+        if (escolha)
+          await vscode2.commands.executeCommand("aft.versoes");
+      } catch (e) {
+        vscode2.window.showErrorMessage(`Aft: ${e.message}`);
+      }
+      return null;
+    }
+    async function guia() {
+      const cru = await ler(["guia", "list", "--json"]);
+      if (cru === null)
+        return;
+      let topicos;
+      try {
+        topicos = JSON.parse(cru);
+      } catch {
+        return;
+      }
+      const itens = Object.entries(topicos).map(([nome, o]) => ({ label: nome, description: o, pedido: nome }));
+      itens.push({ label: "$(library) Um m\xF3dulo da biblioteca\u2026", description: "Arcane.IO, Kiln, Forge\u2026" });
+      const escolha = await vscode2.window.showQuickPick(itens, {
+        title: "O manual da Aft",
+        placeHolder: "Sobre o qu\xEA?",
+        matchOnDescription: true
+      });
+      if (!escolha)
+        return;
+      const pedido = escolha.pedido ?? await vscode2.window.showInputBox({
+        title: "Qual m\xF3dulo?",
+        placeHolder: "Arcane.IO",
+        validateInput: (v) => /^[A-Za-z][\w.]*$/.test(v.trim()) ? null : "o nome do m\xF3dulo"
+      });
+      if (!pedido)
+        return;
+      const texto = await ler(["guia", pedido.trim()]);
+      if (texto === null)
+        return;
+      const doc = await vscode2.workspace.openTextDocument({ content: texto, language: "markdown" });
+      await vscode2.window.showTextDocument(doc, { preview: true, viewColumn: vscode2.ViewColumn.Beside });
+      await vscode2.commands.executeCommand("markdown.showPreview", doc.uri).then(void 0, () => void 0);
+    }
+    async function exercicios() {
+      const raiz = (0, tarefas_1.exigirRaiz)();
+      if (!raiz)
+        return;
+      const cru = await ler(["praticar", "--json"], raiz);
+      if (cru === null)
+        return;
+      let lista;
+      try {
+        lista = JSON.parse(cru);
+      } catch {
+        return;
+      }
+      const itens = [];
+      let tema = "";
+      for (const e of lista) {
+        if (e.tema !== tema) {
+          tema = e.tema;
+          itens.push({ label: tema, kind: vscode2.QuickPickItemKind.Separator });
+        }
+        itens.push({
+          label: `${e.feito ? "$(pass-filled)" : "$(circle-large-outline)"} ${e.titulo}`,
+          description: e.nome.split("_")[0],
+          detail: e.enunciado,
+          e
+        });
+      }
+      const feitos = lista.filter((e) => e.feito).length;
+      const escolha = await vscode2.window.showQuickPick(itens, {
+        title: `Exerc\xEDcios: ${feitos} de ${lista.length} resolvidos`,
+        placeHolder: "Procure por assunto, n\xFAmero ou palavra do enunciado",
+        matchOnDescription: true,
+        matchOnDetail: true
+      });
+      if (!escolha?.e)
+        return;
+      const { nome } = escolha.e;
+      if (await ler(["praticar", nome], raiz) === null)
+        return;
+      const arquivo = vscode2.Uri.file(path.join(raiz, "praticar", `${nome}.aft`));
+      await vscode2.window.showTextDocument(arquivo);
+    }
+    function exercicioDe(documento) {
+      const m = /^(\d{3}_\w+)\.aft$/.exec(path.basename(documento.uri.fsPath));
+      return m && path.basename(path.dirname(documento.uri.fsPath)) === "praticar" ? m[1] : null;
+    }
+    async function conferirExercicio() {
+      const doc = vscode2.window.activeTextEditor?.document;
+      const nome = doc && exercicioDe(doc);
+      if (!doc || !nome) {
+        vscode2.window.showInformationMessage('Abra um exerc\xEDcio primeiro: "Aft: Exerc\xEDcios".');
+        return;
+      }
+      await doc.save();
+      const exe = await (0, aft_12.exigirExecutavel)();
+      if (!exe)
+        return;
+      const raiz = path.dirname(path.dirname(doc.uri.fsPath));
+      const { saida, erro, codigo } = await (0, aft_12.rodar)(exe, ["praticar", "--conferir", nome], 45e3, raiz, { NO_COLOR: "1" });
+      if (codigo === 0) {
+        const escolha2 = await vscode2.window.showInformationMessage("Certo! Exerc\xEDcio resolvido.", "Outro exerc\xEDcio");
+        if (escolha2)
+          await exercicios();
+        return;
+      }
+      const linhas = (saida + erro).split("\n").map((l) => l.trim());
+      const motivo = linhas.find((l) => /^(erro|error)\[/.test(l)) ?? linhas.find((l) => l && !l.startsWith("\u2717"));
+      const escolha = await vscode2.window.showWarningMessage(`Ainda n\xE3o. ${motivo ?? ""}`, "Ver uma resposta");
+      if (!escolha)
+        return;
+      const resposta = await ler(["praticar", "--resposta", nome], raiz);
+      if (resposta === null)
+        return;
+      const outro = await vscode2.workspace.openTextDocument({ content: resposta, language: "aft" });
+      await vscode2.window.showTextDocument(outro, { viewColumn: vscode2.ViewColumn.Beside, preview: true });
+    }
+    var LenteDeExercicio = class {
+      provideCodeLenses(documento) {
+        if (!exercicioDe(documento))
+          return [];
+        const topo = new vscode2.Range(0, 0, 0, 0);
+        return [
+          new vscode2.CodeLens(topo, { title: "$(check) Conferir", command: "aft.conferirExercicio" }),
+          new vscode2.CodeLens(topo, { title: "Outro exerc\xEDcio", command: "aft.exercicios" })
+        ];
+      }
+    };
+    exports2.LenteDeExercicio = LenteDeExercicio;
+    async function abrirIde() {
+      await vscode2.env.openExternal(vscode2.Uri.parse(IDE));
+    }
+    async function ensinarAgente() {
+      const raiz = (0, tarefas_1.exigirRaiz)();
+      if (!raiz)
+        return;
+      const saida = await ler(["guia", "--instalar"], raiz);
+      if (saida === null)
+        return;
+      const escolha = await vscode2.window.showInformationMessage("O projeto agora tem o manual em .claude/skills/aft e um AGENTS.md.", "Abrir o AGENTS.md");
+      if (escolha)
+        await vscode2.window.showTextDocument(vscode2.Uri.file(path.join(raiz, "AGENTS.md")));
+    }
+  }
+});
+
+// ../obra31/alx270.X8w6/v/extension/out/extension.js
 var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
   if (k2 === void 0) k2 = k;
   var desc = Object.getOwnPropertyDescriptor(m, k);
@@ -23241,6 +23617,7 @@ var av = __importStar(require_avancado());
 var completar = __importStar(require_completar());
 var seg = __importStar(require_seguranca());
 var tarefas = __importStar(require_tarefas());
+var estudar = __importStar(require_estudar());
 var barra;
 function activate(contexto) {
   const saida = vscode.window.createOutputChannel("Aft");
@@ -23335,7 +23712,7 @@ function activate(contexto) {
     ["aft.servidorParar", () => (0, kiln_1.servidorParar)()],
     ["aft.servidorReiniciar", kiln_1.servidorReiniciar],
     ["aft.servidorAbrir", kiln_1.servidorAbrirNavegador],
-    // ── o que chegou na 1.2.0 ──
+    // ── projeto, segurança e publicação ──
     ["aft.adotarModulo", completar.adotarModulo],
     ["aft.rodarSelecao", av.rodarSelecao],
     ["aft.rodarScript", tarefas.rodarScript],
@@ -23355,12 +23732,18 @@ function activate(contexto) {
     ["aft.publicarPacote", av.publicarPacote],
     ["aft.porQuePacote", av.porQuePacote],
     ["aft.empacotar", av.empacotarPrograma],
-    ["aft.novidades", av.novidades]
+    ["aft.novidades", av.novidades],
+    // ── estudar e praticar ──
+    ["aft.guia", estudar.guia],
+    ["aft.abrirIde", estudar.abrirIde],
+    ["aft.exercicios", estudar.exercicios],
+    ["aft.conferirExercicio", estudar.conferirExercicio],
+    ["aft.ensinarAgente", estudar.ensinarAgente]
   ];
   for (const [nome, fn] of comandos) {
     contexto.subscriptions.push(vscode.commands.registerCommand(nome, fn));
   }
-  contexto.subscriptions.push(vscode.languages.registerCodeLensProvider({ language: "aft" }, lente), vscode.languages.registerHoverProvider({ language: "aft" }, {
+  contexto.subscriptions.push(vscode.languages.registerCodeLensProvider({ language: "aft" }, lente), vscode.languages.registerCodeLensProvider({ language: "aft", pattern: "**/praticar/*.aft" }, new estudar.LenteDeExercicio()), vscode.languages.registerHoverProvider({ language: "aft" }, {
     provideHover: (documento, posicao) => hoverDeComplexidade(documento, posicao)
   }), vscode.window.registerTreeDataProvider("aftFerramentas", new ferramentas_1.ArvoreDeFerramentas()), vscode.window.registerTreeDataProvider("aftConexoes", conexoes), vscode.workspace.onDidSaveTextDocument((d) => {
     verificador.agendar(d, 0);
@@ -23379,7 +23762,7 @@ function activate(contexto) {
       (0, aft_1.esquecerExecutavel)();
     lente.atualizar();
     void (0, custo_1.anotar)(vscode.window.activeTextEditor);
-  }), vscode.window.onDidCloseTerminal(() => (0, executar_1.fecharTerminal)()));
+  }));
   if (vscode.window.activeTextEditor) {
     verificador.agendar(vscode.window.activeTextEditor.document, 0);
     void (0, custo_1.anotar)(vscode.window.activeTextEditor);
@@ -23389,7 +23772,6 @@ function activate(contexto) {
 }
 function deactivate() {
   (0, kiln_1.pararTudo)();
-  (0, executar_1.fecharTerminal)();
 }
 function comEditor(acao) {
   const editor = vscode.window.activeTextEditor;
@@ -23405,6 +23787,11 @@ async function avisarSeFaltaOExecutavel() {
   await (0, aft_1.exigirExecutavel)();
 }
 async function formatar(documento) {
+  if ((0, servidor_1.servidorAtivo)()) {
+    await vscode.window.showTextDocument(documento);
+    await vscode.commands.executeCommand("editor.action.formatDocument");
+    return;
+  }
   const exe = await (0, aft_1.exigirExecutavel)();
   if (!exe)
     return;
@@ -23418,10 +23805,12 @@ async function abrirRepl() {
     return;
   const t = vscode.window.createTerminal({
     name: "Aft REPL",
+    shellPath: exe,
+    shellArgs: ["repl"],
+    env: (0, aft_1.ambienteExtra)(),
     iconPath: new vscode.ThemeIcon("terminal")
   });
   t.show();
-  t.sendText(`${exe} repl`, true);
 }
 async function mostrarComplexidade(documento) {
   const exe = await (0, aft_1.exigirExecutavel)();
@@ -23485,6 +23874,5 @@ function hoverDeComplexidade(documento, posicao) {
 ${aviso.sugestao}
 `);
   }
-  md.isTrusted = true;
   return new vscode.Hover(md);
 }

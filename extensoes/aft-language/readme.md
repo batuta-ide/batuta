@@ -1,41 +1,97 @@
-<div align="center">
+<p align="center">
+  <img src="https://github.com/estevam5s/aft-language/raw/HEAD/icone.png" alt="Logo Aft para VS Code" width="128">
+</p>
 
-<img src="https://aft-lang.com.br/marca-256.png" width="120" alt="Aft" />
+<h1 align="center">Aft para VS Code</h1>
 
-# Aft para VS Code
+<p align="center">Suporte completo à linguagem Aft (<code>.aft</code>): realce, servidor de linguagem, custo de cada ação e depuração.</p>
 
-**Suporte completo à linguagem [Aft](https://aft-lang.com.br)** —
-servidor de linguagem, Big-O no editor, custo de import, cobertura de
-testes, painéis Vitrine, geradores DevOps, 83 comandos e 177 snippets.
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=EstevamSouza.aft-language"><img alt="Visual Studio Marketplace" src="https://img.shields.io/badge/Marketplace-2.7.0-0078D4"></a>
+  <a href="https://github.com/estevam5s/aft-language/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/estevam5s/aft-language/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-1.75.0%2B-2C2C32">
+  <img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-2C2C32">
+</p>
 
-[Documentação](https://aft-lang.com.br/docs) ·
-[Exercícios](https://aft-lang.com.br/docs/exercicios) ·
-[Download](https://aft-lang.com.br/download)
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=EstevamSouza.aft-language">Marketplace</a> ·
+  <a href="https://lojaextensoes.sysresearch.com.br/itens/EstevamSouza.aft-language">Encaixe</a> ·
+  <a href="CHANGELOG.md">Mudanças</a> ·
+  <a href="https://github.com/estevam5s/aft-language/issues">Problemas</a>
+</p>
 
-</div>
+## Índice
 
----
+- [Em números](#em-números)
+- [Instalação](#instalação)
+- [O princípio: ela não reimplementa a linguagem](#o-princípio-ela-não-reimplementa-a-linguagem)
+- [Enquanto você escreve](#enquanto-você-escreve)
+- [Rodar e medir](#rodar-e-medir)
+- [Depurar: F5](#depurar-f5)
+- [Os 88 comandos](#os-88-comandos)
+- [O painel lateral](#o-painel-lateral)
+- [Atalhos](#atalhos)
+- [177 snippets](#177-snippets)
+- [Tarefas e aft.toml](#tarefas-e-afttoml)
+- [Três temas de cor](#três-temas-de-cor)
+- [A barra de status](#a-barra-de-status)
+- [Os testes no painel do editor](#os-testes-no-painel-do-editor)
+- [Configuração](#configuração)
+- [Se algo não funcionar](#se-algo-não-funcionar)
+- [O que ela não faz](#o-que-ela-não-faz)
+- [Como funciona](#como-funciona)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Perguntas frequentes](#perguntas-frequentes)
+- [Desenvolvimento](#desenvolvimento)
+- [Publicação e CI](#publicação-e-ci)
+- [Outras extensões do autor](#outras-extensões-do-autor)
+- [Problemas e sugestões](#problemas-e-sugestões)
+- [Licença](#licença)
+
+## Em números
+
+| | |
+|---|---|
+| Atalhos de código | 177 |
+| Linguagens dos atalhos | Aft |
+| Comandos | 88 |
+| Temas de cor | 3 (1 claro, 2 escuros) |
+| Definições de ícone | 1 |
+| Extensões de arquivo reconhecidas | 1 |
+| Configurações | 18 |
+| Bibliotecas de terceiros | 1 |
+| Roda código no editor | sim |
+| VS Code mínimo | 1.75.0 |
+| Versão | 1.2.1 |
+
+## Instalação
+
+No VS Code, abra o painel de extensões (`Ctrl+Shift+X`), procure por **Aft Language** e clique em **Instalar**. Pelo terminal:
+
+```bash
+code --install-extension EstevamSouza.aft-language
+```
+
+Também dá para baixar o `.vsix` nas [releases](https://github.com/estevam5s/aft-language/releases) ou na [página da extensão na Encaixe](https://lojaextensoes.sysresearch.com.br/itens/EstevamSouza.aft-language) e usar **Instalar do VSIX** no menu do painel de extensões.
 
 ## O princípio: ela não reimplementa a linguagem
 
-Toda análise — erro, complexidade, custo, formatação, autocompletar — é
+Toda análise, erro, complexidade, custo, formatação, autocompletar, é
 feita pela **CLI**, e a extensão só desenha o resultado.
 
 Não é preguiça: é a única forma de o editor, o terminal e o CI nunca
 discordarem. Uma segunda implementação em TypeScript divergiria da
 primeira no dia em que a linguagem ganhasse um nó novo, e você veria um
-erro no editor que o `aft check` não confirma — ou, pior, o
+erro no editor que o `aft check` não confirma, ou, pior, o
 contrário. **Há um teste que proíbe um lexer ou um parser aparecer
 aqui.**
-
----
 
 ## Enquanto você escreve
 
 ### Erro sublinhado, a cada tecla
 
 O servidor de linguagem (`aft lsp`) analisa a cada mudança, e
-guarda a última análise boa — então autocompletar e hover continuam
+guarda a última análise boa, então autocompletar e hover continuam
 funcionando **no meio de um erro de sintaxe**, que é justamente quando
 você mais precisa deles.
 
@@ -45,7 +101,7 @@ rápida onde o analisador sabe o que fazer.
 ### Hover com exemplo que roda
 
 Parar o mouse numa palavra reservada mostra o que ela faz **e três
-linhas de código**. Dizer é metade — os 113 exemplos são executados por
+linhas de código**. Dizer é metade, os 113 exemplos são executados por
 um teste a cada mudança do repositório, porque um exemplo de
 documentação que não compila ensina errado.
 
@@ -54,8 +110,8 @@ assinatura e o que a função faz, lido do próprio código.
 
 ### Big-O acima de cada ação
 
-`O(n²)` aparece enquanto se escreve, com o motivo no hover — *"dois
-laços aninhados, linhas 4 e 7"* — e a sugestão do que fazer. Configure o
+`O(n²)` aparece enquanto se escreve, com o motivo no hover, *"dois
+laços aninhados, linhas 4 e 7"*, e a sugestão do que fazer. Configure o
 limiar em `aft.complexidade.avisarAcimaDe`.
 
 ### Quanto cada `adopt` custa
@@ -63,8 +119,6 @@ limiar em `aft.complexidade.avisarAcimaDe`.
 Ao lado da linha: `Arcane.Math` traz 52 símbolos, e um programa que só
 queria `sqrt` paga por todos. Use `adopt Arcane.Math.{sqrt}` e veja o
 número cair.
-
----
 
 ## Rodar e medir
 
@@ -76,12 +130,10 @@ número cair.
 | | repetir N vezes: média, **mediana e p95** |
 
 A mediana e o p95 estão lá porque a média sozinha esconde a pausa do
-coletor de lixo — uma execução em vinte que demora dez vezes mais
+coletor de lixo, uma execução em vinte que demora dez vezes mais
 desaparece na média e aparece no p95.
 
 E há `Observar e reexecutar ao salvar`, para quem itera.
-
----
 
 ## Depurar: F5
 
@@ -89,7 +141,7 @@ Clique na margem e aperte **F5**. Não é preciso escrever `launch.json`.
 
 | No painel | O que se vê |
 |---|---|
-| **Variáveis** | o escopo onde você parou, do mais próximo ao global — vault e cluster abrem em árvore |
+| **Variáveis** | o escopo onde você parou, do mais próximo ao global, vault e cluster abrem em árvore |
 | **Pilha de chamadas** | quem chamou quem; clicar leva ao lugar certo do arquivo certo |
 | **Console de depuração** | qualquer expressão Aft, avaliada **no quadro onde você parou** |
 | `F11` · `F10` · `Shift+F11` | entrar · passar por cima · sair da ação |
@@ -106,7 +158,7 @@ Três coisas que ele faz e que não são óbvias:
   executável, e o painel mostra onde ficou. Uma parada que nunca
   dispara, mostrada acesa, é o pior dos dois mundos. A pergunta "o que
   é linha executável" é respondida pelo mesmo módulo que a cobertura
-  usa — duas definições divergiriam.
+  usa, duas definições divergiriam.
 - **As 228 embutidas não aparecem** no painel de variáveis. Elas vivem
   no escopo global, e despejá-las enterra as três variáveis que você
   parou para ver.
@@ -114,27 +166,34 @@ Três coisas que ele faz e que não são óbvias:
   as variáveis locais que a diferença importa.
 
 O adaptador é `aft dap`, um processo que fala **Debug Adapter
-Protocol** no stdio — o mesmo protocolo que qualquer editor moderno
+Protocol** no stdio, o mesmo protocolo que qualquer editor moderno
 fala. A extensão só diz ao VS Code qual processo iniciar; a máquina de
 depuração mora na linguagem, e por isso serve Neovim, Helix e Emacs
 também.
 
-Para depurar onde não há interface gráfica — por `ssh`, num container —
+Para depurar onde não há interface gráfica, por `ssh`, num container ,
 o comando **Depurar no terminal** roda `aft debug`, que é passo a
 passo em texto.
 
----
-
-## Os 83 comandos
+## Os 88 comandos
 
 Abra a paleta (`Ctrl+Shift+P`) e digite **Aft**.
 
-**Novidades da 1.2.0** · abra **Aft: Novidades da 1.2.0** para ver
-tudo num menu.
+**Aprender e praticar** · 178 exercícios com correção na hora, o manual ao
+lado do código e a [IDE no navegador](https://aft-lang.com.br/ide).
 
 | Comando | Para quê |
 |---|---|
-| **Adotar um módulo…** | procura entre 99 módulos pelo que cada um faz ("planilha", "bot") e escreve o `adopt` no lugar certo |
+| **Exercícios…** | escolha pelo assunto; o arquivo abre com o enunciado e o botão **Conferir** no topo |
+| **O manual, por assunto ou módulo…** | a documentação da versão instalada, sem internet |
+| **Praticar na IDE do navegador** | o mesmo editor, sem instalar nada |
+| **Ensinar a Aft ao agente de IA deste projeto** | grava a skill e o `AGENTS.md` |
+
+**Mais ferramentas** · abra **Aft: Novidades da 2.7.0** para ver tudo num menu.
+
+| Comando | Para quê |
+|---|---|
+| **Adotar um módulo…** | procura entre 102 módulos pelo que cada um faz ("planilha", "bot") e escreve o `adopt` no lugar certo |
 | **Rodar a seleção** | só o trecho marcado, com os `adopt` do arquivo |
 | **Segurança** (arquivo ou projeto) | sublinha chave escrita no código, SQL concatenado e outros riscos, com a opção de silenciar a regra na linha |
 | **Esta mudança quebra quem usa?** | compara o arquivo com o último commit e diz se a versão precisa subir |
@@ -149,76 +208,72 @@ tudo num menu.
 | **Publicar um pacote…** | empacotar, assinar, publicar e retirar uma versão |
 | **Rodar um script do aft.toml…** · **Empacotar o programa** · **Por que este pacote está instalado?** | o dia a dia do projeto |
 
-Alguns pedem o Aft 1.2.0. Se a versão instalada não tiver o
+Os de estudo pedem a Aft 2.6.0. Se a versão instalada não tiver o
 comando, a extensão avisa e oferece atualizar.
 
-**Executar** — rodar · rodar e medir · rodar com `--debug` · medir N
+**Executar**, rodar · rodar e medir · rodar com `--debug` · medir N
 execuções · depurar · observar e reexecutar · avaliar expressão ·
 perfilar (tempo por ação) · medir desempenho (bench)
 
-**Aprender** — **abrir a documentação do símbolo sob o cursor**
-(`Shift+F1`) · **as 113 palavras da linguagem** (com o exemplo que roda,
+**Aprender**, **abrir a documentação do símbolo sob o cursor**
+(`Shift+F1`) · **as palavras da linguagem** (com o exemplo que roda,
 e o botão de inserir) · **usar o tema de cores do Aft** ·
-**idioma das mensagens** (português / inglês)
+**idioma das mensagens** (português, inglês ou espanhol)
 
-**Qualidade** — verificar erros · formatar · lint · corrigir o que dá ·
+**Qualidade**, verificar erros · formatar · lint · corrigir o que dá ·
 rodar os testes · rodar o Crucible · **cobertura** (quais linhas os
 testes rodaram) · **cobertura mínima** (reprova abaixo de N%) · analisar
 complexidade · tabela de referência do Big-O · *por que isto é assim?*
 
-**Servidor** — **subir o servidor** (Kiln ou Vitrine, descobrindo a
+**Servidor**, **subir o servidor** (Kiln ou Vitrine, descobrindo a
 entrada pelo `aft.toml` ou pelo arquivo aberto) · **parar** ·
 **reiniciar** · **abrir no navegador**. O servidor ganha terminal
 próprio e um indicador na barra de status: o terminal do `run` é
 reaproveitado entre execuções, e um servidor morando nele seria morto
 pela próxima execução sem avisar.
 
-**Converter** — **este arquivo**, **a seleção** ou **uma pasta inteira**
+**Converter**, **este arquivo**, **a seleção** ou **uma pasta inteira**
 de Python, JavaScript ou TypeScript para Aft. O resultado abre ao
-lado, e a notificação conta quantos `TODO(converter)` ficaram — uma
+lado, e a notificação conta quantos `TODO(converter)` ficaram, uma
 tradução com doze buracos anunciada como "pronta" ensina a confiar no
 que não devia. Converter a seleção não grava arquivo nenhum.
 
-**Vitrine** — subir o painel recarregando ao salvar · *por que não
+**Vitrine**, subir o painel recarregando ao salvar · *por que não
 sobe?* (o diagnóstico, da causa mais provável para a menos)
 
-**DevOps** — **gerar artefatos** (Dockerfile, compose, CI, Kubernetes,
+**DevOps**, **gerar artefatos** (Dockerfile, compose, CI, Kubernetes,
 Helm, Terraform, nginx, Prometheus, SBOM, segredos) · *o que falta para
 subir?*
 
-**Projeto** — novo projeto (os modelos vêm da própria CLI) ·
+**Projeto**, novo projeto (os modelos vêm da própria CLI) ·
 inventário · gerar documentação · ver o `aft.toml` · limpar caches
 
-**Pacotes** — instalar dependências · acrescentar · procurar no registro
+**Pacotes**, instalar dependências · acrescentar · procurar no registro
 · instalados · desatualizados · árvore de dependências
 
-**Bancos** — nova conexão · testar · atualizar · remover · inserir o
+**Bancos**, nova conexão · testar · atualizar · remover · inserir o
 código no editor
 
-**Entender** — explicar um código de erro · todos os 219 códigos · ver
+**Entender**, explicar um código de erro · todos os códigos · ver
 os tokens · ver a árvore sintática · abrir o REPL · abrir a documentação
 · reiniciar o servidor de linguagem
 
----
-
 ## O painel lateral
 
-Um ícone do Aft na barra de atividades, com duas árvores:
+Um ícone da Aft na barra de atividades, com duas árvores:
 
-**Conexões** — seus bancos, testados pelo `Arcane.Forge`, o mesmo módulo
+**Conexões**, seus bancos, testados pelo `Arcane.Forge`, o mesmo módulo
 que o seu código usa. **A senha vai para o cofre do sistema**, nunca
-para o `settings.json` — que costuma acabar num repositório.
+para o `settings.json`, que costuma acabar num repositório.
 
-**Ferramentas** — nove grupos, a um clique: Executar, Qualidade,
+**Ferramentas**, nove grupos, a um clique: Executar, Qualidade,
 Vitrine, Telegram, DevOps, Complexidade, Pacotes, Inspecionar e Projeto.
 
 A árvore é **estática** de propósito: nada nela consulta o disco nem
 roda processo ao abrir. Um painel que trava enquanto o editor carrega é
 pior que um painel ausente. E o que precisa de um `.aft` aberto fica
-**apagado** em vez de sumir — um item que desaparece parece defeito, um
+**apagado** em vez de sumir, um item que desaparece parece defeito, um
 item apagado ensina quando ele serve.
-
----
 
 ## Atalhos
 
@@ -233,8 +288,6 @@ item apagado ensina quando ele serve.
 | `Shift+F1` | abrir a documentação do símbolo sob o cursor |
 
 No macOS, `Cmd` no lugar de `Ctrl`.
-
----
 
 ## 177 snippets
 
@@ -270,8 +323,8 @@ Os que economizam mais tempo:
 
 | Digite | Sai |
 |---|---|
-| `vitrine` | um painel completo — título, filtro, métricas, gráfico |
-| `vcache` | `mark @V.cache` — obrigatório num painel, que roda inteiro a cada clique |
+| `vitrine` | um painel completo, título, filtro, métricas, gráfico |
+| `vcache` | `mark @V.cache`, obrigatório num painel, que roda inteiro a cada clique |
 | `vform` | um formulário, cujos valores só chegam no envio |
 | `vteste` | testar uma página sem navegador |
 | `kupload` | receber arquivo, com as três recusas de segurança |
@@ -282,7 +335,7 @@ Os que economizam mais tempo:
 | `bincr` | a baixa de estoque **no banco**, não na memória |
 | `bagg` | relatório agrupado, sem escrever SQL |
 | `bpag` | listagem paginada, com total e número de páginas |
-| `bbusca` | busca textual FTS5 — `LIKE %x%` varre a tabela inteira |
+| `bbusca` | busca textual FTS5, `LIKE %x%` varre a tabela inteira |
 | `bmig` | uma migração, com ida e volta |
 | `snapshot` | instantâneo, para o que é grande demais para escrever à mão |
 | `cbanco` | um teste que grava e não é visto pelo seguinte |
@@ -292,8 +345,6 @@ Digite o começo e `Tab`.
 **Há um teste que compila os 177.** Um snippet que não compila é pior
 que um snippet ausente: ele ensina sintaxe errada, e quem o usa
 acredita.
-
----
 
 ## Tarefas e aft.toml
 
@@ -307,8 +358,6 @@ junto de conferir, testar, formatar e varrer a segurança. No
 
 No próprio `aft.toml` o editor completa as seções e as chaves, e depois
 de `// aft: permitir` ele oferece o nome das regras.
-
----
 
 ## Três temas de cor
 
@@ -324,41 +373,39 @@ testes) e também servem para as outras linguagens.
 Eles são **gerados da gramática**, e o gerador recusa rodar se um dos 49
 escopos ficar sem cor. Um tema escrito à mão pinta o que o autor lembrou,
 e o que ele esquece herda a cor do tema anterior: o sintoma é `record` e
-`enum` saindo cinza no meio de código colorido — o mesmo defeito que a
+`enum` saindo cinza no meio de código colorido, o mesmo defeito que a
 gramática gerada existe para não ter.
 
 Três escolhas que se notam ao usar:
 
 - as **onze palavras do Kiln** têm cor própria. Elas são contextuais, e
   quem lê precisa ver num relance que aquele `route` é a palavra do
-  framework e não o nome de uma variável — que continua permitido.
+  framework e não o nome de uma variável, que continua permitido.
 - o **pipeline** (`>>`) não tem a cor de `+`. É a sintaxe que mais
   distingue a linguagem, e ela merece o destaque.
-- o **claro não é o escuro invertido**. O azul da marca dá contraste
-  3,7:1 sobre preto, onde a WCAG pede 4,5:1; no escuro ele vira `#7DB0FF`. É a
+- o **claro não é o escuro invertido**. O azul claro do código dá contraste
+  2,2:1 sobre branco, onde a WCAG pede 4,5:1; ali ele vira `#1450B8`. É a
   mesma decisão que a Vitrine já tinha tomado.
-
----
 
 ## A barra de status
 
-Antes havia um botão de rodar, e mais nada — os 83 comandos viviam na
+Antes havia um botão de rodar, e mais nada, os 88 comandos viviam na
 paleta, e **a paleta só serve a quem já sabe que o comando existe**.
 
 Agora ela responde cinco perguntas que se fazem o tempo todo:
 
 | item | pergunta |
 |---|---|
-| `🔥 Aft 1.0.0` | qual interpretador está sendo usado? |
+| `Aft 1.0.0` | qual interpretador está sendo usado? |
 | `▷` | rodar este arquivo |
-| `✓ sem erros` / `⊗ 2 ⚠ 5` | este arquivo está limpo? |
-| `📈 O(n²)` | a ação onde o cursor está custa quanto? |
-| `🧪 12/12` | os testes passam? |
+| `sem erros` / `⊗ 2 5` | este arquivo está limpo? |
+| `O(n²)` | a ação onde o cursor está custa quanto? |
+| `12/12` | os testes passam? |
 
 Três decisões:
 
 **O item principal abre um menu, e não um comando.** Ele é o índice do
-que a extensão faz — o lugar onde se *descobre*, que é o que a paleta
+que a extensão faz, o lugar onde se *descobre*, que é o que a paleta
 não é. São seis grupos: Rodar, Conferir, Testar, Entender, Projeto e
 Ajuda.
 
@@ -371,9 +418,7 @@ vermelho ensina a ignorar o vermelho.
 
 A dica do item principal mostra o **caminho do interpretador**. Ela
 resolve a dúvida mais cara da extensão: por que o editor discorda do
-terminal — quase sempre uma instalação velha no PATH.
-
----
+terminal, quase sempre uma instalação velha no PATH.
 
 ## Os testes no painel do editor
 
@@ -388,27 +433,25 @@ qual não serve para nada.
 precisa rodar a suíte para saber o que existe não serve: rodar é o que
 se quer decidir *depois* de ver a lista.
 
-**Um processo por arquivo.** O corredor do Aft já roda o arquivo
+**Um processo por arquivo.** O corredor da Aft já roda o arquivo
 inteiro, e subir um processo por teste custaria mais que os testes.
 
-Um arquivo sem nenhum `trial` não vira item — um painel com trinta
+Um arquivo sem nenhum `trial` não vira item, um painel com trinta
 arquivos vazios esconde os que importam.
-
----
 
 ## Configuração
 
 | opção | padrão | |
 |---|---|---|
 | `aft.caminho` | `""` | onde está o executável, se não estiver no PATH |
-| `aft.idioma` | `automatico` | idioma das mensagens (`pt` ou `en`) — vale para o sublinhado E para o terminal |
+| `aft.idioma` | `automatico` | idioma das mensagens (`pt` ou `en`), vale para o sublinhado E para o terminal |
 | `aft.verificar` | `true` | sublinhar erros |
 | `aft.seguranca.aoSalvar` | `true` | procurar segredo e risco a cada vez que o arquivo é salvo |
 | `aft.servidor.ativo` | `true` | o servidor de linguagem |
 | `aft.servidor.log` | `""` | `verbose` para depurar o próprio LSP |
 | `aft.complexidade.mostrar` | `true` | Big-O acima das ações |
 | `aft.servidor.porta` | `8000` | a porta em que o servidor sobe |
-| `aft.servidor.host` | `127.0.0.1` | onde ele escuta — dentro de um container use `0.0.0.0`, senão o log diz "no ar" e o navegador não recebe nada |
+| `aft.servidor.host` | `127.0.0.1` | onde ele escuta, dentro de um container use `0.0.0.0`, senão o log diz "no ar" e o navegador não recebe nada |
 | `aft.servidor.abrirNavegador` | `true` | abrir o navegador depois de subir |
 | `aft.complexidade.avisarAcimaDe` | `O(n log n)` | a partir de onde marcar |
 | `aft.custoDeImport` | `true` | tamanho ao lado do `adopt` |
@@ -419,50 +462,19 @@ arquivos vazios esconde os que importam.
 | `aft.barra.rodar` | `true` | o botão de rodar |
 | `aft.barra.testes` | `true` | o resultado da última execução |
 
-Uma barra cheia é uma barra que ninguém lê — desligue o que não usar.
-
----
-
-## Instalação
-
-A extensão precisa do `aft` no PATH:
-
-```bash
-# macOS e Linux
-curl -fsSL https://aft-lang.com.br/instalar.sh | sh
-
-# Windows
-irm https://aft-lang.com.br/instalar.ps1 | iex
-
-# ou, com Python 3.10+
-pip install aft-language
-```
-
-Há também um **instalador gráfico para Windows** e executáveis que não
-precisam de Python, em
-[aft-lang.com.br/download](https://aft-lang.com.br/download).
-
-Se o executável estiver em outro lugar, aponte em `aft.caminho`.
-
-> **Uma instalação antiga no PATH produz erros que não existem.** Se
-> algo não fizer sentido, rode `aft --version` no terminal e
-> confira que é a versão que você espera.
-
----
+Uma barra cheia é uma barra que ninguém lê, desligue o que não usar.
 
 ## Se algo não funcionar
 
-**"O projeto não foi criado"** — a mensagem agora traz o motivo real, e
+**"O projeto não foi criado"**, a mensagem agora traz o motivo real, e
 o botão *Ver a saída completa* abre o que a CLI imprimiu.
 
-**Sem autocompletar** — o painel de saída (canal `Aft`) diz se o
+**Sem autocompletar**, o painel de saída (canal `Aft`) diz se o
 servidor subiu. `Aft: Reiniciar o servidor de linguagem` costuma
 resolver.
 
-**Sem Big-O** — ele só aparece em ações; um arquivo só de código de topo
+**Sem Big-O**, ele só aparece em ações; um arquivo só de código de topo
 não tem o que medir.
-
----
 
 ## O que ela não faz
 
@@ -480,7 +492,87 @@ não tem o que medir.
 - **Não tem breakpoint condicional** nem watchpoint. Parar e avaliar no
   console cobre o caso; a condição ainda é um `given` com `out`.
 
----
+## Como funciona
 
-MIT · [Código-fonte](https://github.com/estevam5s/aft) ·
-[Reportar um problema](https://github.com/estevam5s/aft/issues)
+É só um arquivo de dados que o VS Code aplica. Nenhum código roda.
+
+```mermaid
+flowchart LR
+  A[Você escolhe na lista] --> B[VS Code lê o arquivo JSON]
+  B --> C[Cores do editor, do código e do terminal]
+```
+
+## Estrutura do repositório
+
+```text
+aft-language/
+├── .github/               integração e publicação (1 arquivo)
+├── guia/                  passo a passo da tela de boas-vindas (5 arquivos)
+├── scripts/               conferência antes de publicar (1 arquivo)
+├── snippets/              atalhos em JSON (1 arquivo)
+├── src/                   código da extensão (22 arquivos)
+├── syntaxes/              realce de sintaxe (1 arquivo)
+├── themes/                temas de cor (3 arquivos)
+├── CHANGELOG.md           o que mudou em cada versão
+├── LICENSE                licença MIT
+└── package.json           manifesto: nome, versão e o que a extensão oferece
+```
+
+## Perguntas frequentes
+
+**Funciona no Cursor, Windsurf ou VSCodium?**
+
+Esses editores usam outra loja. Baixe o `.vsix` nas [releases](https://github.com/estevam5s/aft-language/releases) e use **Instalar do VSIX**. Não é testada neles.
+
+**Como atualizo?**
+
+O VS Code atualiza sozinho. Para forçar, abra a extensão no painel e clique em **Atualizar**.
+
+**Como removo?**
+
+`code --uninstall-extension EstevamSouza.aft-language`
+
+## Desenvolvimento
+
+```bash
+git clone https://github.com/estevam5s/aft-language.git
+cd aft-language
+npm install
+node scripts/verificar.mjs   # confere arquivos, JSON, comandos e chaves esquecidas
+npm run empacotar             # gera o .vsix
+```
+
+Para testar no editor, abra a pasta no VS Code e aperte `F5`, ou instale o `.vsix` gerado com `code --install-extension aft-language-1.2.0.vsix`.
+
+## Publicação e CI
+
+Cada envio para a `main` passa pelo [GitHub Actions](https://github.com/estevam5s/aft-language/blob/HEAD/.github/workflows/ci.yml): confere a extensão, compila e gera o pacote.
+
+Uma tag de versão publica:
+
+```bash
+npm version patch            # sobe a versão e cria a tag
+git push --follow-tags
+```
+
+Se a versão do `package.json` ainda não saiu, crie só a tag: `git tag v1.2.0 && git push origin v1.2.0`.
+
+O fluxo envia o `.vsix` e o código para a [Encaixe](https://lojaextensoes.sysresearch.com.br), que publica no Visual Studio Marketplace, e cria a release aqui com o pacote anexado. O repositório não guarda senha: a loja confere a identidade que o próprio GitHub assina em cada execução e só aceita a extensão deste repositório. Antes de criar a tag, escreva a versão nova no [CHANGELOG.md](https://github.com/estevam5s/aft-language/blob/HEAD/CHANGELOG.md).
+
+## Outras extensões do autor
+
+| Grupo | Extensões |
+|---|---|
+| Atalhos de código | [NestJS Snippets](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.nestjs-snippets-for-vscode) · [Fastify Snippets](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.fastify-snippets-for-vscode) · [Apollo Snippets](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.apollo-snippets) · [Ultimate Snippets](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.js-ultimate-snippets) · [CodeCraft C/C++ Snippets](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.codecraftcplusplussnippets) · [C and C++ Snippets](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.csnippetsforvscode) · [Emoji Programming Languages Badges](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.emoji-programming-languages-badges) |
+| Temas e ícones | [The Best Themes for Programmers](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.the-best-themes-for-programmers) · [NestJS Full Color Theme](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.nestjs-codes-vscode-theme) · [Slick Icon Theme](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.slick-icon-theme) · [PyTrack Themes](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.pytrack-themes) |
+| Python | [Python Project API](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.generate-python-project) · [Python Project Creator API Master](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.pp-ai-api) · [PyTrack para VS Code](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.pytrack) · [PyTrack Autocomplete](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.pytrack-autocomplete) |
+| Pacotes | [Nest Essentials](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.nest-essentials) · [Pack Essentials](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.pack-extension-essentials) · [Node.js Full Pack](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.nodejs-full-pack) |
+| Ferramentas | [Algorithm Complexity Analyzer Pro](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.algorithm-complexity-analyzer-pro) · [Emoji Commits](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.the-best-commited-for-vscode) · [TypeScript Docstrings](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.snippets-ts-docstrings) · [JavaScript Docstrings](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.snippets-js-docstrings) · [Barreira ._](https://marketplace.visualstudio.com/items?itemName=EstevamSouza.barreira-appledouble) |
+
+## Problemas e sugestões
+
+Abra uma [issue](https://github.com/estevam5s/aft-language/issues) com a versão do VS Code, o que você fez e o que esperava ver. O que mudou em cada versão está no [CHANGELOG.md](https://github.com/estevam5s/aft-language/blob/HEAD/CHANGELOG.md).
+
+## Licença
+
+[MIT](https://github.com/estevam5s/aft-language/blob/HEAD/LICENSE).

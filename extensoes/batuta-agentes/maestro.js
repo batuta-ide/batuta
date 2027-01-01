@@ -30,6 +30,7 @@ function semFotos(c) {
 	return { ...c, itens: c.itens.map(item), mensagens: c.mensagens.map(m => Array.isArray(m.content) ? { ...m, content: m.content.map(b) } : m) };
 }
 
+const AFT_DOCS = { servidores: { 'aft-docs': { url: 'https://aft-lang.com.br/mcp' } } };
 /** Guarda as conversas, roda os agentes e conta tudo ao painel. */
 class Maestro {
 	constructor(ctx, host, log) {
@@ -145,7 +146,7 @@ class Maestro {
 	async ligaMcp(pedido) {
 		for (const s of this.mcp) { s.para(); }
 		this.mcp = [];
-		const fontes = [cfg().get('mcp') ?? {}];
+		const fontes = [cfg().get('mcp') ?? {}], minha = fontes[0];
 		this.mcpConfig = []; const t = await this.leDoProjeto('.batuta/mcp.json');
 		if (t) {
 			let j;
@@ -163,9 +164,11 @@ class Maestro {
 				} else { this.mcpEspera = true; }
 			}
 		}
+		// Projeto em Aft: a documentacao da linguagem vem junto. So leitura, e sai com "batuta.aft.documentacao" desligado.
+		if (cfg().get('aft.documentacao') !== false && this.host.pasta && !fontes.some(f => leConfig(f).some(x => x.nome === 'aft-docs')) && await this.projetoAft()) { fontes.unshift(AFT_DOCS); }
 		// Duas ligacoes ao mesmo tempo deixariam programas orfaos: a mais nova vale.
 		const vez = this.vezMcp = (this.vezMcp ?? 0) + 1;
-		const l = this.mcpConfig = fontes.flatMap((f, i) => leConfig(f).map(x => ({ ...x, deQuem: i ? 'projeto' : 'pessoa' })));
+		const l = this.mcpConfig = fontes.flatMap(f => leConfig(f).map(x => ({ ...x, deQuem: f === minha || f === AFT_DOCS ? 'pessoa' : 'projeto' })));
 		// Senhas ficam no cofre: "${chave:nome}" so e trocada na lista da propria pessoa, nunca na de um projeto.
 		for (const x of l.filter(y => y.deQuem === 'pessoa')) { for (const k of ['env', 'headers']) { for (const [n, v] of Object.entries(x.cfg[k] ?? {})) { const m = /\$\{chave:([\w./-]+)\}/.exec(v); if (m) { x.cfg[k] = { ...x.cfg[k], [n]: v.replace(m[0], await this.segredoMcp(chaveDoCofre(m[1], x.nome, x.cfg, l.map(y => y.nome)), x.nome)) }; } } } }
 		const novos = await Promise.all(l.map(({ nome, cfg: c, deQuem }) => Object.assign(new ServidorMcp(nome, c, this.host.raiz || undefined, this.host.podeRodar || !this.host.raiz ? maquina : null, { acesso: c.url ? f => this.acessoMcp(c.url, f) : undefined, aoMudar: () => this.resumo() }), { deQuem }).liga()));
@@ -174,6 +177,7 @@ class Maestro {
 		this.resumo();
 	}
 
+	async projetoAft() { return !!(await vscode.workspace.findFiles(new vscode.RelativePattern(this.host.pasta, '{aft.toml,*.aft,src/**/*.aft}'), '**/node_modules/**', 1).then(l => l.length, () => 0)); }
 	async segredoMcp(k, nome) { if (!k) { this.log.warn(`MCP ${nome}: pediu a chave de outro serviço e ficou sem.`); return ''; } return await this.ctx.secrets.get(k) ?? ''; }
 
 	/* ---- conversas ---- */
@@ -299,7 +303,9 @@ class Maestro {
 		if (comando && !this.hostDe(c).podeRodar) { throw new Error('A meta roda um comando: precisa de uma pasta de confiança neste computador.'); }
 		c.meta = comando || undefined; this.poe(c, { id: novoId('i'), tipo: 'aviso', texto: comando ? `Meta desta conversa: o agente só termina quando "${comando}" passar. Agora diga o que ele deve fazer.` : 'Meta retirada.' }); await this.guarda(); await this.resumo();
 	}
-	poe(c, i) { c.itens.push(i); c.quando = Date.now(); this.diz({ t: 'item', c: c.id, item: i }); }
+	/** A hora de cada passo, para o rastro. O tempo de uma ferramenta comeca quando ela roda, e nao quando espera o sim. */
+	marca(i) { i.de ??= Date.now(); if (i.tipo === 'ferramenta' && i.estado !== i.era) { if (i.estado === 'rodando') { i.de = Date.now(); } else if (['feito', 'erro', 'negado', 'cancelado'].includes(i.estado)) { i.ate = Date.now(); } i.era = i.estado; } }
+	poe(c, i) { this.marca(i); c.itens.push(i); c.quando = Date.now(); this.diz({ t: 'item', c: c.id, item: i }); }
 
 	politica() {
 		const a = cfg().get('aprovacao') ?? {};
@@ -395,7 +401,7 @@ class Maestro {
 			item: i => { this.poe(c, i); if (i.tipo === 'ferramenta') { this.passo(c, i.rotulo); } },
 			delta: (i, texto) => { this.diz({ t: 'delta', c: c.id, id: i.id, texto }); if (i.tipo === 'texto') { this.passo(c, 'Escrevendo'); } },
 			fecha: i => { if (!pai) { this.diz({ t: 'fecha', c: c.id, id: i.id }); } },
-			muda: i => this.diz({ t: 'muda', c: c.id, item: i }),
+			muda: i => { this.marca(i); this.diz({ t: 'muda', c: c.id, item: i }); },
 			uso: u => { this.gastou(m.nome, u); c.uso.entrada += u.entrada; c.uso.saida += u.saida; if (!pai) { c.uso.contexto = u.entrada + u.saida; } this.diz({ t: 'uso', c: c.id, uso: c.uso }); },
 			medida: u => { if (!pai) { c.uso.contexto = u.used; c.uso.tamanho = u.size; c.uso.custo = u.cost; this.diz({ t: 'uso', c: c.id, uso: c.uso }); } },
 			registra: (k, antes, depois) => this.registra(c, volta, k, antes, depois), skill: (n, a) => this.acervo.usa(n, a), lembra: x => this.memoriza(host, c, volta, x),
@@ -427,7 +433,7 @@ class Maestro {
 				try {
 					const mm = await this.prepara(await this.acha(a.modelo) ?? m), s = { id: novoId('s'), agente: a, sistema: await this.montaSistema(a, agentes, false, c), mensagens: [{ role: 'user', content: [{ type: 'text', text: tarefas[n].task + (c.modo === 'agente' ? '' : '\n<mode>read only</mode>') }] }] };
 					const dep = this.dependencias(c, a, agentes, mm, volta, { delega: false, sinal, pai: sub });
-					Object.assign(dep, { item: i => { sub.itens.push(i); this.mudaEquipe(c, cartao); }, delta: () => this.mudaEquipe(c, cartao), muda: () => this.mudaEquipe(c, cartao) });
+					Object.assign(dep, { item: i => { this.marca(i); sub.itens.push(i); this.mudaEquipe(c, cartao); }, delta: () => this.mudaEquipe(c, cartao), muda: i => { if (i) { this.marca(i); } this.mudaEquipe(c, cartao); } });
 					const r = mm.externo ? await this.externos.roda(s, s.mensagens[0].content, { ...dep, umaVez: true, contexto: () => this.contextoExterno(s, dep, 0, true) }) : await roda(s, dep);
 					sub.estado = r.fim === 'fim' ? 'feito' : 'erro';
 					respostas[n] = `## ${sub.nome} (task ${n + 1})\n${r.texto || `Stopped: ${r.fim}. ${sub.itens.filter(i => i.tipo === 'texto').at(-1)?.texto ?? ''}`}`;

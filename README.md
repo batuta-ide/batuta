@@ -103,6 +103,7 @@ O que ainda exige o seu cuidado está escrito em [segurança](docs/guia/04-segur
 | [Modelos no computador](docs/guia/12-modelos-locais.md) | [Skills e comandos](docs/guia/13-skills.md) |
 | [Jarvis e voz](docs/guia/16-jarvis.md) | [Automações](docs/guia/17-automacoes.md) |
 | [Navegador e computador](docs/guia/18-navegador.md) | [A ttyai no terminal](docs/guia/19-ttyai.md) |
+| [Criar agentes de IA](docs/guia/20-agentes-de-ia.md) | |
 | [GitHub](docs/guia/14-github.md) | [Aft](docs/guia/15-aft.md) |
 | [Como é feita](docs/guia/11-desenvolver.md) | [Novidades](NOVIDADES.md) |
 

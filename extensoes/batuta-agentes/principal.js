@@ -15,6 +15,9 @@ const { Terminais, Conversa, NOME } = require('./terminal');
 const { Atividade } = require('./atividade');
 const { Automacoes, ARQ } = require('./automacoes');
 const { Jarvis } = require('./jarvis');
+const { Provas } = require('./provas');
+const { rastro } = require('./nucleo/rastro');
+const { cria: criaMolde, MOLDES } = require('./moldes');
 const { abrePaleta } = require('./paleta');
 
 const MODELOS = {
@@ -169,12 +172,25 @@ async function activate(original) {
 	comando('aftRodar', async u => { aftPronta(); const d = u instanceof vscode.Uri ? u : vscode.window.activeTextEditor?.document.uri; if (!d?.path.endsWith('.aft') || d.scheme !== 'file') { vscode.window.showInformationMessage('Abra um arquivo .aft primeiro.'); return; } await vscode.workspace.saveAll(false); const t = vscode.window.terminals.find(x => x.name === 'Aft' && x.exitStatus === undefined) ?? vscode.window.createTerminal('Aft'); t.show(true); t.sendText(`aft run ${process.platform === 'win32' ? `"${d.fsPath}"` : `'${d.fsPath.replaceAll("'", "'\\''")}'`}`); });
 	comando('aftNovo', async () => {
 		aftPronta();
-		const M = [['cli', 'Linha de comando'], ['api', 'API com servidor'], ['web', 'Aplicação web'], ['site', 'Site'], ['saas', 'SaaS completo'], ['cobranca', 'Sistema com cobrança'], ['sistema', 'Sistema com cadastro'], ['painel', 'Painel de números'], ['data', 'Análise de dados'], ['bot', 'Bot'], ['lib', 'Biblioteca'], ['oop', 'Orientado a objetos'], ['test', 'Só testes'], ['script', 'Um arquivo só']];
+		const M = [['cli', 'Linha de comando'], ['api', 'API com servidor'], ['web', 'Aplicação web'], ['site', 'Site'], ['saas', 'SaaS completo'], ['cobranca', 'Sistema com cobrança'], ['sistema', 'Sistema com cadastro'], ['painel', 'Painel de números'], ['data', 'Análise de dados'], ['bot', 'Bot'], ['lib', 'Biblioteca'], ['oop', 'Orientado a objetos'], ['agente', 'Agente de IA'], ['llm', 'Modelo de linguagem'], ['test', 'Só testes'], ['script', 'Um arquivo só']];
 		const m = await vscode.window.showQuickPick(M.map(([k, t]) => ({ label: t, description: k, k })), { title: 'Novo projeto em Aft', matchOnDescription: true }); if (!m) { return; }
 		const n = await vscode.window.showInputBox({ title: 'Nome do projeto', value: `meu-${m.k}`, validateInput: x => /^[a-z][a-z0-9_-]{0,60}$/i.test(x) ? '' : 'Comece com letra e use letras, números e hífen.' }); if (!n) { return; }
 		const p = (await vscode.window.showOpenDialog({ title: 'Em que pasta?', openLabel: 'Criar aqui', canSelectFolders: true, canSelectFiles: false, defaultUri: host.pasta?.uri }))?.[0]; if (!p) { return; }
 		const r = await maestro.aft.roda(['new', m.k, n], { raiz: p.fsPath }), u = vscode.Uri.joinPath(p, n);
 		if (r.codigo || !await vscode.workspace.fs.stat(u).then(() => true, () => false)) { throw new Error(r.saida.trim().split('\n').slice(-3).join(' ') || 'A Aft não criou o projeto.'); }
+		await vscode.commands.executeCommand('vscode.openFolder', u, { forceNewWindow: !!host.pasta });
+	});
+	/* agentes de IA: projeto pronto, provas e rastro */
+	const provas = new Provas(ctx, maestro, log);
+	comando('provas', (q, nome) => q === 'rodar' ? provas.roda(nome) : provas.abre()); comando('rodarProvas', () => provas.roda());
+	comando('rastro', async () => { const c = maestro.conversa(); if (!c?.itens.length) { vscode.window.showInformationMessage('Esta conversa ainda está vazia.'); return; } await provas.mostra('Rastro da conversa', rastro(c, { modelo: maestro.nomeDoModelo((await maestro.acha(c.modelo))?.nome) })); });
+	comando('novoAgente', async () => {
+		const m = await vscode.window.showQuickPick([...MOLDES, ...(maestro.aft.existe ? [{ label: 'Agente em Aft', detail: 'Consulta documentos, usa ferramentas e pede licença. Feito na linguagem que vem com a Batuta.', aft: 'agente' }, { label: 'Modelo de linguagem em Aft', detail: 'Dados, treino, medida e conversa, do zero.', aft: 'llm' }] : [])], { title: 'Novo agente de IA', placeHolder: 'Todos rodam e passam nos próprios testes', matchOnDetail: true }); if (!m) { return; }
+		const n = await vscode.window.showInputBox({ title: 'Nome do projeto', value: m.sugestao ?? `meu-${m.aft}`, validateInput: x => /^[a-z][a-z0-9_-]{0,60}$/i.test(x) ? '' : 'Comece com letra e use letras, números e hífen.' }); if (!n) { return; }
+		const onde = maquina.existe ? (await vscode.window.showOpenDialog({ title: 'Em que pasta?', openLabel: 'Criar aqui', canSelectFolders: true, canSelectFiles: false, defaultUri: host.pasta?.uri }))?.[0] : host.pasta?.uri; if (!onde) { return; }
+		const u = vscode.Uri.joinPath(onde, n); if (await vscode.workspace.fs.stat(u).then(() => true, () => false)) { throw new Error(`Já existe uma pasta ${n} aí.`); }
+		if (m.aft) { const r = await maestro.aft.roda(['new', m.aft, n], { raiz: onde.fsPath }); if (r.codigo) { throw new Error(r.saida.trim().split('\n').slice(-3).join(' ')); } } else { await criaMolde(ctx.extensionUri, m.pasta, u, n); }
+		if (!maquina.existe || host.pasta && u.path.startsWith(`${host.pasta.uri.path}/`)) { await vscode.window.showTextDocument(vscode.Uri.joinPath(u, m.aft ? 'README.md' : 'LEIA-ME.md')).then(undefined, () => { }); return; }
 		await vscode.commands.executeCommand('vscode.openFolder', u, { forceNewWindow: !!host.pasta });
 	});
 	comando('aftPedir', async () => { await painel.abre(); painel.posta({ t: 'anexos', lista: [], texto: '/aft ' }); });

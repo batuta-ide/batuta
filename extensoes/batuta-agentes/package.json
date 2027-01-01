@@ -296,6 +296,26 @@
 				"icon": "$(browser)"
 			},
 			{
+				"category": "Batuta",
+				"command": "batuta.novoAgente",
+				"title": "Novo agente de IA"
+			},
+			{
+				"category": "Batuta",
+				"command": "batuta.provas",
+				"title": "Provas dos agentes (.batuta/provas.json)"
+			},
+			{
+				"category": "Batuta",
+				"command": "batuta.rodarProvas",
+				"title": "Rodar as provas dos agentes"
+			},
+			{
+				"category": "Batuta",
+				"command": "batuta.rastro",
+				"title": "Ver o rastro da conversa"
+			},
+			{
 				"command": "batuta.automacoes",
 				"title": "Automações",
 				"category": "Batuta",
@@ -470,6 +490,16 @@
 					"command": "batuta.mcpDoProjeto",
 					"when": "view == batuta.painel",
 					"group": "2@6"
+				},
+				{
+					"command": "batuta.rastro",
+					"when": "view == batuta.painel",
+					"group": "0@5"
+				},
+				{
+					"command": "batuta.provas",
+					"when": "view == batuta.painel",
+					"group": "2@7"
 				}
 			],
 			"editor/context": [
@@ -888,6 +918,11 @@
 						},
 						"uniqueItems": true,
 						"scope": "application"
+					},
+					"batuta.aft.documentacao": {
+						"type": "boolean",
+						"default": true,
+						"markdownDescription": "Em projetos com arquivos `.aft`, liga a documentação da linguagem, só para leitura, em `aft-lang.com.br`."
 					}
 				}
 			},
@@ -1315,6 +1350,10 @@
 			{
 				"fileMatch": "/.batuta/automacoes.json",
 				"url": "./esquemas/automacoes.json"
+			},
+			{
+				"fileMatch": "/.batuta/provas.json",
+				"url": "./esquemas/provas.json"
 			}
 		],
 		"walkthroughs": [
@@ -1413,6 +1452,17 @@
 						"when": "!isWeb",
 						"completionEvents": [
 							"onCommand:batuta.automacoes"
+						]
+					},
+					{
+						"id": "agentesdeia",
+						"title": "Crie o seu próprio agente de IA",
+						"description": "Um projeto que já roda, com testes e provas. O agente Engenheiro ajuda a mudar.\n[Novo agente de IA](command:batuta.novoAgente)",
+						"media": {
+							"markdown": "media/comeco-agentesdeia.md"
+						},
+						"completionEvents": [
+							"onCommand:batuta.novoAgente"
 						]
 					}
 				]

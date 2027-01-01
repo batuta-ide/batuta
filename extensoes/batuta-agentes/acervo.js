@@ -6,6 +6,7 @@ const { FERRAMENTAS } = require('./nucleo/ferramentas');
 
 const cfg = () => vscode.workspace.getConfiguration('batuta');
 const J = vscode.Uri.joinPath, le = async u => new TextDecoder().decode(await vscode.workspace.fs.readFile(u));
+const INDICE = require('./indice');
 const pasta = async u => { try { return await vscode.workspace.fs.readDirectory(u); } catch { return []; } };
 
 /** Skills, comandos e agentes em Markdown: os da Batuta, os da pessoa e os do projeto. */
@@ -26,7 +27,7 @@ class Acervo {
 		if (this.lendo) { return this.lendo; }
 		return this.lendo = (async () => {
 			const desligadas = this.ctx.globalState.get('skillsDesligadas', []), S = new Map(), C = new Map(), A = new Map();
-			const poeSkills = async (u, de, nome) => { await Promise.all((await pasta(u)).filter(([n, t]) => (t & vscode.FileType.Directory) && !n.startsWith('.')).slice(0, 400).map(async ([n]) => { const p = J(u, n); const s = await le(J(p, 'SKILL.md')).then(t => K.leSkill(t, n), () => null); if (s) { S.set(s.nome, { ...s, pasta: p, de, onde: nome, ligada: !desligadas.includes(s.nome) }); } })); };
+			const poeSkills = async (u, de, nome) => { await Promise.all((de === 'batuta' && INDICE ? INDICE.skills : await pasta(u)).filter(([n, t]) => (t & vscode.FileType.Directory) && !n.startsWith('.')).slice(0, 400).map(async ([n]) => { const p = J(u, n); const s = await le(J(p, 'SKILL.md')).then(t => K.leSkill(t, n), () => null); if (s) { S.set(s.nome, { ...s, pasta: p, de, onde: nome, ligada: !desligadas.includes(s.nome) }); } })); };
 			await poeSkills(J(this.ctx.extensionUri, 'skills'), 'batuta', 'veio com a Batuta');
 			for (const l of this.lugares('skills')) { await poeSkills(l.u, l.de, l.nome); }
 			const md = async (l, f, m) => { for (const [n, t] of await pasta(l.u)) { if (/\.md$/i.test(n) && !(t & vscode.FileType.Directory)) { const x = await le(J(l.u, n)).then(y => f(y, n), () => null); if (x) { m.set(x.nome.toLowerCase(), { ...x, de: l.de, arquivo: J(l.u, n) }); } } } };
@@ -49,7 +50,7 @@ class Acervo {
 			if (t.includes('\0')) { throw new Error('É um arquivo binário.'); }
 			return t.slice(0, 100000);
 		}
-		const f = []; const anda = async (u, c, n) => { for (const [x, t] of await pasta(u)) { if (x.startsWith('.') || f.length > 80) { continue; } const k = c ? `${c}/${x}` : x; if (t & vscode.FileType.Directory) { if (n) { await anda(J(u, x), k, n - 1); } } else if (k !== 'SKILL.md') { f.push(k); } } };
+		const f = []; const anda = async (u, c, n) => { for (const [x, t] of s.de === 'batuta' && INDICE ? INDICE[`skills/${u.path.split('/skills/').pop()}`] ?? [] : await pasta(u)) { if (x.startsWith('.') || f.length > 80) { continue; } const k = c ? `${c}/${x}` : x; if (t & vscode.FileType.Directory) { if (n) { await anda(J(u, x), k, n - 1); } } else if (k !== 'SKILL.md') { f.push(k); } } };
 		await anda(s.pasta, '', 3);
 		return `${s.corpo.slice(0, 80000)}${f.length ? `\n\n[Other files of this skill, read them with use_skill and the "file" field: ${f.join(', ')}]` : ''}${s.pasta.scheme === 'file' ? `\n[Folder of this skill on disk: ${s.pasta.fsPath}]` : ''}`;
 	}

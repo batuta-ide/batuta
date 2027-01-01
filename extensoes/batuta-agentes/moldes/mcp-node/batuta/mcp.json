@@ -1,0 +1,5 @@
+{
+	"servidores": {
+		"__NOME__": { "comando": "node", "args": ["servidor.mjs"] }
+	}
+}

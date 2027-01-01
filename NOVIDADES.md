@@ -7,6 +7,11 @@ O terminal já abre com um agente, e ele usa os modelos que você baixou.
 - **Do editor para o terminal**: selecione um trecho e mande para a ttyai pela paleta ou pelo botão direito. Nada vai antes do seu Enter.
 - **Abertura**: uma linha acompanha o carregamento de verdade e diz em que etapa ele está; se demorar, o símbolo marca o compasso. Quem pediu menos movimento no sistema entra direto.
 - **Tino**: a conversa no navegador fica a um comando, com a mesma conta da ttyai.
+- **Faça os seus agentes**: a paleta cria um agente ou um servidor MCP que já roda e passa nos testes, em Python, Node ou Aft. O novo agente **Engenheiro** adapta ao seu caso, com um manual de onze páginas.
+- **Provas**: pedidos com a resposta esperada, em um ou vários modelos, para saber se a mudança melhorou ou piorou.
+- **Rastro**: cada passo de uma conversa, com tempo, falhas e repetições.
+- **MCP de 2026**: servidores da versão nova do protocolo, sem sessão, funcionam junto dos antigos.
+- **Documentação da Aft**: num projeto em Aft, os agentes consultam o site da linguagem sozinhos.
 - **Aft 2.7**: redes neurais, modelos de linguagem e agentes feitos na linguagem, com 51 exercícios novos.
 
 # Batuta 1.2
