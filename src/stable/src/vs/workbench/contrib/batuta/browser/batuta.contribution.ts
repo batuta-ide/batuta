@@ -9,7 +9,7 @@ import { Disposable } from '../../../../base/common/lifecycle.js';
 import { mainWindow } from '../../../../base/browser/window.js';
 import { localize } from '../../../../nls.js';
 import { MenuId, MenuRegistry } from '../../../../platform/actions/common/actions.js';
-import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
+import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { Extensions, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
@@ -18,6 +18,8 @@ import { Registry } from '../../../../platform/registry/common/platform.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
 import { registerIcon } from '../../../../platform/theme/common/iconRegistry.js';
+import { isDark } from '../../../../platform/theme/common/theme.js';
+import { IThemeService } from '../../../../platform/theme/common/themeService.js';
 import { contaDaBatuta } from '../../../browser/parts/batutaConta.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { ViewContainerLocation } from '../../../common/views.js';
@@ -25,6 +27,8 @@ import { IExtensionService } from '../../../services/extensions/common/extension
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
 import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
 import { CHAVE_DA_ABERTURA } from './abertura.js';
+import { Aviso, Conversa, TelaDoJarvis } from './jarvisTela.js';
+import { fitaDoIcone } from './orbe.js';
 
 const FOTO = 'batuta.fotoDaConta', PAINEL = 'batuta.painelMostrado', ABERTURA = 'batuta.animacaoDeAbertura';
 const icone = registerIcon('batuta-agentes', Codicon.commentDiscussion, localize('batuta.icone', "Ícone do botão dos agentes."));
@@ -32,6 +36,8 @@ const icone = registerIcon('batuta-agentes', Codicon.commentDiscussion, localize
 /* ---- botão na barra de cima e menu próprio ao lado de Terminal ---- */
 
 MenuRegistry.appendMenuItem(MenuId.TitleBar, { command: { id: 'batuta.abrir', title: localize('batuta.agentes', "Abrir os agentes"), icon: icone }, group: 'navigation', order: 100 });
+const iconeDoJarvis = registerIcon('batuta-jarvis', Codicon.circleLargeFilled, localize('batuta.iconeJarvis', "Ícone do Jarvis na barra de cima."));
+MenuRegistry.appendMenuItem(MenuId.TitleBar, { command: { id: '_batuta.jarvis.alterna', title: localize('batuta.jarvis.abre', "Jarvis"), icon: iconeDoJarvis }, group: 'navigation', order: 101 });
 
 const menu = new MenuId('MenubarBatutaMenu');
 MenuRegistry.appendMenuItem(MenuId.MenubarMainMenu, { submenu: menu, title: { value: 'Agentes', original: 'Batuta', mnemonicTitle: localize({ key: 'batuta.menu', comment: ['&& denotes a mnemonic'] }, "Age&&ntes") }, order: 8 });
@@ -69,7 +75,7 @@ Registry.as<IConfigurationRegistry>(Extensions.Configuration).registerConfigurat
 });
 
 // Padrões que o editor lê antes de as extensões existirem.
-Registry.as<IConfigurationRegistry>(Extensions.Configuration).registerDefaultConfigurations([{ overrides: { 'workbench.startupEditor': 'none', 'window.menuBarVisibility': 'classic', 'workbench.secondarySideBar.defaultVisibility': 'hidden' } }]);
+Registry.as<IConfigurationRegistry>(Extensions.Configuration).registerDefaultConfigurations([{ overrides: { 'workbench.startupEditor': 'none', 'window.menuBarVisibility': 'classic', 'workbench.secondarySideBar.defaultVisibility': 'hidden', 'workbench.activityBar.experimental.fontSize': 19, 'workbench.statusBar.experimental.fontSize': 14, 'workbench.sideBar.experimental.fontSize': 14 } }]);
 
 /* ---- foto da conta ---- */
 
@@ -96,6 +102,35 @@ class JanelaDaBatuta extends Disposable implements IWorkbenchContribution {
 registerWorkbenchContribution2(JanelaDaBatuta.ID, JanelaDaBatuta, WorkbenchPhase.BlockRestore);
 
 
+
+/* ---- Jarvis: o ícone vivo e a tela no meio ---- */
+
+class JarvisNaJanela extends Disposable implements IWorkbenchContribution {
+	static readonly ID = 'workbench.contrib.batuta.jarvis';
+	constructor(
+		@ICommandService comandos: ICommandService,
+		@IWorkbenchLayoutService janela: IWorkbenchLayoutService,
+		@IThemeService temas: IThemeService
+	) {
+		super();
+		const tela = new TelaDoJarvis(mainWindow, () => janela.mainContainer, (c, ...a) => comandos.executeCommand(c, ...a), aberta => { comandos.executeCommand('batuta.jarvisTelaMudou', aberta).catch(() => { /* a extensão ainda não ligou */ }); });
+		const icone = () => {
+			const claro = !isDark(temas.getColorTheme().type), raiz = mainWindow.document.documentElement;
+			raiz.style.setProperty('--batuta-orbe', `url(${fitaDoIcone(mainWindow.document, 0, claro)})`);
+			raiz.style.setProperty('--batuta-orbe-ativa', `url(${fitaDoIcone(mainWindow.document, 1, claro)})`);
+		};
+		icone();
+		this._register(temas.onDidColorThemeChange(icone));
+		this._register({ dispose: () => tela.fecha() });
+		this._register(CommandsRegistry.registerCommand('_batuta.jarvis.alterna', () => tela.alterna()));
+		this._register(CommandsRegistry.registerCommand('_batuta.jarvis.abre', () => tela.abre()));
+		this._register(CommandsRegistry.registerCommand('_batuta.jarvis.estado', (_a, aviso: Aviso) => tela.estado(aviso ?? {})));
+		this._register(CommandsRegistry.registerCommand('_batuta.jarvis.conversa', (_a, conversa: Conversa) => tela.falas(conversa ?? {})));
+		this._register(CommandsRegistry.registerCommand('_batuta.jarvis.fala', (_a, o: { texto: string }) => tela.fala(o)));
+		this._register(CommandsRegistry.registerCommand('_batuta.jarvis.cala', () => tela.cala()));
+	}
+}
+registerWorkbenchContribution2(JarvisNaJanela.ID, JarvisNaJanela, WorkbenchPhase.BlockRestore);
 
 /* ---- o painel dos agentes vem de uma extensão, e a janela é montada antes dela: sem isto a lateral abre vazia ---- */
 

@@ -2,6 +2,7 @@
 const vscode = require('vscode');
 const maquina = require('./nucleo/maquina');
 const V = require('./nucleo/voz');
+const { semChaves } = require('./nucleo/vigia');
 const cfg = () => vscode.workspace.getConfiguration('batuta');
 const MOTORES = { groq: 'Groq', openai: 'OpenAI', mistral: 'Mistral', local: 'Whisper neste computador', openjarvis: 'OpenJarvis' };
 const PESOS = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin';
@@ -10,7 +11,37 @@ const PESOS = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-sm
 class Jarvis {
 	constructor(ctx, maestro, painel, atividade, log) { Object.assign(this, { ctx, maestro, painel, atividade, log, estado: '', ligado: false }); this.vigia(); }
 	get nome() { return cfg().get('jarvis.nome') || 'Jarvis'; }
-	diz(estado, texto = '') { this.estado = estado; this.painel.posta({ t: 'voz', estado, texto, ligado: this.ligado, nome: this.nome }); void vscode.commands.executeCommand('setContext', 'batuta.ouvindo', estado === 'ouvindo'); }
+	diz(estado, texto = '') { this.estado = estado; this.painel.posta({ t: 'voz', estado: estado === 'erro' ? '' : estado, texto, ligado: this.ligado, nome: this.nome }); this.naTela('estado', { estado, texto, ligado: this.ligado, nome: this.nome }); void vscode.commands.executeCommand('setContext', 'batuta.ouvindo', estado === 'ouvindo'); }
+
+	/* ---- a tela no meio da janela, que mora no editor ---- */
+	naTela(o, ...a) { return vscode.commands.executeCommand(`_batuta.jarvis.${o}`, ...a).then(x => x, () => undefined); }
+	get daTela() { return this.maestro.conversa(this.ctx.workspaceState.get('jarvis')); }
+	telaMudou(aberta) {
+		this.tela = aberta; this.escuta?.dispose(); this.escuta = undefined; clearTimeout(this.relogioDaTela); if (!aberta) { return; }
+		// O texto chega em pedacinhos: a tela recebe no maximo sete vezes por segundo.
+		this.escuta = this.maestro.evento(m => { if (m.c && m.c === this.daTela?.id && !this.marcado) { this.marcado = true; this.relogioDaTela = setTimeout(() => { this.marcado = false; this.mostraConversa(); }, 150); } }); this.marcado = false;
+		this.mostraConversa(); this.diz(this.estado === 'erro' ? '' : this.estado);
+	}
+	mostraConversa() {
+		const c = this.daTela; if (!this.tela) { return; } if (!c) { this.naTela('conversa', {}); return; }
+		const falas = c.itens.filter(i => i.texto && ['usuario', 'texto', 'erro', 'aviso', 'semchave'].includes(i.tipo)).slice(-8).map(i => ({ quem: i.tipo === 'usuario' ? 'eu' : 'ele', texto: V.semMarcas(semChaves(String(i.texto))).slice(-4000) }));
+		const p = c.itens.find(i => i.tipo === 'ferramenta' && i.estado === 'esperando');
+		this.naTela('conversa', { falas, trabalhando: !!c.trabalhando, pede: p ? { id: p.id, rotulo: p.pergunta ? 'Ele tem uma pergunta' : p.rotulo, resumo: String(p.pergunta?.texto ?? p.resumo ?? '').slice(0, 600), pergunta: !!p.pergunta } : null });
+	}
+	async mandaDaTela(texto) { const t = String(texto ?? '').trim(); if (!t) { return; } const c = this.conversa(); if (this.estado === 'erro') { this.diz(''); } const r = this.maestro.manda(t, { conversa: c }); this.mostraConversa(); try { await r; } finally { this.mostraConversa(); } }
+	paraDaTela(soVoz) { if (this.ligado || this.estado) { this.desliga(); } if (!soVoz && this.daTela?.trabalhando) { this.maestro.para(this.daTela); } }
+	respondeDaTela(id, sim) { if (this.daTela?.itens.some(i => i.id === id && i.estado === 'esperando' && !i.pergunta)) { this.maestro.responde(id, { sim: sim === true }); } }
+	async ajustaDaTela(id, v) {
+		if (id === 'acompanhar') { if (!!cfg().get('jarvis.acompanhar') !== !!v) { await vscode.commands.executeCommand('batuta.acompanhar'); } return; }
+		if (id === 'palavra') { await cfg().update('jarvis.palavra', !!v, vscode.ConfigurationTarget.Global); } else if (id === 'falar') { await cfg().update('jarvis.falar', v ? 'curto' : 'nao', vscode.ConfigurationTarget.Global); }
+	}
+	async situacao() {
+		const M = this.maestro, m = await M.acha(), d = { erros: 0, avisos: 0 }, falha = M.terminais?.ultimaFalha?.();
+		for (const [, l] of vscode.languages.getDiagnostics()) { for (const x of l) { if (x.severity === 0) { d.erros++; } else if (x.severity === 1) { d.avisos++; } } }
+		let ramo, mudancas; try { const g = vscode.extensions.getExtension('vscode.git'), r = g?.isActive ? g.exports.getAPI(1).repositories[0] : undefined; if (r) { ramo = r.state.HEAD?.name ?? r.state.HEAD?.commit?.slice(0, 8); mudancas = new Set([...r.state.workingTreeChanges, ...r.state.indexChanges, ...(r.state.untrackedChanges ?? []), ...r.state.mergeChanges].map(x => x.uri.toString())).size; } } catch { /* sem Git */ }
+		if (!this.motoresAte || Date.now() > this.motoresAte) { this.motoresAte = Date.now() + 15000; this.prontos = maquina.existe ? await this.motores().catch(() => []) : []; } const quer = cfg().get('jarvis.motor') || 'auto', t = quer === 'auto' ? this.prontos[0] : quer;
+		return { ...d, ramo, mudancas, modelo: M.nomeDoModelo(m?.nome), transcritor: MOTORES[t], projeto: M.host.pasta?.name, falha: falha?.comando.slice(0, 120), trabalhando: M.conversas.filter(c => c.trabalhando).length, automacoes: M.automacoes ? M.automacoes.lista.filter(a => M.automacoes.ligada(a)).length : 0, falar: cfg().get('jarvis.falar') !== 'nao', palavra: !!cfg().get('jarvis.palavra'), acompanhar: !!cfg().get('jarvis.acompanhar'), temVoz: !!maquina.existe };
+	}
 
 	/* ---- ouvir ---- */
 	async motores() {
@@ -48,10 +79,10 @@ class Jarvis {
 	}
 	/** Um toque: fala vira texto na caixa. Outro toque termina antes do silencio. */
 	async dita() {
-		if (this.estado === 'ouvindo') { await vscode.commands.executeCommand('_batuta.voz.para', true); return; } if (this.estado || this.ligado) { return; }
+		if (this.estado === 'ouvindo') { await vscode.commands.executeCommand('_batuta.voz.para', true); return; } if ((this.estado && this.estado !== 'erro') || this.ligado) { return; }
 		await this.painel.abre(); try { const t = await this.ouve(); if (t) { this.painel.posta({ t: 'ditado', texto: t }); } } catch (e) { this.falha(e); } finally { this.diz(''); }
 	}
-	falha(e) { if (e.message === 'parado') { return; } this.log.warn(`voz: ${e.message}`); vscode.window.showWarningMessage(e.message, ...(e.semMotor ? ['Escolher'] : [])).then(x => { if (x) { void vscode.commands.executeCommand('batuta.central', 'jarvis'); } }); }
+	falha(e) { if (e.message === 'parado') { return; } this.log.warn(`voz: ${e.message}`); if (this.tela) { this.ligado = false; this.diz('erro', e.message); return; } vscode.window.showWarningMessage(e.message, ...(e.semMotor ? ['Escolher'] : [])).then(x => { if (x) { void vscode.commands.executeCommand('batuta.central', 'jarvis'); } }); }
 
 	/* ---- conversar por voz ---- */
 	conversa() {
@@ -59,7 +90,7 @@ class Jarvis {
 		const n = M.nova('Jarvis'); void this.ctx.workspaceState.update('jarvis', n.id); return n;
 	}
 	async liga() {
-		if (this.ligado) { this.desliga(); return; } await this.painel.abre(); this.ligado = true; const c = this.controle = new AbortController(), s = c.signal; let vazias = 0;
+		if (this.ligado) { this.desliga(); return; } if (!this.tela) { await this.painel.abre(); } this.ligado = true; const c = this.controle = new AbortController(), s = c.signal; let vazias = 0;
 		const palavra = cfg().get('jarvis.palavra');
 		try {
 			while (!s.aborted) {
@@ -70,12 +101,12 @@ class Jarvis {
 				this.avisou = false; try { await this.maestro.manda(t, { conversa }); } finally { aviso.dispose(); } if (s.aborted) { break; }
 				const r = conversa.itens.slice(antes).filter(i => i.tipo === 'texto').at(-1)?.texto ?? conversa.itens.at(-1)?.texto; if (r) { await this.fala(r, s); }
 			}
-		} catch (e) { this.falha(e); } finally { if (this.controle === c) { this.ligado = false; this.diz(''); } }
+		} catch (e) { this.falha(e); } finally { if (this.controle === c) { this.ligado = false; if (this.estado !== 'erro') { this.diz(''); } } }
 	}
-	desliga() { this.controle?.abort(new Error('parado')); this.painel.posta({ t: 'cala' }); this.falou?.(); this.ligado = false; this.diz(''); }
+	desliga() { this.controle?.abort(new Error('parado')); this.painel.posta({ t: 'cala' }); void this.naTela('cala'); this.falou?.(); this.ligado = false; this.diz(''); }
 	fala(t, sinal) {
 		const x = V.paraFalar(t, cfg().get('jarvis.falar') === 'curto' ? 260 : 900); if (!x || cfg().get('jarvis.falar') === 'nao') { return Promise.resolve(); }
-		this.diz('falando', x); return new Promise(ok => { const fim = () => { clearTimeout(r); this.falou = undefined; sinal?.removeEventListener('abort', fim); ok(); }, r = setTimeout(fim, 4000 + x.length * 120); this.falou = fim; sinal?.addEventListener('abort', fim, { once: true }); this.painel.posta({ t: 'fala', texto: x, lingua: cfg().get('jarvis.idioma') || vscode.env.language, voz: cfg().get('jarvis.voz') || '', ritmo: cfg().get('jarvis.ritmo') || 1.05 }); });
+		this.diz('falando', x); return new Promise(ok => { const fim = () => { clearTimeout(r); this.falou = undefined; sinal?.removeEventListener('abort', fim); ok(); }, r = setTimeout(fim, 4000 + x.length * 120); this.falou = fim; sinal?.addEventListener('abort', fim, { once: true }); const o = { texto: x, lingua: cfg().get('jarvis.idioma') || vscode.env.language, voz: cfg().get('jarvis.voz') || '', ritmo: cfg().get('jarvis.ritmo') || 1.05 }; if (this.tela) { void this.naTela('fala', o).then(fim); } else { this.painel.posta({ t: 'fala', ...o }); } });
 	}
 
 	/* ---- acompanhar enquanto a pessoa programa ---- */

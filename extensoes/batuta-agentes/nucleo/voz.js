@@ -21,4 +21,6 @@ function paraFalar(t, max = 700) {
 const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** "Jarvis, roda os testes" vira "roda os testes". Sem o nome no comeco, devolve null. */
 function chamou(t, nome = 'Jarvis') { const s = semAcento(t), n = semAcento(nome), m = new RegExp(`^\\W*(?:ei|oi|ola|hey|ok)?\\W*(?:${n}|jarves|jarbas|djarvis|javis|charvis)\\b[\\s,.:!?]*`).exec(s); return m ? String(t).normalize('NFC').slice(m[0].length).trim() : null; }
-module.exports = { NUVEM, porServidor, limpa, paraFalar, chamou };
+/** Para ler numa tela sem marcacao: o texto inteiro, sem os sinais de Markdown. */
+function semMarcas(t) { return String(t).replace(/^```.*$/gm, '').replace(/^#{1,6}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\n{3,}/g, '\n\n').trim(); }
+module.exports = { semMarcas, NUVEM, porServidor, limpa, paraFalar, chamou };

@@ -2,7 +2,7 @@
 	"name": "batuta-agentes",
 	"displayName": "Batuta: agentes",
 	"description": "Agentes de IA que leem, escrevem, testam e revisam o seu projeto",
-	"version": "1.3.0",
+	"version": "1.4.0",
 	"publisher": "batuta",
 	"license": "MIT",
 	"private": true,
@@ -21,7 +21,11 @@
 		"onTerminalProfile:batuta.ttyai",
 		"onTerminalProfile:batuta.conversa",
 		"onCommand:batuta.situacao",
-		"onCommand:batuta.conversa"
+		"onCommand:batuta.conversa",
+		"onCommand:batuta.jarvis",
+		"onCommand:batuta.jarvisSituacao",
+		"onCommand:batuta.jarvisTelaMudou",
+		"onCommand:batuta.jarvisManda"
 	],
 	"capabilities": {
 		"untrustedWorkspaces": {
@@ -1211,6 +1215,12 @@
 						"scope": "application",
 						"markdownDescription": "Todo terminal novo já abre com a ttyai, o agente de IA do terminal. Quando ela fecha, o shell continua na mesma aba."
 					},
+					"batuta.ttyai.carregamento": {
+						"type": "boolean",
+						"default": true,
+						"scope": "application",
+						"markdownDescription": "Mostra a tela de carregamento enquanto a ttyai fica pronta no terminal. Qualquer tecla pula."
+					},
 					"batuta.ttyai.deixarPronta": {
 						"type": "boolean",
 						"default": true,
@@ -1326,6 +1336,8 @@
 		"configurationDefaults": {
 			"chat.disableAIFeatures": true,
 			"window.commandCenter": true,
+			"workbench.iconTheme": "batuta-icones",
+			"workbench.tree.indent": 14,
 			"terminal.integrated.defaultProfile.osx": "ttyai",
 			"terminal.integrated.defaultProfile.linux": "ttyai",
 			"terminal.integrated.defaultProfile.windows": "ttyai"
@@ -1482,6 +1494,13 @@
 				}
 			]
 		},
+		"iconThemes": [
+			{
+				"id": "batuta-icones",
+				"label": "Batuta",
+				"path": "./themes/batuta-icones.json"
+			}
+		],
 		"themes": [
 			{
 				"id": "Batuta Escuro",

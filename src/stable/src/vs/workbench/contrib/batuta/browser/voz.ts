@@ -5,6 +5,7 @@
 import { mainWindow } from '../../../../base/browser/window.js';
 import { encodeBase64, VSBuffer } from '../../../../base/common/buffer.js';
 import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
+import { volumeDaVoz } from './orbe.js';
 
 /* A gravação mora no editor porque as telas das extensões não alcançam o microfone. O som nunca toca o disco aqui. */
 
@@ -55,6 +56,7 @@ async function grava(pedido: { maximo?: number; silencio?: number; espera?: numb
 				let soma = 0;
 				for (const x of onda) { soma += x * x; }
 				const volume = Math.sqrt(soma / onda.length), agora = Date.now();
+				volumeDaVoz.valor = Math.min(1, volume * 9);
 				if (volume > Math.max(.012, ruido * 2.5)) {
 					// Três medidas seguidas: um estalo ou uma tecla não contam como fala.
 					if (++seguidas >= 3) { falou = true; }
@@ -80,6 +82,7 @@ async function grava(pedido: { maximo?: number; silencio?: number; espera?: numb
 		return { erro: e instanceof Error || e instanceof DOMException ? e.name : 'erro' };
 	} finally {
 		mainWindow.clearInterval(relogio);
+		volumeDaVoz.valor = 0;
 		entrada?.getTracks().forEach(t => t.stop());
 		void contexto?.close();
 		termina = undefined;

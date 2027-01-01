@@ -22,7 +22,7 @@ function anota(pasta) {
 }
 
 /* Os caminhos entram por argumento, nunca dentro do texto: nome de pasta com aspas nao vira comando. */
-const SH = `T="$1"; S="$2"; C="$3"
+const SH = `T="$1"; S="$2"; C="$3"; E="$4"; J="$5"
 if [ ! -x "$T" ]; then
   printf '\\n  \\033[1mttyai\\033[0m, o agente de IA deste terminal. Ela ainda não está neste computador.\\n\\n'
   printf '  \\033[38;2;255;106;74mEnter\\033[0m  instalar agora, cerca de 95 MB\\n  \\033[38;2;255;106;74ms\\033[0m      abrir o terminal comum desta vez\\n  \\033[38;2;255;106;74mn\\033[0m      abrir sempre o terminal comum\\n\\n  '
@@ -35,9 +35,11 @@ if [ ! -x "$T" ]; then
   [ -z "$r" ] && N=1
 else N=1; fi
 PATH="$HOME/.ttyai/bin:$PATH"; export PATH
-if [ -n "$N" ] && [ -x "$T" ]; then "$T"; printf '\\n  \\033[2mA ttyai fechou. O terminal continua aqui; escreva ttyai para voltar.\\033[0m\\n\\n'; fi
+if [ -n "$N" ] && [ -x "$T" ]; then
+  if [ -x "$E" ] && [ -f "$J" ]; then ELECTRON_RUN_AS_NODE=1 "$E" "$J" "$T"; fi
+  "$T"; printf '\\033[?1049l\\033[?25h\\n  \\033[2mA ttyai fechou. O terminal continua aqui; escreva ttyai para voltar.\\033[0m\\n\\n'; fi
 exec "$S" -l`;
-const PS = (t, c) => { const a = x => `'${x.replace(/'/g, "''")}'`; return `$t=${a(t)}; $c=${a(c)}; $vai=$true
+const PS = (t, c, e = '', j = '') => { const a = x => `'${x.replace(/'/g, "''")}'`; return `$t=${a(t)}; $c=${a(c)}; $vai=$true
 if (-not (Test-Path -LiteralPath $t)) {
   Write-Host ''; Write-Host '  ttyai, o agente de IA deste terminal. Ela ainda nao esta neste computador.'; Write-Host ''
   Write-Host '  Enter  instalar agora, cerca de 95 MB'; Write-Host '  s      abrir o terminal comum desta vez'; Write-Host '  n      abrir sempre o terminal comum'; Write-Host ''
@@ -45,12 +47,16 @@ if (-not (Test-Path -LiteralPath $t)) {
   if ($r -eq '') { Invoke-RestMethod ${SITE}/instalar.ps1 | Invoke-Expression; $t = Join-Path $HOME '.ttyai\\bin\\ttyai.exe' } else { $vai=$false; if ($r -eq 'n') { New-Item -ItemType Directory -Force $c | Out-Null; New-Item -ItemType File -Force (Join-Path $c 'terminal-comum') | Out-Null } }
 }
 $env:PATH = (Join-Path $HOME '.ttyai\\bin') + ';' + $env:PATH
-if ($vai -and (Test-Path -LiteralPath $t)) { & $t; Write-Host ''; Write-Host '  A ttyai fechou. O terminal continua aqui; escreva ttyai para voltar.'; Write-Host '' }`; };
+if ($vai -and (Test-Path -LiteralPath $t)) {
+  $e=${a(e)}; $j=${a(j)}
+  if ($e -and (Test-Path -LiteralPath $e)) { $env:ELECTRON_RUN_AS_NODE='1'; $p = Start-Process -FilePath $e -ArgumentList ('"' + $j + '"'), ('"' + $t + '"') -NoNewWindow -Wait -PassThru; Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue }
+  & $t; Write-Host ''; Write-Host '  A ttyai fechou. O terminal continua aqui; escreva ttyai para voltar.'; Write-Host '' }`; };
 
 /** O que o terminal integrado roda: a ttyai e, quando ela fecha, o shell de sempre na mesma aba. */
-function abre(exe, casca) {
-	if (win) { const p = /(pwsh|powershell)(\.exe)?$/i.test(casca ?? '') ? casca : 'powershell.exe'; return { shellPath: p, shellArgs: ['-NoLogo', '-NoExit', '-EncodedCommand', Buffer.from(PS(exe || padrao(), casa()), 'utf16le').toString('base64')] }; }
-	return { shellPath: '/bin/sh', shellArgs: ['-c', SH, 'ttyai', exe || padrao(), casca || process.env.SHELL || '/bin/sh', casa()] };
+function abre(exe, casca, carrega = true) {
+	const tela = carrega ? [process.execPath, path.join(__dirname, 'carregar.js')] : ['', ''];
+	if (win) { const p = /(pwsh|powershell)(\.exe)?$/i.test(casca ?? '') ? casca : 'powershell.exe'; return { shellPath: p, shellArgs: ['-NoLogo', '-NoExit', '-EncodedCommand', Buffer.from(PS(exe || padrao(), casa(), ...tela), 'utf16le').toString('base64')] }; }
+	return { shellPath: '/bin/sh', shellArgs: ['-c', SH, 'ttyai', exe || padrao(), casca || process.env.SHELL || '/bin/sh', casa(), ...tela] };
 }
 
 const roda = (exe, args, entrada) => new Promise((ok, nao) => {
