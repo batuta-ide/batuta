@@ -9,8 +9,10 @@ let serie = 0;
 const novoId = p => `${p}${Date.now().toString(36)}${(serie++).toString(36)}`;
 
 /** Ferramentas que este agente enxerga. A lista e fixa durante a conversa, para o cache valer. */
-function escolhe(agente, { extras = [], delega, maquina, aft, skills, navegador, computador, editor }) {
-	return [...FERRAMENTAS, ...extras].filter(f =>
+/** Sem pasta aberta, o agente ainda mexe na Batuta, no navegador e no computador. */
+const SEM_PASTA = new Set(['editor', 'browser', 'computer', 'read_terminal', 'activity', 'fetch_url', 'ask_user', 'update_plan', 'delegate', 'use_skill']);
+function escolhe(agente, { extras = [], delega, maquina, aft, skills, navegador, computador, editor, semPasta }) {
+	return [...FERRAMENTAS, ...extras].filter(f => (!semPasta || f.mcp || SEM_PASTA.has(f.name)) &&
 		(!f.maquina || maquina) && (!f.navegador || navegador) && (!f.computador || computador) && (!f.editor || editor) && (!f.aft || aft) && (f.name !== 'use_skill' || skills) && (f.name !== 'delegate' || delega) &&
 		(!agente.ferramentas || f.sempre || agente.ferramentas.includes(f.name) || (f.mcp && agente.ferramentas.includes('mcp')) || (f.name === 'delegate' && agente.ferramentas.includes('delegate'))));
 }
@@ -134,7 +136,7 @@ async function executa(b, cartao, f, s, d) {
 		if (v.d === 'nao') { return falha(v.por, 'negado'); }
 		if (v.d === 'perguntar') {
 			cartao.estado = 'esperando';
-			cartao.por = v.por;
+			cartao.por = v.por; cartao.porVoz = !v.por || (!!acao.leve && !acao.serio);
 			cartao.entrada = f.mcp ? JSON.stringify(e, null, 2).slice(0, 4000) : undefined;
 			cartao.previa = !f.escreve ? undefined : e.edits ? { antes: e.edits.map(x => x.old_text).join('\n\n'), depois: e.edits.map(x => x.new_text).join('\n\n') } : { antes: e.old_text, depois: e.new_text ?? e.content };
 			cartao.lembrar = !v.sempre && !v.por && ['comando', 'mcp', 'rede', 'navegar'].includes(acao.tipo);
@@ -185,4 +187,4 @@ async function compacta(s, d) {
 	s.mensagens = [{ role: 'user', content: [{ type: 'text', text: `<summary of the previous part of this conversation>\n${resumo}\n</summary>` }] }, { role: 'assistant', content: [{ type: 'text', text: 'Entendido. Continuo daqui.' }] }];
 	return resumo;
 }
-module.exports = { roda, escolhe, compacta, novoId };
+module.exports = { roda, escolhe, executa, compacta, novoId };

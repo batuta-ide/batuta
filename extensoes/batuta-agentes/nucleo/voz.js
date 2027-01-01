@@ -26,4 +26,15 @@ function chamou(t, nome = 'Jarvis') { const s = semAcento(t), n = semAcento(nome
 const linhaDeTabela = l => { const c = l.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim()); return c[0] + (c.length > 1 ? ': ' + c.slice(1).filter(Boolean).join(', ') : ''); };
 const semTabela = t => t.replace(/^[ \t]*\|.+\|[ \t]*\n[ \t]*\|[ \t:|-]+\|[ \t]*(\n(?:[ \t]*\|.+\|[ \t]*(?:\n|$))*)?/gm, (_m, corpo) => (corpo ?? '').split('\n').filter(l => l.trim()).map(linhaDeTabela).join('\n') + '\n');
 function semMarcas(t) { return semTabela(String(t)).replace(/^```.*$/gm, '').replace(/^#{1,6}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\n{3,}/g, '\n\n').trim(); }
-module.exports = { semMarcas, NUVEM, porServidor, limpa, paraFalar, chamou };
+/** "pode", "sim, pode rodar", "nao, deixa". Na duvida, nada: quem decide e a pessoa. */
+function simOuNao(t) {
+	const s = semAcento(t).replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!s || s.length > 60) { return undefined; }
+	if (/\b(nao|nunca|cancela|cancelar|negativo|recuso|para|pare|deixa|espera|no)\b/.test(s)) { return false; }
+	return /^(jarvis )?(sim|pode|claro|ok|okay|isso|permito|permitir|autorizo|confirmo|confirma|manda|vai|faz|faca|positivo|com certeza|yes)\b/.test(s) ? true : undefined;
+}
+/** A opcao que a pessoa falou: pelo numero, pela ordem ou pelo nome. */
+function opcao(t, l) {
+	if (!l.length) { return undefined; } const s = semAcento(t).replace(/[^a-z0-9 ]+/g, ' ').trim(), igual = l.filter(o => { const x = semAcento(o).replace(/[^a-z0-9 ]+/g, ' ').trim(); return x && (s === x || s.includes(x) || (s.length > 3 && x.includes(s))); }); if (igual.length === 1) { return igual[0]; }
+	const n = [/\b(1|um|uma|primeir[ao])\b/, /\b(2|dois|duas|segund[ao])\b/, /\b(3|tres|terceir[ao])\b/, /\b(4|quatro|quart[ao])\b/, /\b(5|cinco|quint[ao])\b/].findIndex(r => r.test(s)); return s.length < 30 && n >= 0 ? l[n] : undefined;
+}
+module.exports = { simOuNao, opcao, semMarcas, NUVEM, porServidor, limpa, paraFalar, chamou };

@@ -24,6 +24,7 @@ import { contaDaBatuta } from '../../../browser/parts/batutaConta.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { ViewContainerLocation } from '../../../common/views.js';
 import { IExtensionService } from '../../../services/extensions/common/extensions.js';
+import { IHostService } from '../../../services/host/browser/host.js';
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
 import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
 import { CHAVE_DA_ABERTURA } from './abertura.js';
@@ -35,6 +36,8 @@ const icone = registerIcon('batuta-agentes', Codicon.commentDiscussion, localize
 
 /* ---- botão na barra de cima e menu próprio ao lado de Terminal ---- */
 
+const iconeDaJanela = registerIcon('batuta-janela', Codicon.commentDiscussionSparkle, localize('batuta.iconeJanela', "Ícone da janela dos agentes na barra de cima."));
+MenuRegistry.appendMenuItem(MenuId.TitleBar, { command: { id: 'batuta.janela', title: localize('batuta.janelaAbre', "Abrir a janela dos agentes"), icon: iconeDaJanela }, group: 'navigation', order: 99 });
 MenuRegistry.appendMenuItem(MenuId.TitleBar, { command: { id: 'batuta.abrir', title: localize('batuta.agentes', "Abrir os agentes"), icon: icone }, group: 'navigation', order: 100 });
 const iconeDoJarvis = registerIcon('batuta-jarvis', Codicon.circleLargeFilled, localize('batuta.iconeJarvis', "Ícone do Jarvis na barra de cima."));
 MenuRegistry.appendMenuItem(MenuId.TitleBar, { command: { id: '_batuta.jarvis.alterna', title: localize('batuta.jarvis.abre', "Jarvis"), icon: iconeDoJarvis }, group: 'navigation', order: 101 });
@@ -44,6 +47,7 @@ MenuRegistry.appendMenuItem(MenuId.MenubarMainMenu, { submenu: menu, title: { va
 const naWeb = IsWebContext.negate();
 const itens: [string, string, string, typeof naWeb?][] = [
 	['1', 'batuta.abrir', localize('batuta.m.abrir', "Abrir os agentes")],
+	['1', 'batuta.janela', localize('batuta.m.janela', "Abrir a janela dos agentes")],
 	['1', 'batuta.nova', localize('batuta.m.nova', "Nova conversa")],
 	['1', 'batuta.jarvis', localize('batuta.m.jarvis', "Falar com o Jarvis"), naWeb],
 	['1', 'batuta.paleta', localize('batuta.m.paleta', "Todas as ações...")],
@@ -76,6 +80,10 @@ Registry.as<IConfigurationRegistry>(Extensions.Configuration).registerConfigurat
 
 // Padrões que o editor lê antes de as extensões existirem.
 Registry.as<IConfigurationRegistry>(Extensions.Configuration).registerDefaultConfigurations([{ overrides: { 'workbench.startupEditor': 'none', 'window.menuBarVisibility': 'classic', 'workbench.secondarySideBar.defaultVisibility': 'hidden', 'workbench.activityBar.experimental.fontSize': 19, 'workbench.statusBar.experimental.fontSize': 14, 'workbench.sideBar.experimental.fontSize': 14 } }]);
+
+/* ---- da janela dos agentes de volta ao editor ---- */
+
+CommandsRegistry.registerCommand('_batuta.janela.editor', accessor => accessor.get(IHostService).focus(mainWindow));
 
 /* ---- foto da conta ---- */
 

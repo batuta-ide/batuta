@@ -2,7 +2,7 @@
 	"name": "batuta-agentes",
 	"displayName": "Batuta: agentes",
 	"description": "Agentes de IA que leem, escrevem, testam e revisam o seu projeto",
-	"version": "1.4.0",
+	"version": "1.5.0",
 	"publisher": "batuta",
 	"license": "MIT",
 	"private": true,
@@ -188,6 +188,17 @@
 			{
 				"command": "batuta.skills",
 				"title": "Skills e comandos",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.janela",
+				"title": "Abrir a janela dos agentes",
+				"category": "Batuta",
+				"icon": "$(link-external)"
+			},
+			{
+				"command": "batuta.janelaAqui",
+				"title": "Abrir os agentes numa aba",
 				"category": "Batuta"
 			},
 			{
@@ -444,6 +455,11 @@
 					"command": "batuta.registro",
 					"when": "view == batuta.painel",
 					"group": "9"
+				},
+				{
+					"command": "batuta.janela",
+					"when": "view == batuta.painel",
+					"group": "navigation@1"
 				},
 				{
 					"command": "batuta.telaCheia",
@@ -708,6 +724,11 @@
 				"key": "ctrl+n",
 				"mac": "cmd+n",
 				"when": "focusedView == batuta.painel"
+			},
+			{
+				"command": "batuta.janela",
+				"key": "ctrl+alt+a",
+				"mac": "ctrl+cmd+a"
 			},
 			{
 				"command": "batuta.telaCheia",
@@ -1248,6 +1269,7 @@
 							"groq",
 							"openai",
 							"mistral",
+							"fish",
 							"openjarvis"
 						],
 						"enumDescriptions": [
@@ -1256,6 +1278,7 @@
 							"Groq, com a sua chave",
 							"OpenAI, com a sua chave",
 							"Mistral, com a sua chave",
+							"Fish Audio, com a sua chave",
 							"O servidor OpenJarvis em localhost:8000"
 						],
 						"scope": "application",
@@ -1295,6 +1318,42 @@
 						"default": "",
 						"scope": "application",
 						"markdownDescription": "Nome da voz do sistema, por exemplo `Luciana`. Vazio escolhe a do idioma."
+					},
+					"batuta.jarvis.vozDe": {
+						"type": "string",
+						"default": "sistema",
+						"enum": [
+							"sistema",
+							"fish"
+						],
+						"enumDescriptions": [
+							"As vozes do próprio sistema, sem internet",
+							"Fish Audio, com a sua chave"
+						],
+						"scope": "application",
+						"markdownDescription": "De onde vem a voz do Jarvis."
+					},
+					"batuta.jarvis.vozFish": {
+						"type": "string",
+						"default": "",
+						"scope": "application",
+						"markdownDescription": "Identificador da voz do Fish Audio. Escolha pela Central, em Jarvis e voz."
+					},
+					"batuta.jarvis.modeloFish": {
+						"type": "string",
+						"default": "s3-pro-free",
+						"enum": [
+							"s3-pro-free",
+							"s3-pro",
+							"s2.1-pro"
+						],
+						"enumDescriptions": [
+							"S3 Pro grátis: não aceita mudar a velocidade",
+							"S3 Pro, cobrado pelo Fish Audio",
+							"S2.1 Pro, cobrado pelo Fish Audio"
+						],
+						"scope": "application",
+						"markdownDescription": "Modelo que gera a voz no Fish Audio."
 					},
 					"batuta.jarvis.ritmo": {
 						"type": "number",

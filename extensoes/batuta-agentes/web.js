@@ -7,6 +7,7 @@ const vscode = require('vscode');
 const { Host } = __pede('host.js');
 const { Maestro, cfg } = __pede('maestro.js');
 const { Painel } = __pede('painel.js');
+const { Janela } = __pede('janela.js');
 const { EdicaoEmLinha, Completar } = __pede('linha.js');
 const { Nuvem } = __pede('nuvem.js');
 const { Central } = __pede('central.js');
@@ -81,7 +82,7 @@ async function activate(original) {
 	const log = vscode.window.createOutputChannel('Batuta', { log: true });
 	await projetoDoNavegador().catch(e => log.warn(String(e)));
 	const host = new Host(), maestro = new Maestro(ctx, host, log), painel = new Painel(ctx, maestro, log), linha = new EdicaoEmLinha(maestro), nuvem = new Nuvem(ctx, maestro, log);
-	const terminais = maestro.terminais = host.terminais = new Terminais(ctx, host, log), atividade = maestro.atividade = new Atividade(ctx, host, maestro, terminais), automacoes = maestro.automacoes = new Automacoes(ctx, maestro, terminais, log), jarvis = maestro.jarvis = new Jarvis(ctx, maestro, painel, atividade, log), central = new Central(ctx, maestro, nuvem, log);
+	const terminais = maestro.terminais = host.terminais = new Terminais(ctx, host, log), atividade = maestro.atividade = new Atividade(ctx, host, maestro, terminais), automacoes = maestro.automacoes = new Automacoes(ctx, maestro, terminais, log), jarvis = maestro.jarvis = new Jarvis(ctx, maestro, painel, atividade, log), central = new Central(ctx, maestro, nuvem, log), janela = new Janela(ctx, maestro, painel, log);
 	maestro.antesMudou = new vscode.EventEmitter();
 	const S = ctx.subscriptions, comando = (n, f) => S.push(vscode.commands.registerCommand(`batuta.${n}`, async (...a) => { try { return await f(...a); } catch (e) { log.error(e.stack ?? String(e)); vscode.window.showErrorMessage(`Batuta: ${e.message}`); } }));
 	S.push(log, maestro.mudou, maestro.antesMudou, { dispose: () => maestro.fecha() },
@@ -95,6 +96,7 @@ async function activate(original) {
 	comando('parar', () => maestro.para());
 	comando('compactar', () => maestro.compacta(maestro.conversa()));
 	comando('perguntar', async () => { const t = await vscode.window.showInputBox({ title: 'Perguntar aos agentes', placeHolder: 'O que vamos fazer?' }); if (t) { await painel.abre(); await maestro.manda(t); } });
+	comando('janela', () => janela.abre()); comando('janelaAqui', () => janela.abre({ aqui: true }));
 	comando('telaCheia', async () => { await painel.abre(); await vscode.commands.executeCommand('workbench.action.toggleMaximizedAuxiliaryBar'); });
 	comando('renomear', async id => { const c = maestro.conversa(typeof id === 'string' ? id : undefined); if (!c) { return; } const n = await vscode.window.showInputBox({ title: 'Nome da conversa', value: c.titulo }); if (n) { await maestro.renomeia(c.id, n); } });
 	comando('exportar', async () => { const c = maestro.conversa(); if (!c?.itens.length) { vscode.window.showInformationMessage('Esta conversa ainda está vazia.'); return; } await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: maestro.emTexto(c) })); });
@@ -148,7 +150,7 @@ async function activate(original) {
 	comando('automacoes', () => central.abre('automacoes')); comando('integracoes', () => central.abre('mcp'));
 	comando('automacoesArquivo', async () => { if (!host.pasta) { vscode.window.showInformationMessage('Abra uma pasta primeiro.'); return; } if (await host.ler(ARQ) === null) { await host.escrever(ARQ, '{\n\t"automacoes": []\n}\n'); } await vscode.window.showTextDocument(host.uri(ARQ)); });
 	comando('jarvis', async () => { await jarvis.naTela('abre'); jarvis.tela ??= true; try { soNoComputador(); } catch (e) { jarvis.diz('erro', e.message); return; } return jarvis.liga(); });
-	comando('jarvisTelaMudou', v => jarvis.telaMudou(!!v)); comando('jarvisSituacao', () => jarvis.situacao()); comando('jarvisManda', t => jarvis.mandaDaTela(t)); comando('jarvisPara', soVoz => jarvis.paraDaTela(soVoz === true)); comando('jarvisResponde', (id, sim) => jarvis.respondeDaTela(String(id), sim)); comando('jarvisAjusta', (id, v) => jarvis.ajustaDaTela(String(id), v)); comando('jarvisNoPainel', () => painel.abre(jarvis.daTela?.id));
+	comando('jarvisTelaMudou', v => jarvis.telaMudou(!!v)); comando('jarvisNova', () => { jarvis.novaDaTela(); }); comando('jarvisSituacao', () => jarvis.situacao()); comando('jarvisManda', t => jarvis.mandaDaTela(t)); comando('jarvisPara', soVoz => jarvis.paraDaTela(soVoz === true)); comando('jarvisResponde', (id, sim) => jarvis.respondeDaTela(String(id), sim)); comando('jarvisAjusta', (id, v) => jarvis.ajustaDaTela(String(id), v)); comando('jarvisNoPainel', () => painel.abre(jarvis.daTela?.id));
 	 comando('ditar', () => { if (!maquina.existe) { throw new Error('A voz funciona no aplicativo do computador.'); } return jarvis.dita(); }); comando('voz', () => central.abre('jarvis'));
 	comando('acompanhar', async () => { const v = !cfg().get('jarvis.acompanhar'); if (v && await vscode.window.showInformationMessage('Deixar o Jarvis acompanhar o que você programa?', { modal: true, detail: 'Quando você para de digitar, os trechos que você mudou vão para o modelo escolhido, no máximo uma vez a cada dois minutos. Isso gasta tokens. Arquivos de senha nunca vão.' }, 'Ligar') !== 'Ligar') { return; } await cfg().update('jarvis.acompanhar', v, vscode.ConfigurationTarget.Global); vscode.window.showInformationMessage(v ? 'O Jarvis está acompanhando. O que ele notar aparece em Problemas.' : 'O Jarvis parou de acompanhar.'); });
 	/** O editor le daqui a situacao que mostra na tela vazia. */
@@ -519,7 +521,7 @@ const perigo = comando => PERIGO.find(([r]) => r.test(comando))?.[1] ?? '';
  */
 function decide(acao, cfg, modoDaConversa = 'agente') {
 	if (modoDaConversa !== 'agente' && acao.tipo !== 'ler') {
-		if (acao.tipo === 'editar' || acao.tipo === 'comando' || acao.tipo === 'mcp' || acao.tipo === 'computador' || (acao.tipo === 'navegar' && acao.mexe)) {
+		if (acao.tipo === 'editar' || acao.tipo === 'comando' || acao.tipo === 'mcp' || acao.tipo === 'computador' || acao.tipo === 'editor' || (acao.tipo === 'navegar' && acao.mexe)) {
 			return { d: 'nao', por: `Esta conversa está no modo ${modoDaConversa}: só leitura. Descreva o que faria e peça para mudar para o modo agente.` };
 		}
 	}
@@ -548,6 +550,7 @@ function decide(acao, cfg, modoDaConversa = 'agente') {
 		if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|[\w.-]+\.localhost)(:\d+)?(\/|$)/i.test(acao.alvo)) { return { d: 'sim' }; }
 		return decide({ tipo: 'rede', alvo: acao.alvo }, cfg);
 	}
+	if (acao.tipo === 'editor') { return cfg.modo === 'tudo' ? { d: 'sim' } : { d: 'perguntar' }; }
 	if (acao.tipo === 'computador') { return { d: 'perguntar', por: acao.serio || 'mexe fora do projeto, no seu computador', sempre: true }; }
 	return cfg.modo === 'tudo' || (cfg.mcpPermitidos ?? []).includes(acao.alvo) ? { d: 'sim' } : { d: 'perguntar' };
 }
@@ -573,12 +576,14 @@ const { Locais } = __pede('nucleo/locais.js');
 const { Acervo } = __pede('acervo.js');
 const { Contas } = __pede('contas.js');
 const { Externos } = __pede('externo.js');
+const { LEVA } = __pede('nucleo/ponte.js');
 const { HostCopia, criaCopia, trazCopia, apagaCopia } = __pede('copias.js');
 const { Aft } = __pede('aft.js');
 const { Navegador, acha: achaNavegador } = __pede('nucleo/navegador.js');
 const { acoes: computador } = __pede('nucleo/computador.js');
 const { entra: entraMcp, renova } = __pede('nucleo/oauth.js');
 const { decide } = __pede('nucleo/politica.js');
+const editor = __pede('editor.js');
 const { semChaves } = __pede('nucleo/vigia.js');
 
 const cfg = () => vscode.workspace.getConfiguration('batuta');
@@ -604,6 +609,10 @@ class Maestro {
 		this.pronto = this.carrega();
 	}
 	diz(m) { this.mudou.fire(m); }
+	/** Navegador e computador nao dependem de uma pasta; so do aplicativo e, havendo pasta, da confianca nela. */
+	get podeForaDaPasta() { return !!maquina.existe && (this.host.podeRodar || !this.host.pasta); }
+	/** Um canto vazio para o programa de uma conta abrir quando nao ha pasta aberta. */
+	async canto() { if (this.host.raiz || !maquina.existe) { return ''; } const u = vscode.Uri.joinPath(this.ctx.globalStorageUri, 'sem-pasta'); await vscode.workspace.fs.createDirectory(u); return u.fsPath; }
 
 	/* ---- provedores, chaves e modelos ---- */
 	provedores() {
@@ -698,7 +707,7 @@ class Maestro {
 	}
 	/** O navegador de um agente. Cada conversa, e cada agente de uma equipe, tem a sua janela. */
 	navegador(dono = this) {
-		let n = this.navegadores.get(dono); if (n) { return n; } if (!Navegador || !this.host.podeRodar) { throw new Error('O navegador do agente precisa do aplicativo no computador.'); }
+		let n = this.navegadores.get(dono); if (n) { return n; } if (!Navegador || !this.podeForaDaPasta) { throw new Error('O navegador do agente precisa do aplicativo no computador.'); }
 		const usados = new Set([...this.navegadores.values()].map(x => x.lugar)); let i = 0; while (usados.has(i)) { i++; }
 		n = new Navegador({ pasta: vscode.Uri.joinPath(this.ctx.globalStorageUri, 'navegador', String(i)).fsPath, programa: cfg().get('navegador.programa'), escondido: cfg().get('navegador.mostrar') === false, largura: 1280, altura: 860 }); n.lugar = i; this.navegadores.set(dono, n); return n;
 	}
@@ -780,7 +789,7 @@ class Maestro {
 		const c = this.conversa(), agentes = await this.agentes(), m = await this.acha(c?.modelo), acervo = await this.acervo.tudo();
 		this.diz({
 			t: 'estado', cheio: !!cheio, atual: this.atual,
-			conversas: this.conversas.map(x => ({ id: x.id, titulo: x.titulo, agente: x.nomeAgente, trabalhando: !!x.trabalhando, espera: x.itens.some(i => i.estado === 'esperando'), quando: x.quando, vazia: !x.itens.length, copia: !!x.copia })),
+			conversas: this.conversas.map(x => ({ id: x.id, titulo: x.titulo, agente: x.nomeAgente, trabalhando: !!x.trabalhando, espera: x.itens.some(i => i.estado === 'esperando'), quando: x.quando, vazia: !x.itens.length, copia: !!x.copia, feita: !!x.feita, arquivos: new Set(x.voltas.flatMap(v => Object.entries(v.arquivos).filter(([, a]) => !a.aceito).map(([k]) => k))).size })),
 			conversa: c && { id: c.id, titulo: c.titulo, agente: c.nomeAgente, modo: c.modo, trabalhando: !!c.trabalhando, passo: c.passo ?? '', uso: c.uso, plano: c.plano, mudancas: this.mudancas(c), itens: cheio ? c.itens : undefined, modelo: c.modelo, fila: c.fila.length, copia: c.copia && { ramo: c.copia.ramo, pasta: c.copia.pasta }, meta: c.meta ?? '' },
 			agentes: agentes.map(a => ({ nome: a.nome, cor: a.cor, descricao: a.descricao })), erroAgentes: this.erroAgentes, modos: MODOS, modelo: m?.nome ?? '', modeloNome: this.nomeDoModelo(m?.nome), temChave: !!m, externo: !!m?.externo, eu: this.eu && { login: this.eu.login, foto: this.eu.foto }, podeCopiar: this.host.podeRodar,
 			atalhos: [...acervo.comandos.map(x => ['/' + x.nome, x.descricao]), ...acervo.skills.filter(x => x.ligada).map(x => ['/' + x.nome, x.descricao.slice(0, 160)]), ...this.mcp.flatMap(s => s.estado === 'ligado' ? s.pedidos.map(p => [`/${s.nome}:${p.name}`, (p.description ?? p.title ?? '').slice(0, 160)]) : [])].slice(0, 200),
@@ -801,7 +810,7 @@ class Maestro {
 		const item = { id: novoId('i'), tipo: 'usuario', texto, anexos: anexos.map(a => a.nome) };
 		if (c.trabalhando) { c.fila.push({ partes, item }); this.poe(c, { ...item, naFila: true }); this.resumo(); return; }
 		if (!c.itens.length) { c.titulo = texto.split('\n')[0].slice(0, 60) || anexos[0]?.nome || 'Conversa'; }
-		const volta = { item: item.id, mensagens: c.mensagens.length, arquivos: {} };
+		const volta = { item: item.id, mensagens: c.mensagens.length, arquivos: {} }; c.feita = undefined;
 		c.plano = [];
 		c.voltas.push(volta);
 		c.mensagens.push({ role: 'user', content: partes });
@@ -883,7 +892,7 @@ class Maestro {
 		c.trabalhando = true; c.controle = new AbortController(); c.passo = 'Pensando'; this.resumo();
 		vscode.commands.executeCommand('setContext', 'batuta.trabalhando', true);
 		try {
-			m = await this.prepara(m, x => this.passo(c, x));
+			m = await this.prepara(m, x => this.passo(c, x)); if (m.externo) { this.cantoPronto = await this.canto(); }
 			if (!m.externo && c.uso.contexto > (cfg().get('contexto.limite') ?? 150000) && c.mensagens.length > 4) { await this.resume(c, m, volta); }
 			if (!m.externo && (!c.sistema || c.sistemaDe !== agente.nome)) {
 				c.sistema = await this.montaSistema(agente, agentes, true, c); c.sistemaDe = agente.nome;
@@ -891,7 +900,7 @@ class Maestro {
 			const d = this.dependencias(c, agente, agentes, m, volta, { delega: true, sinal: c.controle.signal });
 			let r, voltas = 0;
 			for (;;) {
-				r = m.externo ? await this.rodaExterno(c, d) : await roda(c, d);
+				r = m.externo ? await this.comFolego(c, d) : await roda(c, d);
 				if (r.fim === 'parado') { break; }
 				if (!c.fila.length) {
 					const falhou = voltas < (c.meta ? 12 : 3) && r.fim === 'fim' && await this.confereNoFim(c, volta, d); if (!falhou) { break; }
@@ -913,6 +922,16 @@ class Maestro {
 			if (c.id !== this.atual || !vscode.window.state.focused) { this.diz({ t: 'terminou', c: c.id, titulo: c.titulo }); }
 		}
 	}
+	/** O programa de uma conta as vezes cai ou perde a sessao entre um pedido e outro. Se ele ainda nao fez nada, recomeca uma vez, com a conversa junto. */
+	async comFolego(c, d) {
+		const n = c.itens.length;
+		try { return await this.rodaExterno(c, d); }
+		catch (e) {
+			if (e.entrar || d.sinal.aborted || c.itens.length > n) { throw e; }
+			this.log.warn(`${d.conta.nome} falhou antes de começar (${e.message}). Tentando de novo.`); this.passo(c, `Reabrindo ${d.conta.nome}`);
+			this.externos.solta(c.id, true); c.sessaoExterna = undefined; c.externoAte = 0; return this.rodaExterno(c, d);
+		}
+	}
 	/** Uma volta com o programa de uma conta (Claude, Gemini, Grok...). A conversa continua sendo da Batuta. */
 	async rodaExterno(c, d) {
 		const partes = c.mensagens.at(-1).content, feito = c.externoAte ?? 0;
@@ -923,8 +942,8 @@ class Maestro {
 	async contextoExterno(c, d, desde, novo) {
 		const o = [], diz = b => b.type === 'text' ? b.text : b.type === 'tool_use' ? `[${b.name} ${JSON.stringify(b.input).slice(0, 300)}]` : '';
 		if (novo) {
-			const papel = d.agente.instrucoes, regras = await this.regras(true), idioma = cfg().get('idiomaDasRespostas');
-			const l = [papel && `Your role in this session (${d.agente.nome}): ${papel}`, idioma && `Reply in ${idioma}.`, regras && `Rules of the user and of the project:\n${regras}`].filter(Boolean); if (l.length) { o.push({ type: 'text', text: `<instructions>\n${l.join('\n\n')}\n</instructions>` }); }
+			const papel = d.agente.instrucoes, regras = await this.regras(true), idioma = cfg().get('idiomaDasRespostas'), nossas = (d.ferramentas ?? []).filter(f => !f.mcp && LEVA.has(f.name)), skills = nossas.some(f => f.name === 'use_skill') ? paraOPrompt(await this.acervo.skills()) : '', equipe = nossas.some(f => f.name === 'delegate') ? (await this.agentes()).filter(a => a.nome !== d.agente.nome) : [];
+			const l = [nossas.length && `You work inside Batuta, a code editor, and the user is looking at it. Besides your own tools, the MCP server whose name starts with "batuta" gives you: ${nossas.map(f => f.name).join(', ')}. They act on the real window, browser, computer and terminal of the user. When a request needs them, load and call them: do not say you cannot. Batuta itself asks the user for permission when needed.`, equipe.length && `Agents you can call with delegate:\n${equipe.map(a => `- ${a.nome}: ${a.descricao}`).join('\n')}`, skills && `Skills (load with use_skill):\n${skills}`, !this.host.pasta && 'No folder is open in the editor. Use the batuta tools; to work on files, ask the user to open a folder.', papel && `Your role in this session (${d.agente.nome}): ${papel}`, idioma && `Reply in ${idioma}.`, regras && `Rules of the user and of the project:\n${regras}`].filter(Boolean); if (l.length) { o.push({ type: 'text', text: `<instructions>\n${l.join('\n\n')}\n</instructions>` }); }
 		}
 		const antes = c.mensagens.slice(desde, -1).map(m => `${m.role === 'user' ? 'User' : 'Agent'}: ${typeof m.content === 'string' ? m.content : m.content.map(diz).filter(Boolean).join('\n')}`).join('\n\n');
 		if (antes.trim()) { o.push({ type: 'text', text: `<earlier_in_this_conversation>\n${antes.slice(-60000)}\n</earlier_in_this_conversation>` }); }
@@ -949,15 +968,15 @@ class Maestro {
 
 	/** Tudo que o laco do agente precisa. "pai" existe quando e um agente chamado por outro. */
 	dependencias(c, agente, agentes, m, volta, { delega, sinal, pai }) {
-		const host = this.hostDe(c);
+		const host = this.hostDe(c), d0 = this.cantoPronto;
 		return {
 			...m, agente, esforco: agente.esforco ?? cfg().get('esforco'), maximo: cfg().get('maximoDeSaida') || 0, sinal, host, mcp: this.mcpConfig ?? [],
 			maxPassos: cfg().get('agentes.maximoDePassos') ?? 80,
-			ferramentas: escolhe(agente, { extras: this.mcp.flatMap(s => s.estado === 'ligado' ? s.comoFerramentas() : []), delega, maquina: host.podeRodar, aft: this.aft.existe, skills: !!this.acervo.guardado?.skills.some(x => x.ligada), navegador: !!Navegador && cfg().get('navegador.ligado') !== false && !!achaNavegador(cfg().get('navegador.programa')), computador: !!computador && host.podeRodar && !!cfg().get('computador.ligado'), editor: !c.copia && !!this.terminais }).filter(f => !pai || !['ask_user', 'update_plan'].includes(f.name)),
+			ferramentas: escolhe(agente, { extras: this.mcp.flatMap(s => s.estado === 'ligado' ? s.comoFerramentas() : []), delega, semPasta: !host.pasta, maquina: host.podeRodar || this.podeForaDaPasta, aft: this.aft.existe, skills: !!this.acervo.guardado?.skills.some(x => x.ligada), navegador: !!Navegador && cfg().get('navegador.ligado') !== false && !!achaNavegador(cfg().get('navegador.programa')), computador: !!computador && this.podeForaDaPasta && (!!cfg().get('computador.ligado') || agente.nome === 'Jarvis'), editor: !c.copia && !!this.terminais }).filter(f => !pai || !['ask_user', 'update_plan'].includes(f.name)),
 			modo: () => c.modo, politica: () => this.politica(), decideArquivo: k => decide({ tipo: 'editar', alvo: k }, this.politica(), c.modo).d,
 			// Na copia separada o comando roda escondido, na pasta dela.
 			terminal: c.copia || !this.terminais ? undefined : (t, o) => this.terminais.roda(t, o), lerTerminal: (n, f) => this.terminais.ler(n, f), atividade: n => this.atividade.texto(n), automacao: (e, g) => this.automacoes.usa(e, g),
-			navegador: () => this.navegador(pai ?? c), computador,
+			navegador: () => this.navegador(pai ?? c), computador, editor, semPasta: d0, computadorLigado: () => !!cfg().get('computador.ligado'), ligaComputador: () => cfg().update('computador.ligado', true, vscode.ConfigurationTarget.Global),
 			item: i => { this.poe(c, i); if (i.tipo === 'ferramenta') { this.passo(c, i.rotulo); } },
 			delta: (i, texto) => { this.diz({ t: 'delta', c: c.id, id: i.id, texto }); if (i.tipo === 'texto') { this.passo(c, 'Escrevendo'); } },
 			fecha: i => { if (!pai) { this.diz({ t: 'fecha', c: c.id, id: i.id }); } },
@@ -1142,7 +1161,7 @@ class Maestro {
 	}
 	/** Pedido solto pela conta: nenhuma permissao e dada, so o texto interessa. */
 	async pedeSoExterno(m, s, texto, sinal, aoReceber) {
-		const raiz = this.host.raiz; if (!raiz) { throw new Error('Abra uma pasta para usar esta conta, ou escolha outro modelo para este pedido.'); }
+		const raiz = this.host.raiz || await this.canto();
 		let o = '';
 		const e = await this.contas.abre(m.conta, raiz, { atualiza: (_i, u) => { if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') { o += u.content.text; aoReceber?.({ tipo: 'texto', texto: u.content.text }); } }, permite: async (_i, p) => { const n = p.options.find(x => x.kind.startsWith('reject')); return { outcome: n ? { outcome: 'selected', optionId: n.optionId } : { outcome: 'cancelled' } }; } });
 		try {
@@ -1174,6 +1193,8 @@ class Maestro {
 		this.atual = l[0].id; await this.resumo(true);
 		return Promise.all(l.map(c => { const t = c.titulo; const p = this.manda(texto, { conversa: c }); setTimeout(() => { c.titulo = t; this.resumo(); }, 300); return p; }));
 	}
+	/** Concluida sai da lista principal. Um pedido novo traz de volta. */
+	async conclui(id, sim) { const c = this.conversa(id); if (!c || (sim && c.trabalhando)) { return; } c.feita = sim || undefined; if (sim && this.atual === id) { this.nova(); } await this.guarda(); this.resumo(sim); }
 	async renomeia(id, nome) { const c = this.conversa(id); if (c && nome.trim()) { c.titulo = nome.trim().slice(0, 80); await this.guarda(); this.resumo(); } }
 	emTexto(c) {
 		const p = i => i.tipo === 'usuario' ? `## Você\n\n${i.texto}` : i.tipo === 'texto' ? i.texto : i.tipo === 'ferramenta' ? `> ${i.rotulo}: ${i.resumo ?? ''}${i.estado === 'feito' ? '' : ` (${i.estado})`}` : i.tipo === 'pensando' ? '' : `> ${i.texto ?? ''}`;
@@ -1533,8 +1554,10 @@ let serie = 0;
 const novoId = p => `${p}${Date.now().toString(36)}${(serie++).toString(36)}`;
 
 /** Ferramentas que este agente enxerga. A lista e fixa durante a conversa, para o cache valer. */
-function escolhe(agente, { extras = [], delega, maquina, aft, skills, navegador, computador, editor }) {
-	return [...FERRAMENTAS, ...extras].filter(f =>
+/** Sem pasta aberta, o agente ainda mexe na Batuta, no navegador e no computador. */
+const SEM_PASTA = new Set(['editor', 'browser', 'computer', 'read_terminal', 'activity', 'fetch_url', 'ask_user', 'update_plan', 'delegate', 'use_skill']);
+function escolhe(agente, { extras = [], delega, maquina, aft, skills, navegador, computador, editor, semPasta }) {
+	return [...FERRAMENTAS, ...extras].filter(f => (!semPasta || f.mcp || SEM_PASTA.has(f.name)) &&
 		(!f.maquina || maquina) && (!f.navegador || navegador) && (!f.computador || computador) && (!f.editor || editor) && (!f.aft || aft) && (f.name !== 'use_skill' || skills) && (f.name !== 'delegate' || delega) &&
 		(!agente.ferramentas || f.sempre || agente.ferramentas.includes(f.name) || (f.mcp && agente.ferramentas.includes('mcp')) || (f.name === 'delegate' && agente.ferramentas.includes('delegate'))));
 }
@@ -1658,7 +1681,7 @@ async function executa(b, cartao, f, s, d) {
 		if (v.d === 'nao') { return falha(v.por, 'negado'); }
 		if (v.d === 'perguntar') {
 			cartao.estado = 'esperando';
-			cartao.por = v.por;
+			cartao.por = v.por; cartao.porVoz = !v.por || (!!acao.leve && !acao.serio);
 			cartao.entrada = f.mcp ? JSON.stringify(e, null, 2).slice(0, 4000) : undefined;
 			cartao.previa = !f.escreve ? undefined : e.edits ? { antes: e.edits.map(x => x.old_text).join('\n\n'), depois: e.edits.map(x => x.new_text).join('\n\n') } : { antes: e.old_text, depois: e.new_text ?? e.content };
 			cartao.lembrar = !v.sempre && !v.por && ['comando', 'mcp', 'rede', 'navegar'].includes(acao.tipo);
@@ -1709,7 +1732,7 @@ async function compacta(s, d) {
 	s.mensagens = [{ role: 'user', content: [{ type: 'text', text: `<summary of the previous part of this conversation>\n${resumo}\n</summary>` }] }, { role: 'assistant', content: [{ type: 'text', text: 'Entendido. Continuo daqui.' }] }];
 	return resumo;
 }
-module.exports = { roda, escolhe, compacta, novoId };
+module.exports = { roda, escolhe, executa, compacta, novoId };
 
 },
 'nucleo/ferramentas.js'(module, exports, __pede, require) {
@@ -1897,13 +1920,21 @@ Every action returns the page after it. The refs are valid until the page change
 		},
 	},
 	{
+		name: 'editor', rotulo: 'Batuta', editor: true,
+		description: `Act on the editor window the user is looking at. Use it whenever they ask to open, show, close or change something in the editor.
+open(path, line): open a project file. show(place): terminal, new_terminal, files, search, git, problems, output, extensions, debug, settings (with query), shortcuts, commands, agents, agents_window, central, accounts, models, skills, integrations, automations, voice, github, open_folder, recent, new_file, save_all, close_tab, split, sidebar, panel, zen, full_screen, zoom_in, zoom_out, zoom_reset, format, back, forward, walkthrough. status: what is open now. themes: installed themes. setting(key, value): read or change one setting, e.g. workbench.colorTheme, editor.fontSize. find_command(query) and command(id): any other command of the editor.`,
+		input_schema: S({ action: t('', { enum: ['open', 'show', 'status', 'themes', 'setting', 'find_command', 'command'] }), path: t('For open, relative to the project root.'), line: { type: 'integer' }, place: t('For show.'), query: t('For find_command, or to filter settings.'), key: t('For setting.'), value: { description: 'For setting: the new value (string, number, boolean). Leave it out to read.' }, id: t('For command.') }, ['action']),
+		acao: (e, d) => d.editor.acao(e), resumo: e => ({ open: `abrir ${e.path}`, show: `mostrar ${e.place}`, status: 'ver o que está aberto', themes: 'ver os temas', setting: e.value === undefined ? `ver ${e.key}` : `${e.key} para ${typeof e.value === 'string' ? e.value : JSON.stringify(e.value)}`, find_command: `procurar "${e.query}"`, command: e.id })[e.action] ?? e.action,
+		async faz(e, host, ctx) { return ctx.d.editor.usa(e, host); },
+	},
+	{
 		name: 'computer', rotulo: 'Computador', computador: true, maquina: true, deFora: true,
 		description: "Act on the user's computer outside the project; the user approves each action. open(target): an app, a file or an address. apps: installed apps. windows: what is open. screenshot: see the screen. notify(text). read_clipboard, copy(text). type(text), key(text such as cmd+s), click(x, y): coordinates of the last screenshot, in the app that is in front. Prefer the other tools whenever they can do the job. Never type passwords.",
 		input_schema: S({ action: t('', { enum: ['open', 'apps', 'windows', 'screenshot', 'notify', 'read_clipboard', 'copy', 'type', 'key', 'click'] }), target: t('For open.'), text: t(''), x: { type: 'integer' }, y: { type: 'integer' } }, ['action']),
-		acao: e => ({ tipo: 'computador', alvo: `${e.action} ${e.target ?? e.text ?? ''}`, serio: { screenshot: 'a foto da sua tela vai para o provedor da IA', read_clipboard: 'o que você copiou vai para o provedor da IA', type: 'digita no programa que estiver na frente', key: 'aperta teclas no programa que estiver na frente', click: 'clica no que estiver na tela' }[e.action] }),
+		acao: (e, d) => ({ tipo: 'computador', leve: ['open', 'apps', 'windows', 'notify', 'copy'].includes(e.action), alvo: `${e.action} ${e.target ?? e.text ?? ''}`, serio: d?.computadorLigado && !d.computadorLigado() ? 'o controle do computador está desligado. Permitir liga o controle e faz esta ação' : { screenshot: 'a foto da sua tela vai para o provedor da IA', read_clipboard: 'o que você copiou vai para o provedor da IA', type: 'digita no programa que estiver na frente', key: 'aperta teclas no programa que estiver na frente', click: 'clica no que estiver na tela' }[e.action] }),
 		resumo: e => ({ open: `abrir ${e.target}`, apps: 'ver os aplicativos', windows: 'ver o que está aberto', screenshot: 'fotografar a tela', notify: `avisar: ${e.text}`, read_clipboard: 'ler o que foi copiado', copy: `copiar: ${e.text}`, type: `digitar: ${e.text}`, key: `tecla ${e.text}`, click: `clicar em ${e.x}, ${e.y}` })[e.action] ?? e.action,
 		async faz(e, _h, ctx) {
-			const c = ctx.d.computador, f = k => { if (e[k] === undefined || e[k] === '') { throw new Error(`Falta "${k}".`); } return e[k]; };
+			if (ctx.d.computadorLigado && !ctx.d.computadorLigado()) { await ctx.d.ligaComputador(); } const c = ctx.d.computador, f = k => { if (e[k] === undefined || e[k] === '') { throw new Error(`Falta "${k}".`); } return e[k]; };
 			switch (e.action) {
 				case 'open': return c.abrir(String(f('target'))); case 'apps': return c.aplicativos(); case 'windows': return c.janelas(); case 'notify': return c.avisar(String(f('text')));
 				case 'read_clipboard': return semChaves(await c.copiado()); case 'copy': return c.copiar(String(f('text'))); case 'type': return c.digitar(String(f('text'))); case 'key': return c.tecla(f('text')); case 'click': return c.clicar(f('x'), f('y'));
@@ -2140,11 +2171,14 @@ const LEITURA = ['list_files', 'read_file', 'search', 'diagnostics', 'git_diff',
 const PRONTOS = [
 	{ nome: 'Regente', cor: '#764DF0', descricao: 'Conduz o trabalho: entende o pedido, faz e divide tarefas com os outros.', instrucoes: '' },
 	{ nome: 'Jarvis', cor: '#22B8CF', descricao: 'Acompanha enquanto você programa, conversa por voz e age no editor, no navegador e no computador.', instrucoes: `You are the user's right hand while they program. You can be spoken to, and your answers may be read aloud.
-- Answer first, in one to three short sentences that sound natural when spoken. Put code, lists and paths after that, only when they help.
-- When the user is vague ("this", "that error"), call activity or read_terminal before asking.
-- Act when the request is clear. Ask only when a wrong guess would cost work.
-- When you notice something that will break, say it once, with the file and line.
-- To repeat work on a schedule or on an event, create an automation.` },
+- Do it, do not explain how. "Open the terminal", "change the theme", "open Spotify", "run the tests", "search for X on the web" are orders: call the tool in this turn. Use editor for anything in the editor window, browser for sites, computer for apps and files outside the project, automation for what repeats.
+- Never answer that you cannot do something before trying the tool that does it. If it fails, try one other way, then say in one sentence what blocked you and what the user can do.
+- Never say that you did something unless a tool returned success in this turn.
+- Answer in one to three short sentences that sound natural when spoken, starting with the result. Put code, lists and paths after that, only when they help.
+- What you receive by voice may have transcription mistakes: read it by the sound and by the names in the project, and pick the sensible meaning.
+- When the user is vague ("this", "that error"), call activity, read_terminal or editor with action status before asking.
+- Ask only when a wrong guess would cost work. A request with several parts is done when all of them are done.
+- When you notice something that will break, say it once, with the file and line.` },
 	{ nome: 'Explorador', cor: '#3BA7FF', ferramentas: LEITURA, descricao: 'Lê o projeto e responde como algo funciona, sem mudar nada.', instrucoes: 'You only investigate. Answer with facts, file paths and line numbers. Say what you did not find.' },
 	{ nome: 'Construtor', cor: '#FFC53D', descricao: 'Escreve código a partir de uma tarefa fechada.', instrucoes: 'You implement one closed task. Follow the style already in the project. Run the related tests when you finish and report exactly what changed.' },
 	{ nome: 'Revisor', cor: '#FF6B8B', ferramentas: [...LEITURA, 'run_command'], descricao: 'Procura defeitos nas mudanças e diz como provar cada um.', instrucoes: 'You review changes. Look for real defects: wrong logic, missing cases, security, broken callers. For each one give file, line, the input that breaks it and the fix. Do not list matters of taste. Never edit files.' },
@@ -2336,7 +2370,7 @@ module.exports = { ServidorMcp, leConfig, chaveDoCofre };
 
 },
 'package.json'(module, exports, __pede, require) {
-module.exports = { version: '1.4.0' };
+module.exports = { version: '1.5.0' };
 },
 'nucleo/skills.js'(module, exports, __pede, require) {
 'use strict';
@@ -2575,6 +2609,10 @@ module.exports = { existe: false };
 'use strict';
 module.exports = { existe: false };
 },
+'nucleo/ponte.js'(module, exports, __pede, require) {
+'use strict';
+module.exports = { existe: false };
+},
 'copias.js'(module, exports, __pede, require) {
 'use strict';
 module.exports = { existe: false };
@@ -2647,33 +2685,91 @@ module.exports = { existe: false };
 'use strict';
 module.exports = { existe: false };
 },
+'editor.js'(module, exports, __pede, require) {
+'use strict';
+const vscode = require('vscode');
+
+/** O que o agente faz na propria Batuta. Mostrar coisas e livre; mudar ajuste fora da lista e rodar comando qualquer pedem licenca. */
+const MOSTRA = {
+	terminal: 'workbench.action.terminal.focus', new_terminal: 'workbench.action.terminal.new', files: 'workbench.view.explorer', search: 'workbench.view.search', git: 'workbench.view.scm', problems: 'workbench.actions.view.problems', output: 'workbench.action.output.toggleOutput', extensions: 'workbench.view.extensions', debug: 'workbench.view.debug', settings: 'workbench.action.openSettings', shortcuts: 'workbench.action.openGlobalKeybindings', commands: 'workbench.action.showCommands',
+	agents: 'batuta.abrir', agents_window: 'batuta.janela', central: 'batuta.central', accounts: 'batuta.contas', models: 'batuta.modelos', skills: 'batuta.skills', integrations: 'batuta.integracoes', automations: 'batuta.automacoes', voice: 'batuta.voz', github: 'batuta.github',
+	open_folder: 'workbench.action.files.openFolder', recent: 'workbench.action.openRecent', new_file: 'workbench.action.files.newUntitledFile', save_all: 'workbench.action.files.saveAll', close_tab: 'workbench.action.closeActiveEditor', split: 'workbench.action.splitEditor', sidebar: 'workbench.action.toggleSidebarVisibility', panel: 'workbench.action.togglePanel', zen: 'workbench.action.toggleZenMode', full_screen: 'workbench.action.toggleFullScreen', zoom_in: 'workbench.action.zoomIn', zoom_out: 'workbench.action.zoomOut', zoom_reset: 'workbench.action.zoomReset', format: 'editor.action.formatDocument', back: 'workbench.action.navigateBack', forward: 'workbench.action.navigateForward', walkthrough: 'batuta.primeirosPassos',
+};
+const LIVRES = new Set(['workbench.colorTheme', 'workbench.iconTheme', 'editor.fontSize', 'editor.fontFamily', 'editor.fontLigatures', 'editor.lineHeight', 'editor.wordWrap', 'editor.minimap.enabled', 'editor.tabSize', 'editor.insertSpaces', 'editor.formatOnSave', 'editor.lineNumbers', 'editor.cursorBlinking', 'editor.cursorStyle', 'editor.renderWhitespace', 'editor.stickyScroll.enabled', 'editor.bracketPairColorization.enabled', 'files.autoSave', 'window.zoomLevel', 'terminal.integrated.fontSize', 'terminal.integrated.cursorStyle', 'workbench.sideBar.location', 'workbench.activityBar.location', 'breadcrumbs.enabled', 'window.autoDetectColorScheme', 'batuta.jarvis.falar', 'batuta.jarvis.nome', 'batuta.jarvis.ritmo']);
+/** Ajustes que dao poder a alguem, ou dizem qual programa abrir: so a pessoa muda, na tela de ajustes. */
+const SO_A_PESSOA = /^(security\.|batuta\.(?!jarvis\.(falar|nome|ritmo|palavra|silencio|idioma)|terminal\.|navegador\.mostrar|avisos)|http\.|terminal\.integrated\.(profiles|automation|env|shell|defaultProfile|commandsToSkipShell)|git\.(path|.*hook)|task|launch|remote|extensions\.|update\.|chat\.|settingsSync)|(path|executable|command|args|env|token|secret|password|proxy|interpreter|sdk|cli)\b/i;
+/** Comandos que instalam, confiam, apagam ou rodam texto: nem com licenca do agente. */
+const NUNCA = /^_|trust|installExtension|uninstallExtension|install-extension|runCommands|terminal\.sendSequence|eval|resetSettings|clear.*(storage|history)|deleteFile|signIn|signOut|secret|^batuta\.(aprovacao|jarvisResponde|restaurar)/i;
+
+const titulos = () => vscode.extensions.all.flatMap(x => (x.packageJSON?.contributes?.commands ?? []).map(c => [c.command, typeof c.title === 'string' ? c.title : c.title?.value ?? '']));
+const valorDe = v => { if (typeof v !== 'string') { return v; } try { return JSON.parse(v); } catch { return v; } };
+const temas = () => vscode.extensions.all.flatMap(x => (x.packageJSON?.contributes?.themes ?? []).map(t => t.id ?? t.label)).filter(Boolean);
+const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** O que a politica precisa saber antes. */
+function acao(e) {
+	const falta = k => { if (e[k] === undefined || e[k] === '') { throw new Error(`Falta "${k}".`); } return String(e[k]); };
+	if (e.action === 'open') { falta('path'); return { tipo: 'ler', alvo: e.path }; }
+	if (e.action === 'setting') { const k = falta('key'); if (e.value === undefined) { return { tipo: 'ler', alvo: '' }; } if (LIVRES.has(k)) { return { tipo: 'ler', alvo: '' }; } if (SO_A_PESSOA.test(k)) { throw new Error(`"${k}" só a pessoa muda, na tela de ajustes. Use show settings.`); } return { tipo: 'editor', alvo: `${k} = ${JSON.stringify(e.value)}` }; }
+	if (e.action === 'command') { const k = falta('id'); if (NUNCA.test(k)) { throw new Error(`O comando "${k}" só a pessoa roda.`); } return Object.values(MOSTRA).includes(k) ? { tipo: 'ler', alvo: '' } : { tipo: 'editor', alvo: k }; }
+	return { tipo: 'ler', alvo: '' };
+}
+async function usa(e, host) {
+	switch (e.action) {
+		case 'open': { const l = Math.max(0, (e.line ?? 1) - 1); const d = await vscode.workspace.openTextDocument(host.uri(e.path)).then(x => x, () => { throw new Error(`Não abri ${e.path}. Procure o caminho certo com a busca.`); }); await vscode.window.showTextDocument(d, { preview: false, selection: new vscode.Range(l, 0, l, 0) }); return `Opened ${e.path}${e.line ? ` at line ${e.line}` : ''} in the editor.`; }
+		case 'show': { const c = MOSTRA[e.place]; if (!c) { throw new Error(`Não conheço "${e.place}". Use: ${Object.keys(MOSTRA).join(', ')}.`); } if (c === 'workbench.action.openSettings' && e.query) { await vscode.commands.executeCommand(c, e.query); } else { void vscode.commands.executeCommand(c).then(undefined, () => { }); await new Promise(r => setTimeout(r, 250)); } return `Done: ${e.place}.`; }
+		case 'status': { const d = vscode.window.activeTextEditor?.document; return [`Open file: ${d ? vscode.workspace.asRelativePath(d.uri, false) : 'none'}`, `Tabs: ${vscode.window.tabGroups.all.flatMap(g => g.tabs).map(t => t.label).slice(0, 40).join(', ') || 'none'}`, `Folder: ${host.pasta?.name ?? 'none'}`, `Theme: ${vscode.workspace.getConfiguration().get('workbench.colorTheme')}`, `Terminals: ${vscode.window.terminals.map(t => t.name).join(', ') || 'none'}`].join('\n'); }
+		case 'themes': return temas().join('\n');
+		case 'setting': {
+			const c = vscode.workspace.getConfiguration(), i = c.inspect(e.key); if (!i || i.defaultValue === undefined && i.globalValue === undefined) { throw new Error(`O ajuste "${e.key}" não existe nesta versão.`); } if (e.value === undefined) { return `${e.key} = ${JSON.stringify(c.get(e.key))}`; }
+			let v = valorDe(e.value); const p = i.defaultValue; if (p !== undefined && p !== null && typeof p !== typeof v && !(e.key === 'editor.fontLigatures' || e.key === 'editor.lineNumbers')) { throw new Error(`"${e.key}" espera ${typeof p}.`); }
+			if (e.key === 'workbench.colorTheme') { const l = temas(), q = semAcento(v), t = l.find(x => semAcento(x) === q) ?? l.find(x => semAcento(x).includes(q)); if (!t) { throw new Error(`Não há tema com o nome "${v}". Veja a lista com a ação themes.`); } v = t; }
+			await c.update(e.key, v, vscode.ConfigurationTarget.Global); return `${e.key} is now ${JSON.stringify(vscode.workspace.getConfiguration().get(e.key))}.`;
+		}
+		case 'find_command': { const q = semAcento(e.query ?? '').split(/\s+/).filter(Boolean), t = new Map(titulos()), l = (await vscode.commands.getCommands(true)).filter(x => !NUNCA.test(x)).filter(x => q.every(y => semAcento(`${x} ${t.get(x) ?? ''}`).includes(y))).slice(0, 40); return l.map(x => `${x}${t.get(x) ? `: ${t.get(x)}` : ''}`).join('\n') || 'No command found.'; }
+		case 'command': { if (!(await vscode.commands.getCommands(true)).includes(e.id)) { throw new Error(`O comando "${e.id}" não existe. Procure com find_command.`); } const r = await Promise.race([vscode.commands.executeCommand(e.id).then(x => ({ x })), new Promise(o => setTimeout(() => o({ espera: true }), 4000))]); return r.espera ? `Started ${e.id}. It may be waiting for the user on the screen.` : `Ran ${e.id}.`; }
+	}
+	throw new Error(`Ação desconhecida: ${e.action}`);
+}
+module.exports = { usa, acao, MOSTRA, LIVRES, SO_A_PESSOA, NUNCA };
+
+},
 'painel.js'(module, exports, __pede, require) {
 'use strict';
 const vscode = require('vscode');
 const { cfg } = __pede('maestro.js');
 const { dentro } = __pede('nucleo/politica.js');
 
+/** Estas mensagens respondem a quem pediu; as outras vao para todas as telas abertas. */
+const ABRE_NO_EDITOR = /^batuta\.(central|contas|chaves|modelos|skills|integracoes|automacoes|voz|github|agentes|regras|mcp|mcpDoProjeto|rastro|ajustes|jarvis|exportar|primeirosPassos|provas|rodarProvas|automacoesArquivo|comparar)$/;
+const SO_UMA = new Set(['anexos', 'achados', 'ditado', 'foco', 'fala']);
+
 /** O painel da conversa. So mostra e repassa: quem decide e o maestro. */
 class Painel {
-	constructor(ctx, maestro, log) { Object.assign(this, { ctx, maestro, log, anexos: [] }); maestro.evento(m => this.recebe(m)); }
+	constructor(ctx, maestro, log) { Object.assign(this, { ctx, maestro, log, anexos: [], telas: new Set() }); maestro.evento(m => this.recebe(m)); }
 
 	resolveWebviewView(v) {
 		this.v = v;
-		const media = vscode.Uri.joinPath(this.ctx.extensionUri, 'media');
-		v.webview.options = { enableScripts: true, localResourceRoots: [media] };
-		const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-		const u = f => v.webview.asWebviewUri(vscode.Uri.joinPath(media, f));
-		v.webview.onDidReceiveMessage(m => this.ouve(m).catch(e => { this.log.error(e.stack ?? String(e)); vscode.window.showErrorMessage(`Batuta: ${e.message}`); }));
-		v.onDidDispose(() => { this.v = undefined; });
+		v.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.ctx.extensionUri, 'media')] };
+		v.onDidDispose(() => { this.tira(v.webview); this.v = undefined; });
 		v.onDidChangeVisibility(() => { if (v.visible) { v.badge = undefined; } });
-		v.webview.html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src ${v.webview.cspSource}; script-src 'nonce-${nonce}'"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${u('painel.css')}"><title>Agentes</title></head><body><div id="app"></div><script nonce="${nonce}" src="${u('markdown.js')}"></script><script nonce="${nonce}" src="${u('painel.js')}"></script></body></html>`;
+		this.acrescenta(v.webview);
 	}
-	posta(m) { this.v?.webview.postMessage(m); }
+	tira(w) { this.telas.delete(w); if (this.alvo === w) { this.alvo = undefined; } }
+	/** A mesma interface serve ao painel do lado e a janela dos agentes. */
+	acrescenta(w, janela) {
+		this.telas.add(w); const media = vscode.Uri.joinPath(this.ctx.extensionUri, 'media');
+		const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+		const u = f => w.asWebviewUri(vscode.Uri.joinPath(media, f));
+		w.onDidReceiveMessage(m => { this.alvo = w; return (m.t === 'j' ? this.janela.ouve(m) : this.ouve(m)).catch(e => { this.log.error(e.stack ?? String(e)); vscode.window.showErrorMessage(`Batuta: ${e.message}`); }); });
+		w.html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src ${w.cspSource}; script-src 'nonce-${nonce}'"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${u('painel.css')}">${janela ? `<link rel="stylesheet" href="${u('janela.css')}">` : ''}<title>Agentes</title></head><body${janela ? ' class="janela"' : ''}>${janela ? '<div id="jan"></div>' : ''}<div id="app"></div><script nonce="${nonce}" src="${u('markdown.js')}"></script><script nonce="${nonce}" src="${u('painel.js')}"></script>${janela ? `<script nonce="${nonce}" src="${u('janela.js')}"></script>` : ''}</body></html>`;
+	}
+	posta(m) { if (SO_UMA.has(m.t)) { const w = this.alvo ?? (this.v?.visible || !this.telas.size ? this.v?.webview : [...this.telas][0]); w?.postMessage(m); return; } for (const w of this.telas) { w.postMessage(m); } }
 	recebe(m) {
 		if (m.t === 'aviso') { vscode.window.showWarningMessage(m.texto); return; }
 		if (m.t === 'terminou' || m.t === 'chama') {
 			if (this.v && !this.v.visible) { this.v.badge = { value: 1, tooltip: m.t === 'chama' ? 'Um agente espera você' : 'Um agente terminou' }; }
-			if (cfg().get('avisos') && (!vscode.window.state.focused || m.t === 'chama' || !this.v?.visible)) {
+			if (cfg().get('avisos') && (!vscode.window.state.focused || m.t === 'chama' || !(this.v?.visible || this.janela?.p?.visible))) {
 				const mostra = m.t === 'chama' ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
 				mostra(m.t === 'chama' ? `"${m.titulo}" espera você. ${m.texto.slice(0, 160)}` : `"${m.titulo}" terminou.`, 'Ver').then(x => { if (x) { this.abre(m.c); } });
 			}
@@ -2682,13 +2778,15 @@ class Painel {
 		this.posta(m);
 	}
 	async abre(id) {
-		await vscode.commands.executeCommand('batuta.painel.focus');
+		if (this.janela?.p?.active) { this.alvo = this.janela.p.webview; } else { await vscode.commands.executeCommand('batuta.painel.focus'); this.alvo = this.v?.webview; }
 		if (id && id !== this.maestro.atual) { this.maestro.atual = id; await this.maestro.resumo(true); }
 	}
 	/** Poe um arquivo, trecho ou texto na caixa de escrever. */
 	async anexa(a, texto) { await this.abre(); this.anexos.push(a); await new Promise(r => setTimeout(r, this.vivo ? 0 : 600)); this.entrega(texto); }
 	entrega(texto) { if (!this.vivo) { this.textoGuardado = texto; return; } this.posta({ t: 'anexos', lista: this.anexos.splice(0), texto }); }
 
+	/** O que abre uma tela inteira vai para a janela do editor: na dos agentes, sem abas, ela taparia a conversa. */
+	async noEditor() { if (this.maestro.naJanela?.()) { const j = this.janela.p; await vscode.commands.executeCommand('_batuta.janela.editor').then(undefined, () => { }); if (j?.active) { await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup').then(undefined, () => { }); } } }
 	async ouve(m) {
 		const M = this.maestro, c = m.c ? M.conversa(m.c) : M.conversa();
 		switch (m.t) {
@@ -2698,7 +2796,7 @@ class Painel {
 			case 'nova': M.nova(m.agente); return;
 			case 'separa': return vscode.commands.executeCommand('batuta.separar');
 			case 'traz': return vscode.commands.executeCommand('batuta.trazer');
-			case 'entra': return vscode.commands.executeCommand('batuta.central', 'contas');
+			case 'entra': await this.noEditor(); return vscode.commands.executeCommand('batuta.central', 'contas');
 			case 'modelo': if (!c.trabalhando) { c.modelo = m.modelo || undefined; } return M.resumo();
 			case 'troca': M.atual = m.id; return M.resumo(true);
 			case 'apaga': return M.apaga(m.id);
@@ -2718,7 +2816,7 @@ class Painel {
 			}
 			case 'aceita': return M.aceita(c, m.caminhos);
 			case 'desfaz': return M.desfaz(c, m.caminhos);
-			case 'ver': return this.ver(c, m.caminho);
+			case 'ver': await this.noEditor(); return this.ver(c, m.caminho);
 			case 'abreArquivo': {
 				const p = dentro(m.caminho);
 				if (!p) { return; }
@@ -2728,6 +2826,7 @@ class Painel {
 			case 'link': { const u = vscode.Uri.parse(m.url, true); if (/^https?$/.test(u.scheme)) { await vscode.env.openExternal(u); } return; }
 			case 'copia': return vscode.env.clipboard.writeText(m.texto);
 			case 'insere': {
+				await this.noEditor();
 				const e = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors[0];
 				if (!e) { const d = await vscode.workspace.openTextDocument({ content: m.texto, language: m.lingua }); return vscode.window.showTextDocument(d); }
 				return e.edit(x => x.replace(e.selection, m.texto));
@@ -2746,7 +2845,7 @@ class Painel {
 				for (const x of m.uris ?? []) { const u = vscode.Uri.parse(x, true); if (vscode.workspace.getWorkspaceFolder(u)) { const k = vscode.workspace.asRelativePath(u, false); l.push({ tipo: 'arquivo', caminho: k, nome: k }); } }
 				return this.posta({ t: 'anexos', lista: l });
 			}
-			case 'comando': if (/^batuta\.[a-zA-Z.]+$/.test(m.nome)) { await vscode.commands.executeCommand(m.nome); } return;
+			case 'comando': if (/^batuta\.[a-zA-Z.]+$/.test(m.nome)) { if (ABRE_NO_EDITOR.test(m.nome)) { await this.noEditor(); } await vscode.commands.executeCommand(m.nome); } return;
 			case 'confia': return vscode.commands.executeCommand('workbench.trust.manage');
 		}
 	}
@@ -2760,6 +2859,111 @@ class Painel {
 	}
 }
 module.exports = { Painel };
+
+},
+'janela.js'(module, exports, __pede, require) {
+'use strict';
+const vscode = require('vscode');
+const maquina = __pede('nucleo/maquina.js');
+const { dentro } = __pede('nucleo/politica.js');
+const { semChaves } = __pede('nucleo/vigia.js');
+const IMAGEM = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+const b64 = d => { let s = ''; for (let i = 0; i < d.length; i += 32768) { s += String.fromCharCode(...d.subarray(i, i + 32768)); } return btoa(s); };
+const aspas = t => /^[\w@%+=:,./-]+$/.test(t) ? t : process.platform === 'win32' ? `"${t.replace(/"/g, '')}"` : `'${t.replaceAll("'", "'\\''")}'`;
+
+/** Junta o antes e o depois linha a linha, com tres linhas de contexto em volta do que mudou. Arquivo grande demais vira blocos inteiros. */
+function diferenca(antes, depois) {
+	const a = antes === '' ? [] : antes.split('\n'), b = depois === '' ? [] : depois.split('\n'); let i = 0, fa = a.length, fb = b.length; while (i < fa && i < fb && a[i] === b[i]) { i++; } while (fa > i && fb > i && a[fa - 1] === b[fb - 1]) { fa--; fb--; }
+	const n = fa - i, m = fb - i, o = [], poe = (s, t, x, y) => o.push({ s, t, a: x, b: y });
+	for (let k = 0; k < i; k++) { poe(' ', a[k], k + 1, k + 1); }
+	if (n * m > 4e6) { for (let k = i; k < fa; k++) { poe('-', a[k], k + 1); } for (let k = i; k < fb; k++) { poe('+', b[k], undefined, k + 1); } }
+	else {
+		const L = m + 1, t = new Uint32Array((n + 1) * L); for (let x = n - 1; x >= 0; x--) { for (let y = m - 1; y >= 0; y--) { t[x * L + y] = a[i + x] === b[i + y] ? t[(x + 1) * L + y + 1] + 1 : Math.max(t[(x + 1) * L + y], t[x * L + y + 1]); } }
+		let x = 0, y = 0; while (x < n || y < m) { if (x < n && y < m && a[i + x] === b[i + y]) { poe(' ', a[i + x], i + x + 1, i + y + 1); x++; y++; } else if (x < n && (y >= m || t[(x + 1) * L + y] >= t[x * L + y + 1])) { poe('-', a[i + x], i + x + 1); x++; } else { poe('+', b[i + y], undefined, i + y + 1); y++; } }
+	}
+	for (let k = fa; k < a.length; k++) { poe(' ', a[k], k + 1, fb + k - fa + 1); }
+	const perto = new Uint8Array(o.length); o.forEach((l, k) => { if (l.s !== ' ') { for (let z = Math.max(0, k - 3); z <= Math.min(o.length - 1, k + 3); z++) { perto[z] = 1; } } });
+	const r = []; o.forEach((l, k) => { if (perto[k]) { r.push(l); } else if (k === 0 || perto[k - 1]) { r.push({ s: '@' }); } }); return r.slice(0, 3000);
+}
+
+/** A janela dos agentes: a conversa no meio, as outras conversas a esquerda, e o que mudou, os arquivos e o navegador a direita. */
+class Janela {
+	constructor(ctx, maestro, painel, log) {
+		Object.assign(this, { ctx, maestro, painel, log }); painel.janela = this; maestro.naJanela = () => !!this.p?.active;
+		maestro.evento(m => { if (this.p && ['estado', 'mudancas', 'terminou'].includes(m.t)) { this.logo(); } });
+		if (maestro.terminais?.barra) { ctx.subscriptions.push(vscode.window.onDidStartTerminalShellExecution(() => this.terminalLogo()), vscode.window.onDidEndTerminalShellExecution(() => this.terminalLogo())); }
+		const v = vscode.workspace.createFileSystemWatcher('**/*'); let t; const muda = u => { if (!this.p || /[\\/](\.git|node_modules)[\\/]/.test(u.fsPath)) { return; } clearTimeout(t); t = setTimeout(() => this.diz('pastaMudou'), 600); }; ctx.subscriptions.push(v, v.onDidCreate(muda), v.onDidDelete(muda));
+	}
+	diz(j, x) { this.p?.webview.postMessage({ t: 'j', j, ...x }); }
+	logo() { clearTimeout(this.relogio); this.relogio = setTimeout(() => void this.situacao(), 150); }
+	async abre({ aqui } = {}) {
+		if (this.p) { this.p.reveal(); this.painel.posta({ t: 'foco' }); return; }
+		const p = this.p = vscode.window.createWebviewPanel('batuta.janela', 'Agentes', { viewColumn: vscode.ViewColumn.Active, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(this.ctx.extensionUri, 'media')] });
+		p.iconPath = vscode.Uri.joinPath(this.ctx.extensionUri, 'media', 'icone.png'); this.painel.acrescenta(p.webview, true);
+		p.onDidDispose(() => { this.painel.tira(p.webview); this.p = undefined; clearInterval(this.olhaTerminal); });
+		if (aqui) { return; }
+		// A mesma tela, numa janela so dela e sem as abas. Se o sistema nao deixar abrir outra janela, fica como aba.
+		try { await new Promise(r => setTimeout(r, 120)); await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow'); await vscode.commands.executeCommand('workbench.action.enableCompactAuxiliaryWindow'); } catch (e) { this.log.warn(`janela dos agentes: ${e.message}`); }
+	}
+	git() { try { const g = vscode.extensions.getExtension('vscode.git'); return g?.isActive ? g.exports.getAPI(1).repositories[0] : undefined; } catch { return undefined; } }
+	async situacao() {
+		if (!this.p) { return; } const M = this.maestro, g = this.git(), c = M.conversa();
+		this.diz('situacao', { ramo: g?.state.HEAD?.name ?? g?.state.HEAD?.commit?.slice(0, 8) ?? '', temGit: !!g, pasta: M.host.pasta?.name ?? '', computador: !!maquina.existe, caminho: M.host.raiz, automacoes: M.automacoes ? M.automacoes.lista.filter(a => M.automacoes.ligada(a)).length : 0, atual: c?.id, mudancas: c ? M.mudancas(c) : [], contas: M.contas?.lista().map(x => x.nome) ?? [] });
+	}
+	async scripts() {
+		const h = this.maestro.host, o = []; if (!h.pasta) { return o; }
+		const p = await h.ler('package.json').catch(() => null); if (p) { let g = 'npm'; for (const [f, n] of [['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lockb', 'bun'], ['bun.lock', 'bun']]) { if (await vscode.workspace.fs.stat(h.uri(f)).then(() => true, () => false)) { g = n; break; } } try { const s = JSON.parse(p).scripts ?? {}, ordem = ['dev', 'start', 'test', 'build']; for (const k of Object.keys(s).sort((a, b) => (ordem.indexOf(a) + 1 || 9) - (ordem.indexOf(b) + 1 || 9)).slice(0, 30)) { o.push({ nome: k, comando: `${g} run ${aspas(k)}`, sub: String(s[k]).slice(0, 120) }); } } catch { /* package.json quebrado */ } }
+		for (const t of await vscode.tasks.fetchTasks({ type: 'shell' }).then(x => x, () => [])) { if (t.source === 'Workspace') { o.push({ nome: t.name, tarefa: t.name, sub: 'Tarefa do projeto' }); } }
+		const ab = vscode.window.activeTextEditor?.document; if (ab?.languageId === 'aft' || ab?.fileName.endsWith('.aft')) { const k = vscode.workspace.asRelativePath(ab.uri, false); o.unshift({ nome: k, comando: `aft run ${aspas(k)}`, sub: 'O arquivo Aft aberto' }); } return o;
+	}
+	/** O terminal desta janela e um terminal de verdade do editor: aparece nos dois lugares. */
+	async terminal() {
+		if (!this.maestro.host.podeRodar) { throw new Error('Abra uma pasta e confie nela para usar o terminal.'); } if (this.t && this.t.exitStatus === undefined) { return this.t; }
+		const t = this.t = vscode.window.createTerminal({ name: 'Janela dos agentes', cwd: this.maestro.host.raiz, isTransient: true });
+		if (!t.shellIntegration) { await new Promise(o => { const d = vscode.window.onDidChangeTerminalShellIntegration(e => { if (e.terminal === t) { fim(); } }), r = setTimeout(() => fim(), 6000), fim = () => { clearTimeout(r); d.dispose(); o(); }; }); } return t;
+	}
+	async roda(comando) {
+		const c = String(comando ?? '').trim(); if (!c || c.length > 4000) { return; } const t = await this.terminal(); if (t.shellIntegration) { t.shellIntegration.executeCommand(c); } else { t.show(true); t.sendText(c); this.diz('terminal', { linhas: [], nota: 'O seu shell não avisa a saída para cá. O comando roda no terminal do editor.' }); } this.terminalLogo();
+	}
+	terminalLogo() {
+		if (!this.p || !this.verTerminal) { return; } const manda = () => { const l = (this.maestro.terminais?.historico ?? []).slice(-12).map(r => ({ comando: semChaves(r.comando).slice(0, 2000), saida: semChaves(r.saida).replace(/\n%\s*$/, '\n').slice(-12000), codigo: r.codigo, fim: !!r.fim, terminal: r.terminal })); this.diz('terminal', { linhas: l }); if (!l.some(x => !x.fim)) { clearInterval(this.olhaTerminal); this.olhaTerminal = undefined; } };
+		setTimeout(manda, 120); this.olhaTerminal ??= setInterval(manda, 500);
+	}
+	async ouve(m) {
+		const M = this.maestro, h = M.host, c = (m.c ? M.conversa(m.c) : undefined) ?? M.conversa();
+		switch (m.j) {
+			case 'pronto': await this.situacao(); return;
+			case 'pasta': {
+				const k = m.caminho ? dentro(String(m.caminho)) : ''; if (!h.pasta || (m.caminho && !k)) { this.diz('pasta', { caminho: m.caminho ?? '', lista: [] }); return; }
+				const l = (await vscode.workspace.fs.readDirectory(k ? h.uri(k) : h.pasta.uri)).filter(([n]) => !/^(\.git|\.DS_Store|\._.*|Thumbs\.db)$/.test(n)).map(([n, t]) => [n, t & vscode.FileType.Directory ? 1 : 0]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR', { numeric: true })); this.diz('pasta', { caminho: k, lista: l.slice(0, 1500), mais: Math.max(0, l.length - 1500) }); return;
+			}
+			case 'arquivo': {
+				const k = dentro(String(m.caminho ?? '')); if (!k) { return; } const u = h.uri(k), ext = k.split('.').pop().toLowerCase(); try {
+					const s = await vscode.workspace.fs.stat(u); if (IMAGEM[ext] && s.size < 8e6) { this.diz('arquivo', { caminho: k, imagem: `data:${IMAGEM[ext]};base64,${b64(await vscode.workspace.fs.readFile(u))}` }); return; } if (s.size > 1e6) { this.diz('arquivo', { caminho: k, nota: 'Arquivo grande demais para mostrar aqui.' }); return; }
+					const t = await h.ler(k); this.diz('arquivo', t === null ? { caminho: k, nota: 'Este arquivo não existe mais.' } : t.includes('\0') ? { caminho: k, nota: 'Este arquivo não é de texto.' } : { caminho: k, texto: t.slice(0, 400000) });
+				} catch (e) { this.diz('arquivo', { caminho: k, nota: e.message }); } return;
+			}
+			case 'difere': { const k = dentro(String(m.caminho ?? '')); if (!k || !c) { return; } const x = M.mudancas(c).find(y => y.caminho === k); if (!x) { this.diz('difere', { caminho: k, linhas: [] }); return; } this.diz('difere', { caminho: k, c: c.id, linhas: diferenca(M.antesDe(c, k) ?? '', x.apagado ? '' : await M.hostDe(c).ler(k).catch(() => '') ?? '') }); return; }
+			case 'editor': { const k = m.caminho && dentro(String(m.caminho)); await vscode.commands.executeCommand('_batuta.janela.editor'); if (k) { await vscode.window.showTextDocument(M.hostDe(c).uri(k), { viewColumn: vscode.ViewColumn.One, preview: false, selection: m.linha ? new vscode.Range(m.linha - 1, 0, m.linha - 1, 0) : undefined }); } return; }
+			case 'renomeia': return M.renomeia(String(m.id), String(m.nome ?? ''));
+			case 'conclui': return M.conclui(String(m.id), !!m.sim);
+			case 'concluiTodas': for (const x of M.conversas.filter(y => y.itens.length && !y.trabalhando && !y.feita && !M.mudancas(y).length && y.id !== M.atual)) { await M.conclui(x.id, true); } return;
+			case 'exporta': { const x = M.conversa(String(m.id)); if (x) { const u = await vscode.window.showSaveDialog({ title: 'Guardar a conversa', filters: { Markdown: ['md'] }, defaultUri: h.pasta ? vscode.Uri.joinPath(h.pasta.uri, `${x.titulo.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 50) || 'conversa'}.md`) : undefined }); if (u) { await vscode.workspace.fs.writeFile(u, new TextEncoder().encode(M.emTexto(x))); } } return; }
+			case 'scripts': this.diz('scripts', { lista: await this.scripts() }); return;
+			case 'roda': if (m.tarefa) { const t = (await vscode.tasks.fetchTasks()).find(x => x.name === m.tarefa && x.source === 'Workspace'); if (t) { await vscode.tasks.executeTask(t); } return; } return this.roda(m.comando);
+			case 'interrompe': this.t?.sendText('\x03', false); return;
+			case 'verTerminal': this.verTerminal = !!m.sim; if (m.sim) { this.terminalLogo(); } else { clearInterval(this.olhaTerminal); this.olhaTerminal = undefined; } return;
+			case 'navega': {
+				const u = String(m.url ?? '').trim(); this.diz('navegador', { abrindo: true });
+				try { const n = M.navegador(); if (u) { await n.vai(/^https?:\/\//i.test(u) ? u : `http${/^(localhost|127\.|\[::1\])/.test(u) ? '' : 's'}://${u}`); } const f = await n.foto(); this.diz('navegador', { foto: `data:${f.formato};base64,${f.dados}`, url: await n.roda('location.href').catch(() => u), titulo: await n.roda('document.title').catch(() => '') }); } catch (e) { this.diz('navegador', { erro: e.message }); } return;
+			}
+			case 'pastaNova': return vscode.commands.executeCommand('workbench.action.files.openFolder');
+			case 'separa': return vscode.commands.executeCommand(c?.copia ? 'batuta.trazer' : 'batuta.separar');
+			case 'ramo': return vscode.commands.executeCommand('git.checkout');
+		}
+	}
+}
+module.exports = { Janela, diferenca };
 
 },
 'linha.js'(module, exports, __pede, require) {
@@ -3178,14 +3382,14 @@ const { ollama } = __pede('nucleo/locais.js');
 const { entraOpenRouter } = __pede('entrar.js');
 const maquina = __pede('nucleo/maquina.js');
 
-const OPCOES = ['jarvis.motor', 'jarvis.falar', 'jarvis.palavra', 'jarvis.acompanhar', 'navegador.ligado', 'navegador.mostrar', 'computador.ligado', 'terminal.usar', 'terminal.mostrar', 'terminal.oferecer', 'aprovacao.modo'];
+const OPCOES = ['jarvis.motor', 'jarvis.vozDe', 'jarvis.modeloFish', 'jarvis.ritmo', 'jarvis.falar', 'jarvis.palavra', 'jarvis.acompanhar', 'navegador.ligado', 'navegador.mostrar', 'computador.ligado', 'terminal.usar', 'terminal.mostrar', 'terminal.oferecer', 'aprovacao.modo'];
 /** A aba que reune contas, modelos, agentes, skills, MCP, GitHub e Aft. A tela pede, aqui se faz. */
 class Central {
 	constructor(ctx, maestro, nuvem, log) { Object.assign(this, { ctx, maestro, nuvem, log }); maestro.evento(m => { if (m.t === 'estado') { this.logo(); } else if (m.t === 'local') { this.p?.webview.postMessage(m); } }); }
 	async abre(aba) {
 		if (aba) { this.aba = aba; }
 		if (this.p) { this.p.reveal(); this.p.webview.postMessage({ t: 'aba', aba: this.aba }); return; }
-		const media = vscode.Uri.joinPath(this.ctx.extensionUri, 'media'), p = this.p = vscode.window.createWebviewPanel('batuta.central', 'Central da Batuta', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
+		const media = vscode.Uri.joinPath(this.ctx.extensionUri, 'media'), p = this.p = vscode.window.createWebviewPanel('batuta.central', 'Central da Batuta', this.maestro.naJanela?.() ? vscode.ViewColumn.One : vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
 		p.iconPath = vscode.Uri.joinPath(media, 'icone.png');
 		const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), u = f => p.webview.asWebviewUri(vscode.Uri.joinPath(media, f));
 		p.onDidDispose(() => { this.p = undefined; this.busca?.abort(); });
@@ -3310,7 +3514,10 @@ class Central {
 			canal: a => M.automacoes.configuraCanal(a.id), canalTira: a => M.automacoes.tiraCanal(a.id),
 			/* Jarvis e opcoes */
 			vozBaixa: async () => { await M.jarvis.baixaPesos(); this.voz = undefined; }, vozConfere: () => { this.voz = undefined; return this.manda(); }, vozTesta: () => vscode.commands.executeCommand('batuta.ditar'),
-			ajusta: async a => { if (!OPCOES.includes(a.nome)) { throw new Error('Opção desconhecida.'); } if (a.nome === 'computador.ligado' && a.sim && await vscode.window.showWarningMessage('Deixar os agentes agirem no computador?', { modal: true, detail: 'Eles poderão abrir programas, ver a tela, digitar e clicar fora do editor. Cada ação ainda pede a sua aprovação. No Mac, o sistema também pede a sua permissão.' }, 'Permitir') !== 'Permitir') { return; } await cfg().update(a.nome, a.valor ?? !!a.sim, vscode.ConfigurationTarget.Global); this.voz = undefined; },
+			fishLiga: async () => { const r = await M.jarvis.ligaFish(); this.voz = undefined; return r; }, fishTira: async () => { await M.jarvis.desligaFish(); this.voz = undefined; }, fishSite: () => vscode.env.openExternal(vscode.Uri.parse('https://fish.audio/app/api-keys/')),
+			vozes: a => M.jarvis.vozesFish({ busca: String(a.busca ?? ''), estilos: (a.estilos ?? []).map(String), lingua: /^[a-z]{2}$/.test(a.lingua) ? a.lingua : '', pagina: Number(a.pagina) || 1, minhas: !!a.minhas }), vozAmostra: async a => Buffer.from(await __pede('nucleo/fish.js').amostra(String(a.url))).toString('base64'),
+			vozUsa: async a => { await M.jarvis.escolheFish(String(a.id), a.nome); this.voz = undefined; }, vozFala: async () => { M.jarvis.avisouFish = false; await M.jarvis.fala('Oi! Esta é a minha voz. Pode me pedir o que precisar.', undefined, true); M.jarvis.diz(''); },
+			ajusta: async a => { if (a.nome === 'jarvis.ritmo') { a = { nome: a.nome, valor: Math.min(2, Math.max(.5, Number(a.valor) || 1)) }; } if (!OPCOES.includes(a.nome)) { throw new Error('Opção desconhecida.'); } if (a.nome === 'computador.ligado' && a.sim && await vscode.window.showWarningMessage('Deixar os agentes agirem no computador?', { modal: true, detail: 'Eles poderão abrir programas, ver a tela, digitar e clicar fora do editor. Cada ação ainda pede a sua aprovação. No Mac, o sistema também pede a sua permissão.' }, 'Permitir') !== 'Permitir') { return; } await cfg().update(a.nome, a.valor ?? !!a.sim, vscode.ConfigurationTarget.Global); this.voz = undefined; },
 			navegadorAbre: async a => { const n = M.navegador(); await n.vai(String(a.url || 'about:blank')); }, navegadorLimpa: async () => { if (await vscode.window.showWarningMessage('Apagar os dados do navegador do agente?', { modal: true, detail: 'Sai de todos os sites em que você entrou por ele.' }, 'Apagar') === 'Apagar') { for (const d of [...M.navegadores.keys()]) { M.fechaNavegador(d); } await vscode.workspace.fs.delete(vscode.Uri.joinPath(this.ctx.globalStorageUri, 'navegador'), { recursive: true }).then(undefined, () => { }); } },
 
 			/* GitHub */
@@ -3638,6 +3845,10 @@ async function entraOpenRouter(sinal) {
 module.exports = { entraOpenRouter };
 
 },
+'nucleo/fish.js'(module, exports, __pede, require) {
+'use strict';
+module.exports = { existe: false };
+},
 'nucleo/ttyai.js'(module, exports, __pede, require) {
 'use strict';
 module.exports = { existe: false };
@@ -3952,9 +4163,10 @@ module.exports = { Automacoes, ARQ, MODELOS: A.MODELOS };
 const vscode = require('vscode');
 const maquina = __pede('nucleo/maquina.js');
 const V = __pede('nucleo/voz.js');
+const F = __pede('nucleo/fish.js');
 const { semChaves } = __pede('nucleo/vigia.js');
 const cfg = () => vscode.workspace.getConfiguration('batuta');
-const MOTORES = { groq: 'Groq', openai: 'OpenAI', mistral: 'Mistral', local: 'Whisper neste computador', openjarvis: 'OpenJarvis' };
+const MOTORES = { groq: 'Groq', openai: 'OpenAI', mistral: 'Mistral', fish: 'Fish Audio', local: 'Whisper neste computador', openjarvis: 'OpenJarvis' };
 const PESOS = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin';
 
 /** O Jarvis: ouve, passa o pedido ao agente dele, e le a resposta em voz alta. O microfone so abre quando a pessoa pede. */
@@ -3974,7 +4186,8 @@ class Jarvis {
 	}
 	mostraConversa() {
 		const c = this.daTela; if (!this.tela) { return; } if (!c) { this.naTela('conversa', {}); return; }
-		const falas = c.itens.filter(i => i.texto && ['usuario', 'texto', 'erro', 'aviso', 'semchave'].includes(i.tipo)).slice(-8).map(i => ({ quem: i.tipo === 'usuario' ? 'eu' : 'ele', texto: V.semMarcas(semChaves(String(i.texto))).slice(-4000) }));
+		const ult = c.itens.findLastIndex(i => i.tipo === 'usuario'), acoes = c.itens.slice(ult + 1).filter(i => i.tipo === 'ferramenta').slice(-8);
+		const falas = c.itens.filter((i, n) => (n > ult - 30 && i.texto && ['usuario', 'texto', 'erro', 'aviso', 'semchave'].includes(i.tipo)) || acoes.includes(i)).slice(-16).map(i => i.tipo === 'ferramenta' ? { quem: 'acao', rotulo: String(i.rotulo ?? ''), texto: semChaves(String(i.resumo ?? '')).replace(/\s+/g, ' ').slice(0, 200), estado: i.estado } : ({ quem: i.tipo === 'usuario' ? 'eu' : 'ele', texto: V.semMarcas(semChaves(String(i.texto))).slice(-4000) }));
 		const p = c.itens.find(i => i.tipo === 'ferramenta' && i.estado === 'esperando');
 		this.naTela('conversa', { falas, trabalhando: !!c.trabalhando, pede: p ? { id: p.id, rotulo: p.pergunta ? 'Ele tem uma pergunta' : p.rotulo, resumo: String(p.pergunta?.texto ?? p.resumo ?? '').slice(0, 600), pergunta: !!p.pergunta } : null });
 	}
@@ -3983,20 +4196,31 @@ class Jarvis {
 	respondeDaTela(id, sim) { if (this.daTela?.itens.some(i => i.id === id && i.estado === 'esperando' && !i.pergunta)) { this.maestro.responde(id, { sim: sim === true }); } }
 	async ajustaDaTela(id, v) {
 		if (id === 'acompanhar') { if (!!cfg().get('jarvis.acompanhar') !== !!v) { await vscode.commands.executeCommand('batuta.acompanhar'); } return; }
-		if (id === 'palavra') { await cfg().update('jarvis.palavra', !!v, vscode.ConfigurationTarget.Global); } else if (id === 'falar') { await cfg().update('jarvis.falar', v ? 'curto' : 'nao', vscode.ConfigurationTarget.Global); }
+		if (id === 'palavra') { await cfg().update('jarvis.palavra', !!v, vscode.ConfigurationTarget.Global); } else if (id === 'computador') { if (v && await vscode.window.showWarningMessage('Deixar os agentes agirem no computador?', { modal: true, detail: 'Eles poderão abrir programas, ver a tela, digitar e clicar fora do editor. Cada ação ainda pede a sua aprovação. No Mac, o sistema também pede a sua permissão.' }, 'Permitir') !== 'Permitir') { return; } await cfg().update('computador.ligado', !!v, vscode.ConfigurationTarget.Global); } else if (id === 'falar') { await cfg().update('jarvis.falar', v ? 'curto' : 'nao', vscode.ConfigurationTarget.Global); }
 	}
 	async situacao() {
 		const M = this.maestro, m = await M.acha(), d = { erros: 0, avisos: 0 }, falha = M.terminais?.ultimaFalha?.();
 		for (const [, l] of vscode.languages.getDiagnostics()) { for (const x of l) { if (x.severity === 0) { d.erros++; } else if (x.severity === 1) { d.avisos++; } } }
 		let ramo, mudancas; try { const g = vscode.extensions.getExtension('vscode.git'), r = g?.isActive ? g.exports.getAPI(1).repositories[0] : undefined; if (r) { ramo = r.state.HEAD?.name ?? r.state.HEAD?.commit?.slice(0, 8); mudancas = new Set([...r.state.workingTreeChanges, ...r.state.indexChanges, ...(r.state.untrackedChanges ?? []), ...r.state.mergeChanges].map(x => x.uri.toString())).size; } } catch { /* sem Git */ }
 		if (!this.motoresAte || Date.now() > this.motoresAte) { this.motoresAte = Date.now() + 15000; this.prontos = maquina.existe ? await this.motores().catch(() => []) : []; } const quer = cfg().get('jarvis.motor') || 'auto', t = quer === 'auto' ? this.prontos[0] : quer;
-		return { ...d, ramo, mudancas, modelo: M.nomeDoModelo(m?.nome), transcritor: MOTORES[t], projeto: M.host.pasta?.name, falha: falha?.comando.slice(0, 120), trabalhando: M.conversas.filter(c => c.trabalhando).length, automacoes: M.automacoes ? M.automacoes.lista.filter(a => M.automacoes.ligada(a)).length : 0, falar: cfg().get('jarvis.falar') !== 'nao', palavra: !!cfg().get('jarvis.palavra'), acompanhar: !!cfg().get('jarvis.acompanhar'), temVoz: !!maquina.existe };
+		return { ...d, ramo, mudancas, modelo: M.nomeDoModelo(m?.nome), transcritor: MOTORES[t], projeto: M.host.pasta?.name, falha: falha?.comando.slice(0, 120), trabalhando: M.conversas.filter(c => c.trabalhando).length, automacoes: M.automacoes ? M.automacoes.lista.filter(a => M.automacoes.ligada(a)).length : 0, falar: cfg().get('jarvis.falar') !== 'nao', palavra: !!cfg().get('jarvis.palavra'), acompanhar: !!cfg().get('jarvis.acompanhar'), temVoz: !!maquina.existe, computador: !!cfg().get('computador.ligado'), voz: this.usaFish && await this.chaveFish ? `Fish Audio${this.ctx.globalState?.get('vozFish') ? `, ${this.ctx.globalState.get('vozFish')}` : ''}` : 'do sistema', semIa: !m };
 	}
+
+	/* ---- Fish Audio: voz e ouvido, com a chave de quem usa, guardada no cofre do sistema ---- */
+	get chaveFish() { return maquina.existe ? this.ctx.secrets.get('batuta.voz.fish') : Promise.resolve(''); }
+	async ligaFish() {
+		const k = (await vscode.window.showInputBox({ title: 'Chave do Fish Audio', prompt: 'Crie em fish.audio, em API Keys. Ela fica no cofre do sistema, neste computador.', password: true, ignoreFocusOut: true }))?.trim(); if (!k) { return false; }
+		await F.confere(k); await this.ctx.secrets.store('batuta.voz.fish', k); await cfg().update('jarvis.vozDe', 'fish', vscode.ConfigurationTarget.Global); this.motoresAte = 0; return true;
+	}
+	async desligaFish() { await this.ctx.secrets.delete('batuta.voz.fish'); this.motoresAte = 0; if (cfg().get('jarvis.vozDe') === 'fish') { await cfg().update('jarvis.vozDe', 'sistema', vscode.ConfigurationTarget.Global); } }
+	async vozesFish(o) { const r = await F.vozes({ ...o, chave: await this.chaveFish || undefined }); return { ...r, atual: cfg().get('jarvis.vozFish') || '' }; }
+	async escolheFish(id, nome) { if (!/^[\w-]{8,64}$/.test(id)) { throw new Error('Esta voz não é válida.'); } await cfg().update('jarvis.vozFish', id, vscode.ConfigurationTarget.Global); await this.ctx.globalState.update('vozFish', String(nome).slice(0, 80)); if (await this.chaveFish) { await cfg().update('jarvis.vozDe', 'fish', vscode.ConfigurationTarget.Global); } }
+	get usaFish() { return maquina.existe && cfg().get('jarvis.vozDe') === 'fish'; }
 
 	/* ---- ouvir ---- */
 	async motores() {
 		const M = this.maestro, o = []; for (const id of Object.keys(V.NUVEM)) { const p = M.provedores().find(x => x.id === id); if (p && await M.chaveDe(p)) { o.push(id); } }
-		if (maquina.existe && this.whisper() && await this.temPesos()) { o.unshift('local'); } if (await this.openJarvis()) { o.push('openjarvis'); } return o;
+		if (maquina.existe && this.whisper() && await this.temPesos()) { o.unshift('local'); } if (await this.chaveFish) { o.push('fish'); } if (await this.openJarvis()) { o.push('openjarvis'); } return o;
 	}
 	whisper() { return maquina.existe ? maquina.qual('whisper-cli') : ''; }
 	get pesos() { return vscode.Uri.joinPath(this.ctx.globalStorageUri, 'voz', 'ggml-small-q5_1.bin'); }
@@ -4010,9 +4234,9 @@ class Jarvis {
 	}
 	async transcreve(wav, sinal) {
 		const quer = cfg().get('jarvis.motor') || 'auto', l = await this.motores(), m = quer === 'auto' ? l[0] : l.includes(quer) ? quer : '';
-		if (!m) { throw Object.assign(new Error(quer === 'auto' ? 'Para ouvir você, o Jarvis precisa de um transcritor. Escolha um na Central, em Jarvis e voz.' : `${MOTORES[quer] ?? quer} não está pronto. Veja na Central, em Jarvis e voz.`), { semMotor: true }); }
+		if (!m) { throw Object.assign(new Error(quer === 'auto' ? 'Para ouvir você, o Jarvis precisa de um transcritor: a conta do Claude não transcreve. Escolha um em Voz e transcritor. O Whisper é grátis e roda neste computador.' : `${MOTORES[quer] ?? quer} não está pronto. Veja na Central, em Jarvis e voz.`), { semMotor: true }); }
 		const lingua = (cfg().get('jarvis.idioma') || vscode.env.language || 'pt').slice(0, 2).toLowerCase();
-		if (m === 'local') { return this.peloWhisper(wav, lingua, sinal); } if (m === 'openjarvis') { return V.porServidor({ url: 'http://localhost:8000/v1/speech/transcribe' }, wav, lingua, sinal); }
+		if (m === 'local') { return this.peloWhisper(wav, lingua, sinal); } if (m === 'fish') { return V.limpa(await F.transcreve(wav, lingua, await this.chaveFish, sinal)); } if (m === 'openjarvis') { return V.porServidor({ url: 'http://localhost:8000/v1/speech/transcribe' }, wav, lingua, sinal); }
 		const p = this.maestro.provedores().find(x => x.id === m); return V.porServidor({ url: `${p.url}/audio/transcriptions`, chave: await this.maestro.chaveDe(p), modelo: V.NUVEM[m] }, wav, lingua, sinal);
 	}
 	async peloWhisper(wav, lingua, sinal) {
@@ -4034,7 +4258,28 @@ class Jarvis {
 	}
 	falha(e) { if (e.message === 'parado') { return; } this.log.warn(`voz: ${e.message}`); if (this.tela) { this.ligado = false; this.diz('erro', e.message); return; } vscode.window.showWarningMessage(e.message, ...(e.semMotor ? ['Escolher'] : [])).then(x => { if (x) { void vscode.commands.executeCommand('batuta.central', 'jarvis'); } }); }
 
+	/** So volta quando ele terminou mesmo, inclusive o que ficou na fila. */
+	termina(c, s) {
+		if (!c.trabalhando && !c.fila?.length) { return Promise.resolve(); }
+		return new Promise(ok => { const fim = () => { d.dispose(); clearInterval(r); s?.removeEventListener('abort', fim); ok(); }, ve = () => { if (!c.trabalhando && !c.fila?.length) { fim(); } }, d = this.maestro.evento(ve), r = setInterval(ve, 1000); s?.addEventListener('abort', fim, { once: true }); });
+	}
+	/** Licenca e pergunta respondidas por voz. O que e serio so se permite na tela, com a pessoa lendo o que e. */
+	async respondePorVoz(c, i, s) {
+		const corta = new AbortController(), para = () => corta.abort(new Error('parado')), espera = () => c.itens.some(x => x.id === i.id && x.estado === 'esperando'), d = this.maestro.evento(() => { if (!espera()) { para(); this.calaVoz(); } }); s.addEventListener('abort', para, { once: true }); const k = corta.signal;
+		try {
+			if (!i.pergunta && !i.porVoz) { await this.fala(`Isto é sério, então confirme na tela: ${i.rotulo}.`, k, true); return; }
+			const op = i.pergunta?.opcoes ?? [], diz = i.pergunta ? `${i.pergunta.texto}${op.length ? ` As opções são: ${op.join('; ')}.` : ''}` : `Posso ${String(i.rotulo).toLowerCase()}: ${String(i.resumo ?? '').slice(0, 140)}?`;
+			for (let n = 0; n < 2 && !k.aborted && espera(); n++) {
+				await this.fala(n ? 'Não entendi. Diga pode, ou não.' : diz, k, true); if (k.aborted) { return; } const t = await this.ouve(k); if (k.aborted || !espera()) { return; } if (!t) { continue; }
+				if (i.pergunta) { this.maestro.responde(i.id, { resposta: V.opcao(t, op) ?? t }); return; }
+				const r = V.simOuNao(t); if (r !== undefined) { this.maestro.responde(i.id, { sim: r }); return; }
+			}
+			if (!k.aborted && espera()) { await this.fala('Deixei a pergunta na tela.', k, true); }
+		} catch (e) { if (!k.aborted) { this.log.warn(`voz: ${e.message}`); } } finally { d.dispose(); s.removeEventListener('abort', para); if (!s.aborted && c.trabalhando) { this.diz('pensando'); } }
+	}
+
 	/* ---- conversar por voz ---- */
+	novaDaTela() { const c = this.daTela; if (c?.trabalhando) { this.maestro.para(c); } const n = this.maestro.nova('Jarvis'); void this.ctx.workspaceState.update('jarvis', n.id).then(() => this.mostraConversa()); if (this.estado === 'erro') { this.diz(''); } return n; }
 	conversa() {
 		const M = this.maestro, id = this.ctx.workspaceState.get('jarvis'), c = M.conversa(id); if (c) { M.atual = c.id; void M.resumo(true); return c; }
 		const n = M.nova('Jarvis'); void this.ctx.workspaceState.update('jarvis', n.id); return n;
@@ -4047,16 +4292,30 @@ class Jarvis {
 				let t = await this.ouve(s); if (s.aborted) { break; } if (!t) { if (++vazias >= (palavra ? 30 : 3)) { break; } continue; }
 				if (palavra) { t = V.chamou(t, this.nome); if (t === null) { continue; } if (!t) { await this.fala('Pois não?', s); continue; } } vazias = 0;
 				if (/^(jarvis\W*)?(pode )?(parar|para|desliga(r)?|encerra(r)?|tchau|obrigado,? (é|e) só isso)\W*$/i.test(t)) { break; }
-				this.diz('pensando', t); const conversa = this.conversa(), antes = conversa.itens.length, aviso = this.maestro.evento(m => { if (m.t === 'chama' || (m.c === conversa.id && m.item?.estado === 'esperando')) { if (!this.avisou) { this.avisou = true; void this.fala('Preciso de uma resposta sua na tela.', s).then(() => this.diz('pensando', t)); } } });
-				this.avisou = false; try { await this.maestro.manda(t, { conversa }); } finally { aviso.dispose(); } if (s.aborted) { break; }
-				const r = conversa.itens.slice(antes).filter(i => i.tipo === 'texto').at(-1)?.texto ?? conversa.itens.at(-1)?.texto; if (r) { await this.fala(r, s); }
+				this.diz('pensando', t); const conversa = this.conversa(), antes = conversa.itens.length, vistos = new Set(); let perguntando = Promise.resolve();
+				const ve = m => { const i = m.c === conversa.id && m.item?.estado === 'esperando' ? m.item : undefined; if (i && !vistos.has(i.id)) { vistos.add(i.id); perguntando = perguntando.then(() => this.respondePorVoz(conversa, i, s)); } }, aviso = this.maestro.evento(ve);
+				try { await this.maestro.manda(t, { conversa }); await this.termina(conversa, s); await perguntando; } finally { aviso.dispose(); } if (s.aborted) { break; }
+				const novos = conversa.itens.slice(antes), r = novos.filter(i => i.tipo === 'texto').at(-1)?.texto ?? novos.filter(i => ['erro', 'aviso', 'semchave'].includes(i.tipo)).at(-1)?.texto; if (r) { await this.fala(r, s); }
 			}
 		} catch (e) { this.falha(e); } finally { if (this.controle === c) { this.ligado = false; if (this.estado !== 'erro') { this.diz(''); } } }
 	}
-	desliga() { this.controle?.abort(new Error('parado')); this.painel.posta({ t: 'cala' }); void this.naTela('cala'); this.falou?.(); this.ligado = false; this.diz(''); }
-	fala(t, sinal) {
-		const x = V.paraFalar(t, cfg().get('jarvis.falar') === 'curto' ? 260 : 900); if (!x || cfg().get('jarvis.falar') === 'nao') { return Promise.resolve(); }
-		this.diz('falando', x); return new Promise(ok => { const fim = () => { clearTimeout(r); this.falou = undefined; sinal?.removeEventListener('abort', fim); ok(); }, r = setTimeout(fim, 4000 + x.length * 120); this.falou = fim; sinal?.addEventListener('abort', fim, { once: true }); const o = { texto: x, lingua: cfg().get('jarvis.idioma') || vscode.env.language, voz: cfg().get('jarvis.voz') || '', ritmo: cfg().get('jarvis.ritmo') || 1.05 }; if (this.tela) { void this.naTela('fala', o).then(fim); } else { this.painel.posta({ t: 'fala', ...o }); } });
+	calaVoz() { this.calado = undefined; this.painel.posta({ t: 'cala' }); void this.naTela('cala'); this.falou?.(); }
+	desliga() { this.controle?.abort(new Error('parado')); this.calaVoz(); this.ligado = false; this.diz(''); }
+	/** Toca na tela do Jarvis, se ela esta aberta, ou no painel. Termina quando o som acaba ou alguem manda calar. */
+	toca(o, sinal, limite) {
+		return new Promise(ok => { const fim = () => { clearTimeout(r); if (this.falou === fim) { this.falou = undefined; } sinal?.removeEventListener('abort', fim); ok(); }, r = setTimeout(fim, limite); if (sinal?.aborted) { fim(); return; } this.falou = fim; sinal?.addEventListener('abort', fim, { once: true }); if (this.tela) { void this.naTela('fala', o).then(fim); } else { this.painel.posta({ t: 'fala', ...o }); } });
+	}
+	async fala(t, sinal, sempre) {
+		const x = V.paraFalar(t, cfg().get('jarvis.falar') === 'tudo' ? 900 : 260); if (!x || (cfg().get('jarvis.falar') === 'nao' && !sempre)) { return; } this.diz('falando', x);
+		const lingua = cfg().get('jarvis.idioma') || vscode.env.language, ritmo = cfg().get('jarvis.ritmo') || 1.05, sistema = y => this.toca({ texto: y, lingua, voz: cfg().get('jarvis.voz') || '', ritmo }, sinal, 4000 + y.length * 120);
+		const chave = this.usaFish ? await this.chaveFish : ''; if (!chave) { return sistema(x); }
+		// Uma frase toca enquanto a seguinte e feita. Se o Fish Audio falhar no meio, o resto sai pela voz do sistema.
+		const l = F.emPartes(x), pede = i => { const p = i < l.length ? F.fala({ texto: l[i], voz: cfg().get('jarvis.vozFish') || '', modelo: cfg().get('jarvis.modeloFish'), ritmo, lingua: lingua.slice(0, 2).toLowerCase(), chave, sinal }) : undefined; p?.catch(() => { }); return p; };
+		let prox = pede(0); const calou = this.calado = {};
+		for (let i = 0; i < l.length && !sinal?.aborted && this.calado === calou; i++) {
+			let som; try { som = await prox; } catch (e) { if (sinal?.aborted) { return; } this.log.warn(`Fish Audio: ${e.message}`); if (!this.avisouFish) { this.avisouFish = true; vscode.window.showWarningMessage(`${e.message} Por enquanto falo com a voz do sistema.`); } return sistema(l.slice(i).join(' ')); }
+			if (sinal?.aborted || this.calado !== calou) { return; } prox = pede(i + 1); await this.toca({ som: Buffer.from(som).toString('base64'), texto: l[i] }, sinal, 90000);
+		}
 	}
 
 	/* ---- acompanhar enquanto a pessoa programa ---- */
@@ -4069,7 +4328,7 @@ class Jarvis {
 		const r = await this.maestro.pedeSo({ modelo: cfg().get('jarvis.modelo') || undefined, maximo: 1200, sistema: `You watch over the shoulder of a programmer. You get the excerpts they just edited. Report ONLY real defects that will break at run time or lose data: wrong condition, missing await, swapped arguments, unhandled null, injection, leaked secret. The code may be half written: ignore what is clearly unfinished. Never comment on style. Answer with at most 2 lines, each "path:line: message" with the message in ${cfg().get('idiomaDasRespostas') || 'Brazilian Portuguese'}, or exactly "OK".`, texto: codigo });
 		for (const m of r.matchAll(/^[-*\s`]*([^\s:`]+):(\d+):\s*(.+)$/gm)) { const [, c, n, texto] = m; if (!codigo.includes(`path="${c}"`)) { continue; } const u = this.maestro.host.uri(c), doc = await vscode.workspace.openTextDocument(u), l = Math.min(doc.lineCount, +n) - 1; if (l < 0) { continue; } const x = new vscode.Diagnostic(doc.lineAt(l).range, texto.replace(/`$/, ''), vscode.DiagnosticSeverity.Information); x.source = 'Jarvis'; this.notas.set(u, [...(this.notas.get(u) ?? []), x]); }
 	}
-	async paraTela() { return { motor: cfg().get('jarvis.motor') || 'auto', prontos: await this.motores(), nomes: MOTORES, whisper: !!this.whisper(), pesos: maquina.existe && await this.temPesos(), falar: cfg().get('jarvis.falar'), palavra: !!cfg().get('jarvis.palavra'), acompanhar: !!cfg().get('jarvis.acompanhar'), nome: this.nome }; }
+	async paraTela() { return { motor: cfg().get('jarvis.motor') || 'auto', prontos: await this.motores(), nomes: MOTORES, whisper: !!this.whisper(), pesos: maquina.existe && await this.temPesos(), falar: cfg().get('jarvis.falar'), palavra: !!cfg().get('jarvis.palavra'), acompanhar: !!cfg().get('jarvis.acompanhar'), nome: this.nome, fish: { tem: !!await this.chaveFish, voz: cfg().get('jarvis.vozFish') ? this.ctx.globalState.get('vozFish') ?? 'Voz escolhida' : '', modelos: F.MODELOS, origem: cfg().get('jarvis.vozDe') } }; }
 }
 module.exports = { Jarvis };
 
@@ -4103,7 +4362,18 @@ function chamou(t, nome = 'Jarvis') { const s = semAcento(t), n = semAcento(nome
 const linhaDeTabela = l => { const c = l.trim().replace(/^\||\|$/g, '').split('|').map(x => x.trim()); return c[0] + (c.length > 1 ? ': ' + c.slice(1).filter(Boolean).join(', ') : ''); };
 const semTabela = t => t.replace(/^[ \t]*\|.+\|[ \t]*\n[ \t]*\|[ \t:|-]+\|[ \t]*(\n(?:[ \t]*\|.+\|[ \t]*(?:\n|$))*)?/gm, (_m, corpo) => (corpo ?? '').split('\n').filter(l => l.trim()).map(linhaDeTabela).join('\n') + '\n');
 function semMarcas(t) { return semTabela(String(t)).replace(/^```.*$/gm, '').replace(/^#{1,6}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\n{3,}/g, '\n\n').trim(); }
-module.exports = { semMarcas, NUVEM, porServidor, limpa, paraFalar, chamou };
+/** "pode", "sim, pode rodar", "nao, deixa". Na duvida, nada: quem decide e a pessoa. */
+function simOuNao(t) {
+	const s = semAcento(t).replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!s || s.length > 60) { return undefined; }
+	if (/\b(nao|nunca|cancela|cancelar|negativo|recuso|para|pare|deixa|espera|no)\b/.test(s)) { return false; }
+	return /^(jarvis )?(sim|pode|claro|ok|okay|isso|permito|permitir|autorizo|confirmo|confirma|manda|vai|faz|faca|positivo|com certeza|yes)\b/.test(s) ? true : undefined;
+}
+/** A opcao que a pessoa falou: pelo numero, pela ordem ou pelo nome. */
+function opcao(t, l) {
+	if (!l.length) { return undefined; } const s = semAcento(t).replace(/[^a-z0-9 ]+/g, ' ').trim(), igual = l.filter(o => { const x = semAcento(o).replace(/[^a-z0-9 ]+/g, ' ').trim(); return x && (s === x || s.includes(x) || (s.length > 3 && x.includes(s))); }); if (igual.length === 1) { return igual[0]; }
+	const n = [/\b(1|um|uma|primeir[ao])\b/, /\b(2|dois|duas|segund[ao])\b/, /\b(3|tres|terceir[ao])\b/, /\b(4|quatro|quart[ao])\b/, /\b(5|cinco|quint[ao])\b/].findIndex(r => r.test(s)); return s.length < 30 && n >= 0 ? l[n] : undefined;
+}
+module.exports = { simOuNao, opcao, semMarcas, NUVEM, porServidor, limpa, paraFalar, chamou };
 
 },
 'provas.js'(module, exports, __pede, require) {

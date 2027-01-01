@@ -13,12 +13,14 @@ const { Locais } = require('./nucleo/locais');
 const { Acervo } = require('./acervo');
 const { Contas } = require('./contas');
 const { Externos } = require('./externo');
+const { LEVA } = require('./nucleo/ponte');
 const { HostCopia, criaCopia, trazCopia, apagaCopia } = require('./copias');
 const { Aft } = require('./aft');
 const { Navegador, acha: achaNavegador } = require('./nucleo/navegador');
 const { acoes: computador } = require('./nucleo/computador');
 const { entra: entraMcp, renova } = require('./nucleo/oauth');
 const { decide } = require('./nucleo/politica');
+const editor = require('./editor');
 const { semChaves } = require('./nucleo/vigia');
 
 const cfg = () => vscode.workspace.getConfiguration('batuta');
@@ -44,6 +46,10 @@ class Maestro {
 		this.pronto = this.carrega();
 	}
 	diz(m) { this.mudou.fire(m); }
+	/** Navegador e computador nao dependem de uma pasta; so do aplicativo e, havendo pasta, da confianca nela. */
+	get podeForaDaPasta() { return !!maquina.existe && (this.host.podeRodar || !this.host.pasta); }
+	/** Um canto vazio para o programa de uma conta abrir quando nao ha pasta aberta. */
+	async canto() { if (this.host.raiz || !maquina.existe) { return ''; } const u = vscode.Uri.joinPath(this.ctx.globalStorageUri, 'sem-pasta'); await vscode.workspace.fs.createDirectory(u); return u.fsPath; }
 
 	/* ---- provedores, chaves e modelos ---- */
 	provedores() {
@@ -138,7 +144,7 @@ class Maestro {
 	}
 	/** O navegador de um agente. Cada conversa, e cada agente de uma equipe, tem a sua janela. */
 	navegador(dono = this) {
-		let n = this.navegadores.get(dono); if (n) { return n; } if (!Navegador || !this.host.podeRodar) { throw new Error('O navegador do agente precisa do aplicativo no computador.'); }
+		let n = this.navegadores.get(dono); if (n) { return n; } if (!Navegador || !this.podeForaDaPasta) { throw new Error('O navegador do agente precisa do aplicativo no computador.'); }
 		const usados = new Set([...this.navegadores.values()].map(x => x.lugar)); let i = 0; while (usados.has(i)) { i++; }
 		n = new Navegador({ pasta: vscode.Uri.joinPath(this.ctx.globalStorageUri, 'navegador', String(i)).fsPath, programa: cfg().get('navegador.programa'), escondido: cfg().get('navegador.mostrar') === false, largura: 1280, altura: 860 }); n.lugar = i; this.navegadores.set(dono, n); return n;
 	}
@@ -220,7 +226,7 @@ class Maestro {
 		const c = this.conversa(), agentes = await this.agentes(), m = await this.acha(c?.modelo), acervo = await this.acervo.tudo();
 		this.diz({
 			t: 'estado', cheio: !!cheio, atual: this.atual,
-			conversas: this.conversas.map(x => ({ id: x.id, titulo: x.titulo, agente: x.nomeAgente, trabalhando: !!x.trabalhando, espera: x.itens.some(i => i.estado === 'esperando'), quando: x.quando, vazia: !x.itens.length, copia: !!x.copia })),
+			conversas: this.conversas.map(x => ({ id: x.id, titulo: x.titulo, agente: x.nomeAgente, trabalhando: !!x.trabalhando, espera: x.itens.some(i => i.estado === 'esperando'), quando: x.quando, vazia: !x.itens.length, copia: !!x.copia, feita: !!x.feita, arquivos: new Set(x.voltas.flatMap(v => Object.entries(v.arquivos).filter(([, a]) => !a.aceito).map(([k]) => k))).size })),
 			conversa: c && { id: c.id, titulo: c.titulo, agente: c.nomeAgente, modo: c.modo, trabalhando: !!c.trabalhando, passo: c.passo ?? '', uso: c.uso, plano: c.plano, mudancas: this.mudancas(c), itens: cheio ? c.itens : undefined, modelo: c.modelo, fila: c.fila.length, copia: c.copia && { ramo: c.copia.ramo, pasta: c.copia.pasta }, meta: c.meta ?? '' },
 			agentes: agentes.map(a => ({ nome: a.nome, cor: a.cor, descricao: a.descricao })), erroAgentes: this.erroAgentes, modos: MODOS, modelo: m?.nome ?? '', modeloNome: this.nomeDoModelo(m?.nome), temChave: !!m, externo: !!m?.externo, eu: this.eu && { login: this.eu.login, foto: this.eu.foto }, podeCopiar: this.host.podeRodar,
 			atalhos: [...acervo.comandos.map(x => ['/' + x.nome, x.descricao]), ...acervo.skills.filter(x => x.ligada).map(x => ['/' + x.nome, x.descricao.slice(0, 160)]), ...this.mcp.flatMap(s => s.estado === 'ligado' ? s.pedidos.map(p => [`/${s.nome}:${p.name}`, (p.description ?? p.title ?? '').slice(0, 160)]) : [])].slice(0, 200),
@@ -241,7 +247,7 @@ class Maestro {
 		const item = { id: novoId('i'), tipo: 'usuario', texto, anexos: anexos.map(a => a.nome) };
 		if (c.trabalhando) { c.fila.push({ partes, item }); this.poe(c, { ...item, naFila: true }); this.resumo(); return; }
 		if (!c.itens.length) { c.titulo = texto.split('\n')[0].slice(0, 60) || anexos[0]?.nome || 'Conversa'; }
-		const volta = { item: item.id, mensagens: c.mensagens.length, arquivos: {} };
+		const volta = { item: item.id, mensagens: c.mensagens.length, arquivos: {} }; c.feita = undefined;
 		c.plano = [];
 		c.voltas.push(volta);
 		c.mensagens.push({ role: 'user', content: partes });
@@ -323,7 +329,7 @@ class Maestro {
 		c.trabalhando = true; c.controle = new AbortController(); c.passo = 'Pensando'; this.resumo();
 		vscode.commands.executeCommand('setContext', 'batuta.trabalhando', true);
 		try {
-			m = await this.prepara(m, x => this.passo(c, x));
+			m = await this.prepara(m, x => this.passo(c, x)); if (m.externo) { this.cantoPronto = await this.canto(); }
 			if (!m.externo && c.uso.contexto > (cfg().get('contexto.limite') ?? 150000) && c.mensagens.length > 4) { await this.resume(c, m, volta); }
 			if (!m.externo && (!c.sistema || c.sistemaDe !== agente.nome)) {
 				c.sistema = await this.montaSistema(agente, agentes, true, c); c.sistemaDe = agente.nome;
@@ -331,7 +337,7 @@ class Maestro {
 			const d = this.dependencias(c, agente, agentes, m, volta, { delega: true, sinal: c.controle.signal });
 			let r, voltas = 0;
 			for (;;) {
-				r = m.externo ? await this.rodaExterno(c, d) : await roda(c, d);
+				r = m.externo ? await this.comFolego(c, d) : await roda(c, d);
 				if (r.fim === 'parado') { break; }
 				if (!c.fila.length) {
 					const falhou = voltas < (c.meta ? 12 : 3) && r.fim === 'fim' && await this.confereNoFim(c, volta, d); if (!falhou) { break; }
@@ -353,6 +359,16 @@ class Maestro {
 			if (c.id !== this.atual || !vscode.window.state.focused) { this.diz({ t: 'terminou', c: c.id, titulo: c.titulo }); }
 		}
 	}
+	/** O programa de uma conta as vezes cai ou perde a sessao entre um pedido e outro. Se ele ainda nao fez nada, recomeca uma vez, com a conversa junto. */
+	async comFolego(c, d) {
+		const n = c.itens.length;
+		try { return await this.rodaExterno(c, d); }
+		catch (e) {
+			if (e.entrar || d.sinal.aborted || c.itens.length > n) { throw e; }
+			this.log.warn(`${d.conta.nome} falhou antes de começar (${e.message}). Tentando de novo.`); this.passo(c, `Reabrindo ${d.conta.nome}`);
+			this.externos.solta(c.id, true); c.sessaoExterna = undefined; c.externoAte = 0; return this.rodaExterno(c, d);
+		}
+	}
 	/** Uma volta com o programa de uma conta (Claude, Gemini, Grok...). A conversa continua sendo da Batuta. */
 	async rodaExterno(c, d) {
 		const partes = c.mensagens.at(-1).content, feito = c.externoAte ?? 0;
@@ -363,8 +379,8 @@ class Maestro {
 	async contextoExterno(c, d, desde, novo) {
 		const o = [], diz = b => b.type === 'text' ? b.text : b.type === 'tool_use' ? `[${b.name} ${JSON.stringify(b.input).slice(0, 300)}]` : '';
 		if (novo) {
-			const papel = d.agente.instrucoes, regras = await this.regras(true), idioma = cfg().get('idiomaDasRespostas');
-			const l = [papel && `Your role in this session (${d.agente.nome}): ${papel}`, idioma && `Reply in ${idioma}.`, regras && `Rules of the user and of the project:\n${regras}`].filter(Boolean); if (l.length) { o.push({ type: 'text', text: `<instructions>\n${l.join('\n\n')}\n</instructions>` }); }
+			const papel = d.agente.instrucoes, regras = await this.regras(true), idioma = cfg().get('idiomaDasRespostas'), nossas = (d.ferramentas ?? []).filter(f => !f.mcp && LEVA.has(f.name)), skills = nossas.some(f => f.name === 'use_skill') ? paraOPrompt(await this.acervo.skills()) : '', equipe = nossas.some(f => f.name === 'delegate') ? (await this.agentes()).filter(a => a.nome !== d.agente.nome) : [];
+			const l = [nossas.length && `You work inside Batuta, a code editor, and the user is looking at it. Besides your own tools, the MCP server whose name starts with "batuta" gives you: ${nossas.map(f => f.name).join(', ')}. They act on the real window, browser, computer and terminal of the user. When a request needs them, load and call them: do not say you cannot. Batuta itself asks the user for permission when needed.`, equipe.length && `Agents you can call with delegate:\n${equipe.map(a => `- ${a.nome}: ${a.descricao}`).join('\n')}`, skills && `Skills (load with use_skill):\n${skills}`, !this.host.pasta && 'No folder is open in the editor. Use the batuta tools; to work on files, ask the user to open a folder.', papel && `Your role in this session (${d.agente.nome}): ${papel}`, idioma && `Reply in ${idioma}.`, regras && `Rules of the user and of the project:\n${regras}`].filter(Boolean); if (l.length) { o.push({ type: 'text', text: `<instructions>\n${l.join('\n\n')}\n</instructions>` }); }
 		}
 		const antes = c.mensagens.slice(desde, -1).map(m => `${m.role === 'user' ? 'User' : 'Agent'}: ${typeof m.content === 'string' ? m.content : m.content.map(diz).filter(Boolean).join('\n')}`).join('\n\n');
 		if (antes.trim()) { o.push({ type: 'text', text: `<earlier_in_this_conversation>\n${antes.slice(-60000)}\n</earlier_in_this_conversation>` }); }
@@ -389,15 +405,15 @@ class Maestro {
 
 	/** Tudo que o laco do agente precisa. "pai" existe quando e um agente chamado por outro. */
 	dependencias(c, agente, agentes, m, volta, { delega, sinal, pai }) {
-		const host = this.hostDe(c);
+		const host = this.hostDe(c), d0 = this.cantoPronto;
 		return {
 			...m, agente, esforco: agente.esforco ?? cfg().get('esforco'), maximo: cfg().get('maximoDeSaida') || 0, sinal, host, mcp: this.mcpConfig ?? [],
 			maxPassos: cfg().get('agentes.maximoDePassos') ?? 80,
-			ferramentas: escolhe(agente, { extras: this.mcp.flatMap(s => s.estado === 'ligado' ? s.comoFerramentas() : []), delega, maquina: host.podeRodar, aft: this.aft.existe, skills: !!this.acervo.guardado?.skills.some(x => x.ligada), navegador: !!Navegador && cfg().get('navegador.ligado') !== false && !!achaNavegador(cfg().get('navegador.programa')), computador: !!computador && host.podeRodar && !!cfg().get('computador.ligado'), editor: !c.copia && !!this.terminais }).filter(f => !pai || !['ask_user', 'update_plan'].includes(f.name)),
+			ferramentas: escolhe(agente, { extras: this.mcp.flatMap(s => s.estado === 'ligado' ? s.comoFerramentas() : []), delega, semPasta: !host.pasta, maquina: host.podeRodar || this.podeForaDaPasta, aft: this.aft.existe, skills: !!this.acervo.guardado?.skills.some(x => x.ligada), navegador: !!Navegador && cfg().get('navegador.ligado') !== false && !!achaNavegador(cfg().get('navegador.programa')), computador: !!computador && this.podeForaDaPasta && (!!cfg().get('computador.ligado') || agente.nome === 'Jarvis'), editor: !c.copia && !!this.terminais }).filter(f => !pai || !['ask_user', 'update_plan'].includes(f.name)),
 			modo: () => c.modo, politica: () => this.politica(), decideArquivo: k => decide({ tipo: 'editar', alvo: k }, this.politica(), c.modo).d,
 			// Na copia separada o comando roda escondido, na pasta dela.
 			terminal: c.copia || !this.terminais ? undefined : (t, o) => this.terminais.roda(t, o), lerTerminal: (n, f) => this.terminais.ler(n, f), atividade: n => this.atividade.texto(n), automacao: (e, g) => this.automacoes.usa(e, g),
-			navegador: () => this.navegador(pai ?? c), computador,
+			navegador: () => this.navegador(pai ?? c), computador, editor, semPasta: d0, computadorLigado: () => !!cfg().get('computador.ligado'), ligaComputador: () => cfg().update('computador.ligado', true, vscode.ConfigurationTarget.Global),
 			item: i => { this.poe(c, i); if (i.tipo === 'ferramenta') { this.passo(c, i.rotulo); } },
 			delta: (i, texto) => { this.diz({ t: 'delta', c: c.id, id: i.id, texto }); if (i.tipo === 'texto') { this.passo(c, 'Escrevendo'); } },
 			fecha: i => { if (!pai) { this.diz({ t: 'fecha', c: c.id, id: i.id }); } },
@@ -582,7 +598,7 @@ class Maestro {
 	}
 	/** Pedido solto pela conta: nenhuma permissao e dada, so o texto interessa. */
 	async pedeSoExterno(m, s, texto, sinal, aoReceber) {
-		const raiz = this.host.raiz; if (!raiz) { throw new Error('Abra uma pasta para usar esta conta, ou escolha outro modelo para este pedido.'); }
+		const raiz = this.host.raiz || await this.canto();
 		let o = '';
 		const e = await this.contas.abre(m.conta, raiz, { atualiza: (_i, u) => { if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') { o += u.content.text; aoReceber?.({ tipo: 'texto', texto: u.content.text }); } }, permite: async (_i, p) => { const n = p.options.find(x => x.kind.startsWith('reject')); return { outcome: n ? { outcome: 'selected', optionId: n.optionId } : { outcome: 'cancelled' } }; } });
 		try {
@@ -614,6 +630,8 @@ class Maestro {
 		this.atual = l[0].id; await this.resumo(true);
 		return Promise.all(l.map(c => { const t = c.titulo; const p = this.manda(texto, { conversa: c }); setTimeout(() => { c.titulo = t; this.resumo(); }, 300); return p; }));
 	}
+	/** Concluida sai da lista principal. Um pedido novo traz de volta. */
+	async conclui(id, sim) { const c = this.conversa(id); if (!c || (sim && c.trabalhando)) { return; } c.feita = sim || undefined; if (sim && this.atual === id) { this.nova(); } await this.guarda(); this.resumo(sim); }
 	async renomeia(id, nome) { const c = this.conversa(id); if (c && nome.trim()) { c.titulo = nome.trim().slice(0, 80); await this.guarda(); this.resumo(); } }
 	emTexto(c) {
 		const p = i => i.tipo === 'usuario' ? `## Você\n\n${i.texto}` : i.tipo === 'texto' ? i.texto : i.tipo === 'ferramenta' ? `> ${i.rotulo}: ${i.resumo ?? ''}${i.estado === 'feito' ? '' : ` (${i.estado})`}` : i.tipo === 'pensando' ? '' : `> ${i.texto ?? ''}`;

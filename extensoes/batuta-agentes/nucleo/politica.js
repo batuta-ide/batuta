@@ -59,7 +59,7 @@ const perigo = comando => PERIGO.find(([r]) => r.test(comando))?.[1] ?? '';
  */
 function decide(acao, cfg, modoDaConversa = 'agente') {
 	if (modoDaConversa !== 'agente' && acao.tipo !== 'ler') {
-		if (acao.tipo === 'editar' || acao.tipo === 'comando' || acao.tipo === 'mcp' || acao.tipo === 'computador' || (acao.tipo === 'navegar' && acao.mexe)) {
+		if (acao.tipo === 'editar' || acao.tipo === 'comando' || acao.tipo === 'mcp' || acao.tipo === 'computador' || acao.tipo === 'editor' || (acao.tipo === 'navegar' && acao.mexe)) {
 			return { d: 'nao', por: `Esta conversa está no modo ${modoDaConversa}: só leitura. Descreva o que faria e peça para mudar para o modo agente.` };
 		}
 	}
@@ -88,6 +88,7 @@ function decide(acao, cfg, modoDaConversa = 'agente') {
 		if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|[\w.-]+\.localhost)(:\d+)?(\/|$)/i.test(acao.alvo)) { return { d: 'sim' }; }
 		return decide({ tipo: 'rede', alvo: acao.alvo }, cfg);
 	}
+	if (acao.tipo === 'editor') { return cfg.modo === 'tudo' ? { d: 'sim' } : { d: 'perguntar' }; }
 	if (acao.tipo === 'computador') { return { d: 'perguntar', por: acao.serio || 'mexe fora do projeto, no seu computador', sempre: true }; }
 	return cfg.modo === 'tudo' || (cfg.mcpPermitidos ?? []).includes(acao.alvo) ? { d: 'sim' } : { d: 'perguntar' };
 }

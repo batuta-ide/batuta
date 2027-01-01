@@ -127,7 +127,7 @@ ${E ? `<h3>Mais</h3><div class="sug">${[['batuta.integracoes', 'plug', 'Integra√
 	}
 	const rola = () => { if (fim) { msgs.scrollTop = msgs.scrollHeight; } };
 	msgs.addEventListener('scroll', () => { fim = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60; $('#desce').className = fim ? '' : 'on'; });
-	$('#desce').onclick = () => { fim = true; rola(); };
+	$('#desce').onclick = () => { fim = true; rola(); }; new ResizeObserver(rola).observe(msgs);
 
 	/* ---------- estado ---------- */
 	const ag = () => E.agentes.find(a => a.nome === E.conversa?.agente) ?? E.agentes[0];
@@ -243,7 +243,15 @@ ${E ? `<h3>Mais</h3><div class="sug">${[['batuta.integracoes', 'plug', 'Integra√
 		$('#bMic').title = m.estado === 'ouvindo' ? 'Terminar de falar' : 'Ditar'; v.innerHTML = m.estado ? `<i class="orbe"><b></b><b></b><b></b></i><div><strong>${m.ligado ? esc(m.nome) + ': ' : ''}${DIZ[m.estado] ?? ''}</strong>${m.texto ? `<small>${esc(m.texto.slice(0, 140))}</small>` : ''}</div><button type="button" class="b2" data-voz="${m.ligado ? 'voz' : 'dita'}">${m.ligado ? 'Encerrar' : 'Pronto'}</button>` : '';
 	}
 	$('#voz').onclick = e => { const b = e.target.closest('[data-voz]'); if (b) { manda(b.dataset.voz); } };
+	let som, contexto;
+	const cala = () => { speechSynthesis.cancel(); const s = som; som = undefined; if (s) { s.onended = null; try { s.stop(); } catch { /* ja parou */ } } };
+	/** O som feito fora toca aqui sem endereco nenhum: os dados chegam prontos. */
+	async function toca(m) {
+		cala(); const s = som = (contexto ??= new AudioContext()).createBufferSource();
+		try { await contexto.resume(); s.buffer = await contexto.decodeAudioData(Uint8Array.from(atob(m.som), x => x.charCodeAt(0)).buffer); if (som !== s) { return; } s.connect(contexto.destination); s.onended = () => { if (som === s) { som = undefined; manda('falou'); } }; s.start(); } catch { if (som === s) { som = undefined; manda('falou'); } }
+	}
 	function fala(m) {
+		if (m.som) { void toca(m); return; }
 		const u = new SpeechSynthesisUtterance(m.texto), l = (m.lingua || 'pt-BR').slice(0, 2).toLowerCase(), vs = speechSynthesis.getVoices().filter(x => x.lang.toLowerCase().startsWith(l)); u.lang = l === 'pt' ? 'pt-BR' : m.lingua; u.rate = m.ritmo;
 		u.voice = vs.find(x => m.voz && x.name.toLowerCase().includes(m.voz.toLowerCase())) ?? vs.find(x => /premium|enhanced|natural|aprimorad/i.test(x.name)) ?? vs.find(x => /luciana|francisca|google/i.test(x.name) && x.lang.replace('_', '-') === u.lang) ?? vs.find(x => x.lang.replace('_', '-') === u.lang) ?? vs[0] ?? null;
 		u.onend = u.onerror = () => manda('falou'); speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -302,7 +310,7 @@ ${E ? `<h3>Mais</h3><div class="sug">${[['batuta.integracoes', 'plug', 'Integra√
 			const outra = E?.atual !== m.atual, foi = E?.conversa?.trabalhando;
 			E = m; if (m.conversa?.itens) { itens = m.conversa.itens; }
 			if (outra) { abertos.clear(); }
-			topo(); if (m.cheio) { tudo(); } else if (!itens.length) { vazio(); }
+			document.body.classList.toggle('vazia', !itens.length); window.dispatchEvent(new Event('estado')); topo(); if (m.cheio) { tudo(); } else if (!itens.length) { vazio(); }
 			if (foi && !m.conversa?.trabalhando) { itens.filter(i => i.tipo === 'pensando').forEach(poe); }
 			return;
 		}
@@ -310,9 +318,9 @@ ${E ? `<h3>Mais</h3><div class="sug">${[['batuta.integracoes', 'plug', 'Integra√
 		if (m.t === 'achados') { if (lista?.tipo === '@' && lista.q === m.texto) { lista.l = m.lista; lista.n = 0; verLista(); } return; }
 		if (m.t === 'foco') { txt.focus(); return; }
 		if (m.t === 'voz') { voz(m); return; } if (m.t === 'ditado') { txt.value = `${txt.value.trimEnd()}${txt.value.trim() ? ' ' : ''}${m.texto}`; cresce(); guarda(); if (E) { topo(); } txt.focus(); return; }
-		if (m.t === 'fala') { fala(m); return; } if (m.t === 'cala') { speechSynthesis.cancel(); return; }
+		if (m.t === 'fala') { fala(m); return; } if (m.t === 'cala') { cala(); return; }
 		if (!E || m.c !== E.atual) { return; }
-		if (m.t === 'item') { if (!itens.length) { msgs.innerHTML = ''; } itens.push(m.item); poe(m.item); rola(); }
+		if (m.t === 'item') { if (!itens.length) { msgs.innerHTML = ''; document.body.classList.remove('vazia'); } itens.push(m.item); poe(m.item); rola(); }
 		else if (m.t === 'delta') { const i = itens.find(x => x.id === m.id); if (i) { i.texto += m.texto; logo(i); } }
 		else if (m.t === 'fecha') { const i = itens.find(x => x.id === m.id); if (i) { i.fechado = true; logo(i); } }
 		else if (m.t === 'muda') { const n = itens.findIndex(x => x.id === m.item.id); if (n >= 0) { itens[n] = m.item; logo(m.item); } }
@@ -321,5 +329,6 @@ ${E ? `<h3>Mais</h3><div class="sug">${[['batuta.integracoes', 'plug', 'Integra√
 		else if (m.t === 'plano') { E.conversa.plano = m.plano; if (m.plano.length && !abertos.has('planovisto')) { abertos.add('planovisto').add('plano'); } plano(m.plano); }
 		else if (m.t === 'mudancas') { mudancas(m.mudancas); }
 	});
+	if (document.body.classList.contains('janela')) { window.painelDosAgentes = { manda, abreMenu, ic, esc, quando, estado: () => E, escreve: x => { txt.value = x; cresce(); if (E) { topo(); } txt.focus(); } }; }
 	cresce(); manda('pronto');
 })();

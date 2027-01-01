@@ -3,6 +3,7 @@ const vscode = require('vscode');
 const { Host } = require('./host');
 const { Maestro, cfg } = require('./maestro');
 const { Painel } = require('./painel');
+const { Janela } = require('./janela');
 const { EdicaoEmLinha, Completar } = require('./linha');
 const { Nuvem } = require('./nuvem');
 const { Central } = require('./central');
@@ -77,7 +78,7 @@ async function activate(original) {
 	const log = vscode.window.createOutputChannel('Batuta', { log: true });
 	await projetoDoNavegador().catch(e => log.warn(String(e)));
 	const host = new Host(), maestro = new Maestro(ctx, host, log), painel = new Painel(ctx, maestro, log), linha = new EdicaoEmLinha(maestro), nuvem = new Nuvem(ctx, maestro, log);
-	const terminais = maestro.terminais = host.terminais = new Terminais(ctx, host, log), atividade = maestro.atividade = new Atividade(ctx, host, maestro, terminais), automacoes = maestro.automacoes = new Automacoes(ctx, maestro, terminais, log), jarvis = maestro.jarvis = new Jarvis(ctx, maestro, painel, atividade, log), central = new Central(ctx, maestro, nuvem, log);
+	const terminais = maestro.terminais = host.terminais = new Terminais(ctx, host, log), atividade = maestro.atividade = new Atividade(ctx, host, maestro, terminais), automacoes = maestro.automacoes = new Automacoes(ctx, maestro, terminais, log), jarvis = maestro.jarvis = new Jarvis(ctx, maestro, painel, atividade, log), central = new Central(ctx, maestro, nuvem, log), janela = new Janela(ctx, maestro, painel, log);
 	maestro.antesMudou = new vscode.EventEmitter();
 	const S = ctx.subscriptions, comando = (n, f) => S.push(vscode.commands.registerCommand(`batuta.${n}`, async (...a) => { try { return await f(...a); } catch (e) { log.error(e.stack ?? String(e)); vscode.window.showErrorMessage(`Batuta: ${e.message}`); } }));
 	S.push(log, maestro.mudou, maestro.antesMudou, { dispose: () => maestro.fecha() },
@@ -91,6 +92,7 @@ async function activate(original) {
 	comando('parar', () => maestro.para());
 	comando('compactar', () => maestro.compacta(maestro.conversa()));
 	comando('perguntar', async () => { const t = await vscode.window.showInputBox({ title: 'Perguntar aos agentes', placeHolder: 'O que vamos fazer?' }); if (t) { await painel.abre(); await maestro.manda(t); } });
+	comando('janela', () => janela.abre()); comando('janelaAqui', () => janela.abre({ aqui: true }));
 	comando('telaCheia', async () => { await painel.abre(); await vscode.commands.executeCommand('workbench.action.toggleMaximizedAuxiliaryBar'); });
 	comando('renomear', async id => { const c = maestro.conversa(typeof id === 'string' ? id : undefined); if (!c) { return; } const n = await vscode.window.showInputBox({ title: 'Nome da conversa', value: c.titulo }); if (n) { await maestro.renomeia(c.id, n); } });
 	comando('exportar', async () => { const c = maestro.conversa(); if (!c?.itens.length) { vscode.window.showInformationMessage('Esta conversa ainda está vazia.'); return; } await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: maestro.emTexto(c) })); });
@@ -144,7 +146,7 @@ async function activate(original) {
 	comando('automacoes', () => central.abre('automacoes')); comando('integracoes', () => central.abre('mcp'));
 	comando('automacoesArquivo', async () => { if (!host.pasta) { vscode.window.showInformationMessage('Abra uma pasta primeiro.'); return; } if (await host.ler(ARQ) === null) { await host.escrever(ARQ, '{\n\t"automacoes": []\n}\n'); } await vscode.window.showTextDocument(host.uri(ARQ)); });
 	comando('jarvis', async () => { await jarvis.naTela('abre'); jarvis.tela ??= true; try { soNoComputador(); } catch (e) { jarvis.diz('erro', e.message); return; } return jarvis.liga(); });
-	comando('jarvisTelaMudou', v => jarvis.telaMudou(!!v)); comando('jarvisSituacao', () => jarvis.situacao()); comando('jarvisManda', t => jarvis.mandaDaTela(t)); comando('jarvisPara', soVoz => jarvis.paraDaTela(soVoz === true)); comando('jarvisResponde', (id, sim) => jarvis.respondeDaTela(String(id), sim)); comando('jarvisAjusta', (id, v) => jarvis.ajustaDaTela(String(id), v)); comando('jarvisNoPainel', () => painel.abre(jarvis.daTela?.id));
+	comando('jarvisTelaMudou', v => jarvis.telaMudou(!!v)); comando('jarvisNova', () => { jarvis.novaDaTela(); }); comando('jarvisSituacao', () => jarvis.situacao()); comando('jarvisManda', t => jarvis.mandaDaTela(t)); comando('jarvisPara', soVoz => jarvis.paraDaTela(soVoz === true)); comando('jarvisResponde', (id, sim) => jarvis.respondeDaTela(String(id), sim)); comando('jarvisAjusta', (id, v) => jarvis.ajustaDaTela(String(id), v)); comando('jarvisNoPainel', () => painel.abre(jarvis.daTela?.id));
 	 comando('ditar', () => { if (!maquina.existe) { throw new Error('A voz funciona no aplicativo do computador.'); } return jarvis.dita(); }); comando('voz', () => central.abre('jarvis'));
 	comando('acompanhar', async () => { const v = !cfg().get('jarvis.acompanhar'); if (v && await vscode.window.showInformationMessage('Deixar o Jarvis acompanhar o que você programa?', { modal: true, detail: 'Quando você para de digitar, os trechos que você mudou vão para o modelo escolhido, no máximo uma vez a cada dois minutos. Isso gasta tokens. Arquivos de senha nunca vão.' }, 'Ligar') !== 'Ligar') { return; } await cfg().update('jarvis.acompanhar', v, vscode.ConfigurationTarget.Global); vscode.window.showInformationMessage(v ? 'O Jarvis está acompanhando. O que ele notar aparece em Problemas.' : 'O Jarvis parou de acompanhar.'); });
 	/** O editor le daqui a situacao que mostra na tela vazia. */

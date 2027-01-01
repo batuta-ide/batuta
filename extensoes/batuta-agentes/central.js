@@ -11,14 +11,14 @@ const { ollama } = require('./nucleo/locais');
 const { entraOpenRouter } = require('./entrar');
 const maquina = require('./nucleo/maquina');
 
-const OPCOES = ['jarvis.motor', 'jarvis.falar', 'jarvis.palavra', 'jarvis.acompanhar', 'navegador.ligado', 'navegador.mostrar', 'computador.ligado', 'terminal.usar', 'terminal.mostrar', 'terminal.oferecer', 'aprovacao.modo'];
+const OPCOES = ['jarvis.motor', 'jarvis.vozDe', 'jarvis.modeloFish', 'jarvis.ritmo', 'jarvis.falar', 'jarvis.palavra', 'jarvis.acompanhar', 'navegador.ligado', 'navegador.mostrar', 'computador.ligado', 'terminal.usar', 'terminal.mostrar', 'terminal.oferecer', 'aprovacao.modo'];
 /** A aba que reune contas, modelos, agentes, skills, MCP, GitHub e Aft. A tela pede, aqui se faz. */
 class Central {
 	constructor(ctx, maestro, nuvem, log) { Object.assign(this, { ctx, maestro, nuvem, log }); maestro.evento(m => { if (m.t === 'estado') { this.logo(); } else if (m.t === 'local') { this.p?.webview.postMessage(m); } }); }
 	async abre(aba) {
 		if (aba) { this.aba = aba; }
 		if (this.p) { this.p.reveal(); this.p.webview.postMessage({ t: 'aba', aba: this.aba }); return; }
-		const media = vscode.Uri.joinPath(this.ctx.extensionUri, 'media'), p = this.p = vscode.window.createWebviewPanel('batuta.central', 'Central da Batuta', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
+		const media = vscode.Uri.joinPath(this.ctx.extensionUri, 'media'), p = this.p = vscode.window.createWebviewPanel('batuta.central', 'Central da Batuta', this.maestro.naJanela?.() ? vscode.ViewColumn.One : vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
 		p.iconPath = vscode.Uri.joinPath(media, 'icone.png');
 		const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''), u = f => p.webview.asWebviewUri(vscode.Uri.joinPath(media, f));
 		p.onDidDispose(() => { this.p = undefined; this.busca?.abort(); });
@@ -143,7 +143,10 @@ class Central {
 			canal: a => M.automacoes.configuraCanal(a.id), canalTira: a => M.automacoes.tiraCanal(a.id),
 			/* Jarvis e opcoes */
 			vozBaixa: async () => { await M.jarvis.baixaPesos(); this.voz = undefined; }, vozConfere: () => { this.voz = undefined; return this.manda(); }, vozTesta: () => vscode.commands.executeCommand('batuta.ditar'),
-			ajusta: async a => { if (!OPCOES.includes(a.nome)) { throw new Error('Opção desconhecida.'); } if (a.nome === 'computador.ligado' && a.sim && await vscode.window.showWarningMessage('Deixar os agentes agirem no computador?', { modal: true, detail: 'Eles poderão abrir programas, ver a tela, digitar e clicar fora do editor. Cada ação ainda pede a sua aprovação. No Mac, o sistema também pede a sua permissão.' }, 'Permitir') !== 'Permitir') { return; } await cfg().update(a.nome, a.valor ?? !!a.sim, vscode.ConfigurationTarget.Global); this.voz = undefined; },
+			fishLiga: async () => { const r = await M.jarvis.ligaFish(); this.voz = undefined; return r; }, fishTira: async () => { await M.jarvis.desligaFish(); this.voz = undefined; }, fishSite: () => vscode.env.openExternal(vscode.Uri.parse('https://fish.audio/app/api-keys/')),
+			vozes: a => M.jarvis.vozesFish({ busca: String(a.busca ?? ''), estilos: (a.estilos ?? []).map(String), lingua: /^[a-z]{2}$/.test(a.lingua) ? a.lingua : '', pagina: Number(a.pagina) || 1, minhas: !!a.minhas }), vozAmostra: async a => Buffer.from(await require('./nucleo/fish').amostra(String(a.url))).toString('base64'),
+			vozUsa: async a => { await M.jarvis.escolheFish(String(a.id), a.nome); this.voz = undefined; }, vozFala: async () => { M.jarvis.avisouFish = false; await M.jarvis.fala('Oi! Esta é a minha voz. Pode me pedir o que precisar.', undefined, true); M.jarvis.diz(''); },
+			ajusta: async a => { if (a.nome === 'jarvis.ritmo') { a = { nome: a.nome, valor: Math.min(2, Math.max(.5, Number(a.valor) || 1)) }; } if (!OPCOES.includes(a.nome)) { throw new Error('Opção desconhecida.'); } if (a.nome === 'computador.ligado' && a.sim && await vscode.window.showWarningMessage('Deixar os agentes agirem no computador?', { modal: true, detail: 'Eles poderão abrir programas, ver a tela, digitar e clicar fora do editor. Cada ação ainda pede a sua aprovação. No Mac, o sistema também pede a sua permissão.' }, 'Permitir') !== 'Permitir') { return; } await cfg().update(a.nome, a.valor ?? !!a.sim, vscode.ConfigurationTarget.Global); this.voz = undefined; },
 			navegadorAbre: async a => { const n = M.navegador(); await n.vai(String(a.url || 'about:blank')); }, navegadorLimpa: async () => { if (await vscode.window.showWarningMessage('Apagar os dados do navegador do agente?', { modal: true, detail: 'Sai de todos os sites em que você entrou por ele.' }, 'Apagar') === 'Apagar') { for (const d of [...M.navegadores.keys()]) { M.fechaNavegador(d); } await vscode.workspace.fs.delete(vscode.Uri.joinPath(this.ctx.globalStorageUri, 'navegador'), { recursive: true }).then(undefined, () => { }); } },
 
 			/* GitHub */

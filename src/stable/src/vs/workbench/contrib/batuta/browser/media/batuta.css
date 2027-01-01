@@ -245,9 +245,9 @@
 .batuta-jarvis .tela {
 	position: relative;
 	display: grid;
-	grid-template: auto 1fr auto / 216px minmax(0, 1fr) 216px;
-	width: min(1080px, 100%);
-	height: min(700px, 100%);
+	grid-template: auto minmax(0, 1fr) auto / 232px minmax(0, 1fr) 244px;
+	width: min(1240px, 100%);
+	height: min(800px, 100%);
 	overflow: hidden;
 	border: 1px solid #ffffff1a;
 	border-radius: 18px;
@@ -308,12 +308,12 @@
 }
 
 .batuta-jarvis button:focus-visible,
-.batuta-jarvis input:focus-visible {
+.batuta-jarvis textarea:focus-visible {
 	outline: 1px solid #ffb45c !important;
 	outline-offset: 1px !important;
 }
 
-.batuta-jarvis .pe input:focus {
+.batuta-jarvis .pe textarea:focus {
 	border-color: #ffb45c99;
 	outline: 0 !important;
 }
@@ -348,7 +348,7 @@
 	color: #a79fac;
 }
 
-.batuta-jarvis .lado h3:first-child {
+.batuta-jarvis .lado > h3:first-child {
 	margin-top: 4px;
 }
 
@@ -431,7 +431,7 @@
 }
 
 .batuta-jarvis .falas {
-	max-height: 44%;
+	max-height: 56%;
 	overflow: auto;
 	scrollbar-width: thin;
 	scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
@@ -456,11 +456,54 @@
 	padding-top: 18px;
 }
 
+.batuta-jarvis .falas .acao {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 6px;
+	font-size: 12px;
+	color: #a79fac;
+}
+
+.batuta-jarvis .falas .acao b {
+	flex: none;
+	font-weight: 500;
+	color: #d6d0da;
+}
+
+.batuta-jarvis .falas .acao .que {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.batuta-jarvis .falas .acao .codicon {
+	flex: none;
+	font-size: 14px;
+	color: #ffb45c;
+}
+
+.batuta-jarvis .falas .acao.feito .codicon {
+	color: #8fd19e;
+}
+
+.batuta-jarvis .falas .acao.erro .codicon,
+.batuta-jarvis .estado.erro {
+	color: #ff9c8a;
+}
+
+.batuta-jarvis .estado.erro {
+	padding: 0 12px;
+	font-size: 14px;
+}
+
 .batuta-jarvis .falas .eu {
 	color: #ffc98a;
 }
 
-.batuta-jarvis .pede {
+.batuta-jarvis .pede,
+.batuta-jarvis .falta {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -473,7 +516,8 @@
 	text-align: left;
 }
 
-.batuta-jarvis .pede span {
+.batuta-jarvis .pede span,
+.batuta-jarvis .falta span {
 	flex: 1 1 200px;
 	overflow-wrap: anywhere;
 	max-height: 90px;
@@ -482,22 +526,28 @@
 	scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
 }
 
-.batuta-jarvis .pede button {
+.batuta-jarvis .pede button,
+.batuta-jarvis .falta button {
 	padding: 5px 12px;
 	background: #ffffff1c;
 }
 
-.batuta-jarvis .pede button.sim {
+.batuta-jarvis .pede button.sim,
+.batuta-jarvis .falta button.sim {
 	background: #d97a1e;
 	color: #150b02;
 	font-weight: 600;
 }
 
-.batuta-jarvis .pe input {
+.batuta-jarvis .pe textarea {
 	flex: 1;
 	min-width: 0;
-	height: 42px;
-	padding: 0 14px;
+	height: 44px;
+	max-height: 130px;
+	padding: 11px 14px;
+	line-height: 20px;
+	resize: none;
+	scrollbar-width: thin;
 	font: inherit;
 	color: inherit;
 	border: 1px solid #ffffff24;
@@ -505,7 +555,7 @@
 	background: #ffffff0d;
 }
 
-.batuta-jarvis .pe input::placeholder {
+.batuta-jarvis .pe textarea::placeholder {
 	color: #a79fac;
 }
 

@@ -115,13 +115,14 @@ ${outros.length ? `<details class="det"><summary>Modelos das suas chaves (${outr
 		},
 		jarvis() {
 			const J = E.jarvis, o = E.opcoes, esc1 = (nome, l, rot) => `<select data-ajuste="${nome}" aria-label="${rot}">${l.map(([k, t]) => `<option value="${k}" ${o[nome] === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-			return topo('Jarvis e voz', 'O agente que conversa com você enquanto programa. Ele vê o que você acabou de mudar, o terminal e os erros, e age no editor.', bt('comando', 'Falar agora', { nome: 'batuta.jarvis' }, 'b1', E.confia && E.pasta ? '' : 'disabled')) +
+			return topo('Jarvis e voz', 'O agente que conversa com você enquanto programa. Ele vê o que você acabou de mudar, o terminal e os erros, e age no editor.', bt('comando', 'Falar agora', { nome: 'batuta.jarvis' }, 'b1')) +
 				(J.prontos.length ? `<p class="nota">Pronto para ouvir com: ${J.prontos.map(x => esc(J.nomes[x])).join(', ')}.</p>` : '<p class="nota">Falta escolher quem transforma a sua fala em texto. Qualquer uma das opções abaixo serve.</p>') +
 				`<h2>Ouvir</h2><ul class="li">${linha('Quem transcreve', 'O microfone só abre quando você aperta o botão ou o atalho.', esc1('jarvis.motor', [['auto', 'O primeiro pronto'], ...Object.entries(J.nomes)], 'Quem transcreve'))}
 ${linha('Whisper neste computador', J.whisper ? J.pesos ? 'Pronto. A sua voz não sai daqui.' : 'Falta o modelo de voz, de 190 MB.' : 'Sem internet e sem custo. Instale o programa pelo terminal: <code>brew install whisper-cpp</code> no Mac, ou o whisper.cpp nos outros sistemas.', J.whisper && !J.pesos ? bt('vozBaixa', 'Baixar o modelo', {}, 'b1') : J.whisper ? '' : bt('vozConfere', 'Já instalei'))}
 ${linha('Groq, OpenAI ou Mistral', 'Usa a chave que você já guardou em Contas. O áudio vai para o provedor.', ir('contas', 'Ver as chaves'))}
 ${linha('OpenJarvis', 'Se você usa o OpenJarvis, ligue com <code>jarvis serve</code>. Ele transcreve e também aparece como provedor de modelos em Contas.', bt('vozConfere', 'Procurar de novo'))}</ul>
-<h2>Falar</h2><ul class="li">${linha('Resposta em voz alta', 'Usa as vozes do próprio sistema.', esc1('jarvis.falar', [['nao', 'Não falar'], ['curto', 'Só o começo'], ['tudo', 'Tudo, menos o código']], 'Resposta em voz alta'))}${linha('Atender só pelo nome', `Na conversa por voz, espera você dizer "${esc(J.nome)}". O microfone fica aberto até você encerrar.`, liga(o['jarvis.palavra'], 'ajusta', { nome: 'jarvis.palavra' }, 'Atender só pelo nome'))}${linha('Voz, nome, idioma e velocidade', '', bt('comando', 'Configurações', { nome: 'batuta.ajustes' }))}</ul>
+<h2>Falar</h2><ul class="li">${linha('De onde vem a voz', o['jarvis.vozDe'] === 'fish' ? J.fish.tem ? `Fish Audio, ${J.fish.voz ? esc(J.fish.voz) : 'voz padrão'}. O texto da resposta vai para eles.` : 'Falta a chave do Fish Audio, logo abaixo. Até lá, fala com a voz do sistema.' : 'As vozes do próprio sistema, sem internet.', esc1('jarvis.vozDe', [['sistema', 'Voz do sistema'], ['fish', 'Fish Audio']], 'De onde vem a voz') + bt('vozFala', 'Ouvir'))}${linha('Resposta em voz alta', 'Com a conversa por voz ligada.', esc1('jarvis.falar', [['nao', 'Não falar'], ['curto', 'Só o começo'], ['tudo', 'Tudo, menos o código']], 'Resposta em voz alta'))}${linha('Atender só pelo nome', `Na conversa por voz, espera você dizer "${esc(J.nome)}". O microfone fica aberto até você encerrar.`, liga(o['jarvis.palavra'], 'ajusta', { nome: 'jarvis.palavra' }, 'Atender só pelo nome'))}${linha('Velocidade', o['jarvis.vozDe'] === 'fish' && o['jarvis.modeloFish'] === 's3-pro-free' ? 'O modelo grátis do Fish Audio só fala na velocidade normal.' : '', `<select data-ajuste="jarvis.ritmo" aria-label="Velocidade">${[...new Set([.8, .9, 1, 1.05, 1.15, 1.3, 1.5, o['jarvis.ritmo']])].sort((a, b) => a - b).map(v => `<option value="${v}" ${o['jarvis.ritmo'] === v ? 'selected' : ''}>${String(v).replace('.', ',')}x</option>`).join('')}</select>`)}${linha('Nome, idioma e voz do sistema', '', bt('comando', 'Configurações', { nome: 'batuta.ajustes' }))}</ul>
+${vozesFish(J)}
 <h2>Acompanhar o código</h2><ul class="li">${linha('Apontar defeitos enquanto você digita', 'Os trechos que você muda vão para o modelo, no máximo a cada dois minutos, e o que ele achar aparece em Problemas. Gasta tokens.', liga(J.acompanhar, 'ajusta', { nome: 'jarvis.acompanhar' }, 'Acompanhar o código'))}</ul>`;
 		},
 		acesso() {
@@ -171,6 +172,28 @@ ${linha('Novo projeto em Aft', 'Dezesseis modelos prontos: API, site, SaaS com c
 		pede('mcpProcura', { busca: q, mais: mais ? D.mcp.mais : '' }).then(r => { if (n === passeMcp) { D.mcp = { lista: [...(mais ? D.mcp.lista : []), ...r.lista], mais: r.mais }; pinta(); } }, e => { if (n === passeMcp) { D.mcp = { erro: e.message }; pinta(); } });
 	}
 
+	/* ---------- vozes do Fish Audio ---------- */
+	const ESTILOS = [['masculina', 'Masculina'], ['feminina', 'Feminina'], ['grave', 'Grave'], ['calma', 'Calma'], ['narracao', 'Narração'], ['conversa', 'Conversa']]; let passeVoz = 0, somVoz, ctxVoz;
+	function buscaVozes(mais) {
+		const n = ++passeVoz, f = V.voz ??= { estilos: ['masculina'], lingua: 'pt', minhas: false }, pagina = mais ? (D.vozes?.pagina ?? 1) + 1 : 1; if (!mais) { D.vozes = { lista: [] }; } D.vozes.busca = true;
+		pede('vozes', { ...f, busca: V.busca.voz ?? '', pagina }).then(r => { if (n === passeVoz) { const tem = new Set(mais ? D.vozes.lista.map(x => x.id) : []); D.vozes = { lista: [...(mais ? D.vozes.lista : []), ...r.lista.filter(x => !tem.has(x.id))], mais: r.mais, pagina, atual: r.atual }; pinta(); } }, e => { if (n === passeVoz) { D.vozes = { lista: [], erro: e.message }; pinta(); } });
+	}
+	function vozesFish(J) {
+		const f = V.voz ??= { estilos: ['masculina'], lingua: 'pt', minhas: false }, r = D.vozes ?? (buscaVozes(), D.vozes);
+		return `<h2>Vozes do Fish Audio</h2><p class="sob">O catálogo é aberto e as amostras tocam sem conta. Para o Jarvis falar com uma delas, guarde a sua chave. Ela também serve para transcrever a sua fala.</p>
+<ul class="li">${linha(J.fish.tem ? '<span class="pt ok"></span> Chave guardada' : 'Chave do Fish Audio', J.fish.tem ? 'Fica no cofre do sistema, neste computador.' : 'O modelo S3 Pro grátis não cobra pelo uso.', J.fish.tem ? bt('fishLiga', 'Trocar') + bt('fishTira', 'Remover') : bt('fishSite', 'Criar a chave') + bt('fishLiga', 'Guardar a chave', {}, 'b1'))}
+${linha('Modelo', 'O grátis atende bem. Os outros são cobrados pelo Fish Audio na sua conta.', `<select data-ajuste="jarvis.modeloFish" aria-label="Modelo de voz">${Object.entries(J.fish.modelos).map(([k, t]) => `<option value="${k}" ${E.opcoes['jarvis.modeloFish'] === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`)}</ul>
+<div class="em">${busca('voz', 'Procurar uma voz pelo nome')}<select data-lingua aria-label="Idioma da voz">${[['pt', 'Português'], ['en', 'Inglês'], ['es', 'Espanhol'], ['', 'Todos os idiomas']].map(([k, t]) => `<option value="${k}" ${f.lingua === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+<div class="gr" role="group" aria-label="Estilo da voz">${ESTILOS.map(([k, t]) => `<button data-estilo="${k}" aria-pressed="${f.estilos.includes(k)}">${t}</button>`).join('')}${J.fish.tem ? `<button data-minhas="1" aria-pressed="${f.minhas}">Minhas vozes</button>` : ''}</div>
+${r.erro ? `<p class="erro">${esc(r.erro)} <button class="lk" data-vozes="1">Tentar de novo</button></p>` : `<ul class="li vozes">${r.lista.map(v => `<li><button class="toca" data-toca="${esc(v.amostra)}" ${v.amostra ? '' : 'disabled'} title="Ouvir a amostra" aria-label="Ouvir ${esc(v.nome)}" aria-pressed="${V.tocando === v.amostra && !!v.amostra}"></button><div class="tx"><b>${esc(v.nome)}</b><small>${[v.linguas.join(', '), v.de && `por ${esc(v.de)}`, v.usos ? `${mil(v.usos)} usos` : ''].filter(Boolean).join(', ')}</small></div>${r.atual === v.id || V.vozUsada === v.id ? '<span class="selo on">em uso</span>' : bt('vozUsa', 'Usar', { id: v.id, nome: v.nome })}</li>`).join('')}</ul>${r.busca ? '<p class="vazio"><i class="gira"></i> Procurando</p>' : r.lista.length ? r.mais ? '<button class="lk" data-vozesmais="1">Mostrar mais</button>' : '' : '<p class="vazio">Nenhuma voz com esse filtro.</p>'}`}
+<p class="sob">As vozes são feitas por pessoas do Fish Audio. Não use a voz de alguém real para se passar por ela.</p>`;
+	}
+	const paraSom = () => { if (somVoz) { somVoz.onended = null; try { somVoz.stop(); } catch { /* ja parou */ } somVoz = undefined; } };
+	async function tocaVoz(u) {
+		paraSom(); if (V.tocando === u) { V.tocando = ''; pinta(); return; } V.tocando = u; pinta();
+		try { const d = await pede('vozAmostra', { url: u }), c = ctxVoz ??= new AudioContext(); await c.resume(); const b = await c.decodeAudioData(Uint8Array.from(atob(d), x => x.charCodeAt(0)).buffer); if (V.tocando !== u) { return; } const s = somVoz = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.onended = () => { V.tocando = ''; somVoz = undefined; pinta(); }; s.start(); } catch (e) { V.tocando = ''; pinta(); avisa(e.message, true); }
+	}
+
 	function pinta() {
 		if (!E) { return; }
 		$('nav').innerHTML = `${E.eu ? `<button class="eu" data-ir="github">${E.eu.foto ? `<img src="${esc(E.eu.foto)}" alt="" width="24" height="24">` : ''}<span>${esc(E.eu.login)}</span></button>` : ''}${ABAS.filter(([k]) => !['uso', 'automacoes', 'jarvis', 'acesso'].includes(k) || !E.web).map(([k, t]) => `<button role="tab" aria-selected="${V.aba === k}" data-ir="${k}">${t}</button>`).join('')}`;
@@ -185,7 +208,7 @@ ${linha('Novo projeto em Aft', 'Dezesseis modelos prontos: API, site, SaaS com c
 	function vai(a) { if (a === V.aba || !T[a]) { return; } V.aba = a; api.setState({ aba: a }); pede('aba', { aba: a }).catch(() => { }); pinta(); $('main').scrollTop = 0; }
 	let tAviso;
 	function avisa(t, ruim) { const n = $('#avisa'); n.textContent = t; n.className = ruim ? 'on ruim' : 'on'; clearTimeout(tAviso); tAviso = setTimeout(() => { n.className = ''; }, ruim ? 9000 : 3000); }
-	const DEPOIS = { clona: () => { V.marcados.clear(); }, gitConecta: () => { delete D.repos; }, gitSai: () => { delete D.repos; V.marcados.clear(); }, salva: () => { delete D.repos; }, ollamaBaixa: () => { delete D.ollama; }, ollamaApaga: () => { delete D.ollama; }, baixa: () => { V.sub = 'baixados'; }, mcpNovo: () => { }, instala: l => { if (l?.length) { avisa(`${l.length > 1 ? 'Skills instaladas' : 'Skill instalada'}: ${l.join(', ')}`); } } };
+	const DEPOIS = { vozUsa: () => { buscaVozes(); },  clona: () => { V.marcados.clear(); }, gitConecta: () => { delete D.repos; }, gitSai: () => { delete D.repos; V.marcados.clear(); }, salva: () => { delete D.repos; }, ollamaBaixa: () => { delete D.ollama; }, ollamaApaga: () => { delete D.ollama; }, baixa: () => { V.sub = 'baixados'; }, mcpNovo: () => { }, instala: l => { if (l?.length) { avisa(`${l.length > 1 ? 'Skills instaladas' : 'Skill instalada'}: ${l.join(', ')}`); } } };
 	async function faz(q, a, b) {
 		if (b) { b.disabled = true; b.classList.add('oc'); }
 		try { const r = await pede(q, a); DEPOIS[q]?.(r); pinta(); } catch (e) { if (e.message !== 'parado') { avisa(e.message, true); } } finally { if (b?.isConnected) { b.disabled = false; b.classList.remove('oc'); } }
@@ -200,16 +223,18 @@ ${linha('Novo projeto em Aft', 'Dezesseis modelos prontos: API, site, SaaS com c
 		else if (d.abre) { V.abertos.has(d.abre) ? V.abertos.delete(d.abre) : V.abertos.add(d.abre); pinta(); }
 		else if (d.modelo) { const m = d.modelo; if (V.abertos.has(m)) { V.abertos.delete(m); } else { V.abertos.add(m); if (!D['v:' + m] || D['v:' + m].erro) { D['v:' + m] = null; pede('versoes', { repo: m }).then(r => { D['v:' + m] = r; }, x => { D['v:' + m] = { erro: x.message }; }).finally(pinta); } } pinta(); }
 		else if (d.de) { if (d.de === 'repos') { D.repos = null; pede('repos', { forca: true }).then(r => { D.repos = r; }, x => { D.repos = { erro: x.message }; }).finally(pinta); } else if (d.de === '1') { for (const k of Object.keys(D)) { if (D[k]?.erro) { delete D[k]; } } } else { delete D[d.de]; } pinta(); }
+		else if (d.toca) { void tocaVoz(d.toca); } else if (d.vozes) { delete D.vozes; pinta(); } else if (d.vozesmais) { buscaVozes(true); pinta(); }
+		else if (d.estilo) { const l = V.voz.estilos, opostos = { masculina: 'feminina', feminina: 'masculina' }[d.estilo]; V.voz.estilos = l.includes(d.estilo) ? l.filter(x => x !== d.estilo) : [...l.filter(x => x !== opostos), d.estilo]; buscaVozes(); pinta(); } else if (d.minhas) { V.voz.minhas = !V.voz.minhas; buscaVozes(); pinta(); }
 		else if (d.hf) { delete D.hf; pinta(); } else if (d.hfmais) { hf(true); pinta(); } else if (d.mcpmais) { mcp(true); }
 	});
 	let tB;
 	document.addEventListener('input', e => {
 		const b = e.target.dataset.busca; if (!b) { return; } V.busca[b] = e.target.value; clearTimeout(tB);
-		if (b === 'hf') { tB = setTimeout(() => { hf(); pinta(); }, 400); } else if (b === 'mcp') { tB = setTimeout(() => mcp(), 400); } else { tB = setTimeout(pinta, 60); }
+		if (b === 'hf') { tB = setTimeout(() => { hf(); pinta(); }, 400); } else if (b === 'voz') { tB = setTimeout(() => { buscaVozes(); pinta(); }, 400); } else if (b === 'mcp') { tB = setTimeout(() => mcp(), 400); } else { tB = setTimeout(pinta, 60); }
 	});
 	document.addEventListener('change', e => {
 		const d = e.target.dataset;
-		if (d.ordem !== undefined) { V.ordem = e.target.value; hf(); pinta(); } else if (d.filtro) { V[d.filtro] = e.target.checked; pinta(); }
+		if (d.lingua !== undefined) { V.voz.lingua = e.target.value; buscaVozes(); pinta(); } else if (d.ordem !== undefined) { V.ordem = e.target.value; hf(); pinta(); } else if (d.filtro) { V[d.filtro] = e.target.checked; pinta(); }
 		else if (d.ajuste) { faz('ajusta', { nome: d.ajuste, valor: e.target.value }); }
 		else if (d.marca) { e.target.checked ? V.marcados.add(d.marca) : V.marcados.delete(d.marca); pinta(); }
 		else if (d.conta) { faz('usa', { modelo: `conta/${d.conta}${e.target.value ? '/' + e.target.value : ''}` }); }
