@@ -336,6 +336,8 @@
 	gap: 2px;
 	min-height: 0;
 	overflow: auto;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
 	padding: 4px 16px 12px;
 }
 
@@ -431,6 +433,8 @@
 .batuta-jarvis .falas {
 	max-height: 44%;
 	overflow: auto;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
 	padding: 0 8px 4px;
 	text-align: left;
 	line-height: 1.5;
@@ -474,6 +478,8 @@
 	overflow-wrap: anywhere;
 	max-height: 90px;
 	overflow: auto;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
 }
 
 .batuta-jarvis .pede button {

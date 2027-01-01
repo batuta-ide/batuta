@@ -576,7 +576,7 @@ index 00000000..183fad93
 +		return size;
 +	}
 +	else {
-+		return defaultSize
++		return defaultSize * (key === 'workbench.activityBar.experimental.fontSize' ? 19 / 16 : key === 'workbench.statusBar.experimental.fontSize' ? 14 / 12 : key === 'workbench.sideBar.experimental.fontSize' ? 14 / 13 : 1);
 +	}
 +}
 +

@@ -1,3 +1,5 @@
+import { createRequire as crVoz } from 'node:module';
+const { semMarcas } = crVoz(import.meta.url)('../nucleo/voz.js');
 import test from 'node:test'; import assert from 'node:assert'; import { createRequire } from 'node:module'; import Module from 'node:module'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const pede = createRequire(import.meta.url), chamados = [], ajustes = {};
 const falso = { window: { showWarningMessage: async () => { chamados.push(['aviso']); } }, env: { language: 'pt-br' }, extensions: { getExtension: () => undefined }, DiagnosticSeverity: { Information: 2 }, languages: { createDiagnosticCollection: () => ({ dispose() { }, delete() { } }), getDiagnostics: () => [['a', [{ severity: 0 }, { severity: 1 }, { severity: 2 }]]] }, workspace: { getConfiguration: () => ({ get: k => ajustes[k] }) }, commands: { executeCommand: async (...a) => { chamados.push(a); } } };
@@ -29,4 +31,7 @@ test('carregamento: cabe em qualquer terminal e le o ramo e os modelos de verdad
 	for (const [colunas, linhas] of [[120, 30], [80, 12], [40, 10], [24, 8]]) { const q = quadro({ colunas, linhas, t: 500, feito: .5, passos: [{ nome: 'Projeto', estado: 'feito', diz: 'x'.repeat(90), ms: 12 }, { nome: 'Motor', estado: 'rodando' }, { nome: 'Programa', estado: 'espera' }, { nome: 'Modelos baixados', estado: 'falhou', diz: 'nada', ms: 1 }] }).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').split('\r\n'); assert.ok(q.length <= linhas, `${linhas}: ${q.length}`); assert.ok(Math.max(...q.map(l => l.length)) <= colunas, `${colunas}: ${Math.max(...q.map(l => l.length))}`); }
 	const d = fs.mkdtempSync(path.join(os.tmpdir(), 'car-')); fs.mkdirSync(path.join(d, '.git')); fs.writeFileSync(path.join(d, '.git/HEAD'), 'ref: refs/heads/obra/nova\n'); fs.mkdirSync(path.join(d, 'a')); assert.equal(ramo(path.join(d, 'a')), 'obra/nova');
 	fs.writeFileSync(path.join(d, 'm.gguf'), ''); fs.writeFileSync(path.join(d, 'locais.json'), JSON.stringify({ pasta: d })); assert.equal(baixados(d), 1); assert.equal(baixados(path.join(d, 'nada')), 0); fs.rmSync(d, { recursive: true });
+});
+test('tela do Jarvis: tabela vira uma linha por item, e barra no texto fica como está', () => {
+	assert.equal(semMarcas('Oi\n\n| Arquivo | Mudança |\n|---|---|\n| a.js | novo |\n\nFim'), 'Oi\n\na.js: novo\n\nFim'); assert.equal(semMarcas('a || b'), 'a || b');
 });
