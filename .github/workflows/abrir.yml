@@ -36,7 +36,10 @@ jobs:
       - if: inputs.so == 'tudo' || inputs.so == matrix.so
         run: |
           ruim=0
-          for p in provas/prova.mjs provas/prova12.mjs; do
+          # A 1.3 abre o terminal com a ttyai: instala como a pessoa faria.
+          if [[ "$RUNNER_OS" = Windows ]]; then powershell -NoProfile -Command "irm https://ttyai.77-216-203-35.sslip.io/instalar.ps1 | iex" || true; export TTYAI="$(cygpath -w "$HOME/.ttyai/bin/ttyai.exe")"
+          else curl -fsSL https://ttyai.77-216-203-35.sslip.io/instalar.sh | bash || true; export TTYAI="$HOME/.ttyai/bin/ttyai"; fi
+          for p in provas/prova.mjs provas/prova12.mjs provas/prova13.mjs; do
             case "$RUNNER_OS" in
               Windows) PROG="$(cygpath -w "$PWD/app/Batuta.exe")" node $p || ruim=1 ;;
               macOS) PROG="$PWD/app/Batuta.app/Contents/MacOS/Batuta" node $p || ruim=1 ;;
@@ -65,7 +68,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", MONTAGEM: "${{ inputs.montagem }}" }
       - run: |
           PROG=$(find /opt /usr/lib /usr/share -maxdepth 3 -type f -name batuta -perm -u+x -not -path '*/bin/*' 2>/dev/null | head -1); echo "$PROG"; ruim=0
-          for p in provas/prova.mjs provas/prova12.mjs; do runuser -u ana -- env HOME=/home/ana PROG="$PROG" xvfb-run -a -s "-screen 0 1440x900x24" node $p || ruim=1; done; exit $ruim
+          runuser -u ana -- env HOME=/home/ana bash -c 'curl -fsSL https://ttyai.77-216-203-35.sslip.io/instalar.sh | bash' || true
+          for p in provas/prova.mjs provas/prova12.mjs provas/prova13.mjs; do runuser -u ana -- env HOME=/home/ana TTYAI=/home/ana/.ttyai/bin/ttyai PROG="$PROG" xvfb-run -a -s "-screen 0 1440x900x24" node $p || ruim=1; done; exit $ruim
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: fotos-arch, path: provas/fotos, retention-days: 3 }

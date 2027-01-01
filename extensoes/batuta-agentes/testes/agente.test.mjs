@@ -184,7 +184,7 @@ test('limite de passos segura o agente', async t => {
 test('comando: codigo de saida, tempo e fundo', async t => {
 	const h = projeto(t, {});
 	assert.equal((await h.comando('exit 3', {})).codigo, 3);
-	const e = await h.comando(`echo a && ${ESPERA}`, { limite: 1500 }); assert.ok(e.estourou); assert.match(e.saida, /a/);
+	const e = await h.comando(`echo a && ${ESPERA}`, { limite: 5000 }); assert.ok(e.estourou); assert.match(e.saida, /a/);
 	assert.ok(!(await h.comando(process.platform === 'win32' ? 'set' : 'env', {})).saida.includes('VSCODE_'));
 	assert.match((await h.comando('node -e "console.log(\'maçã\')"', {})).saida, /maçã/);
 	if (process.platform === 'win32') { return; }

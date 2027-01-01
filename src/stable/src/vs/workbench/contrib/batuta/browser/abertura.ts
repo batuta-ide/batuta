@@ -65,6 +65,16 @@ export function tocaAbertura(janela: Window, pronto: () => boolean, sempre?: boo
 	frase.setAttribute('text-anchor', 'middle');
 	frase.setAttribute('y', '66');
 	frase.setAttribute('opacity', '0');
+	// O andamento: uma linha que enche conforme o editor fica pronto de verdade, e o nome do que esta sendo feito.
+	const CURSO = 220, andamento = el('g', { opacity: 0, transform: 'translate(0 112)' }, meio);
+	el('rect', { x: -CURSO / 2, y: -1, width: CURSO, height: 2, rx: 1, fill: '#fff', opacity: 0.16 }, andamento);
+	const cheio = el('rect', { x: -CURSO / 2, y: -1, width: 0, height: 2, rx: 1, fill: '#FFC53D' }, andamento), cabeca = el('circle', { cy: 0, r: 3.5, fill: '#FFC53D' }, andamento);
+	const etapa = texto('', 13, 500, 0);
+	etapa.setAttribute('text-anchor', 'middle');
+	etapa.setAttribute('y', '22');
+	etapa.setAttribute('opacity', '0.62');
+	andamento.appendChild(etapa);
+	const ondas = [0, 1, 2].map(() => el('circle', { cx: 140, cy: 162, r: 0, fill: 'none', stroke: '#764DF0', 'stroke-width': 3, opacity: 0 }, simbolo));
 	const aro = el('circle', { r: 0, fill: 'none', stroke: '#FFC53D' }, svg);
 	doc.body.appendChild(raiz);
 
@@ -93,6 +103,7 @@ export function tocaAbertura(janela: Window, pronto: () => boolean, sempre?: boo
 		[1.02, 0.42, v => { lugar(vai(v)); }],
 		[1.3, 0.4, v => { nome.setAttribute('opacity', String(v)); nome.setAttribute('transform', `translate(${-22 * (1 - sai(v))} 0)`); }],
 		[1.5, 0.35, v => frase.setAttribute('opacity', String(v * 0.8))],
+		[1.25, 0.35, v => andamento.setAttribute('opacity', String(v))],
 		[IRIS, DURA, v => {
 			if (!v) { return; }
 			const c = lugar(1), r = (Math.hypot(Math.max(c.x, L - c.x), Math.max(c.y, A - c.y)) + 4) * v * v * (3 - 2 * v);
@@ -101,6 +112,25 @@ export function tocaAbertura(janela: Window, pronto: () => boolean, sempre?: boo
 			aro.setAttribute('stroke-width', String(18 * (1 - v)));
 		}],
 	];
+
+	const ETAPAS: [string, number][] = [['Carregando o editor', 0.4], ['Montando a janela', 0.75], ['Abrindo o projeto', 1]];
+	let feito = 0, espera = 0, mostrada = -1;
+	/** O que ja existe na pagina diz em que ponto o carregamento esta. */
+	const anda = (d: number) => {
+		const n = pronto() ? 2 : doc.querySelector('.monaco-workbench') ? 1 : 0;
+		if (n !== mostrada) { mostrada = n; etapa.textContent = ETAPAS[n][0]; }
+		feito += (ETAPAS[n][1] - feito) * Math.min(1, d * 5);
+		const x = CURSO * feito;
+		cheio.setAttribute('width', String(x));
+		cabeca.setAttribute('cx', String(x - CURSO / 2));
+		// Demorou mais que o desenho: o simbolo bate o compasso ate o editor ficar pronto.
+		espera = t >= IRIS - 0.01 && t < IRIS ? espera + d : 0;
+		ondas.forEach((o, i) => {
+			const v = espera ? ((espera / 1.5 + i / 3) % 1) : 0;
+			o.setAttribute('r', String(40 + 120 * v));
+			o.setAttribute('opacity', espera ? String(0.55 * Math.sin(Math.PI * v) * Math.min(1, espera * 3)) : '0');
+		});
+	};
 
 	let t = 0, antes = 0, acabou = false, pulou = false;
 	const pula = () => { pulou = true; };
@@ -124,6 +154,7 @@ export function tocaAbertura(janela: Window, pronto: () => boolean, sempre?: boo
 		if (pulou && t < IRIS && pronto()) { t = IRIS; }
 		if (t < IRIS && t + d >= IRIS && !pronto() && Date.now() - comeco < 6000) { t = IRIS - 0.001; } else { t += d; }
 		for (const [de, dura, faz] of passos) { faz(lim((t - de) / dura)); }
+		anda(d);
 		if (t >= IRIS + DURA) { fim(); } else { janela.requestAnimationFrame(quadro); }
 	};
 	for (const [, , faz] of passos) { faz(0); }

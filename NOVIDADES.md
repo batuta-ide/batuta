@@ -1,3 +1,14 @@
+# Batuta 1.3
+
+O terminal já abre com um agente, e ele usa os modelos que você baixou.
+
+- **ttyai no terminal**: todo terminal novo abre a [ttyai](https://ttyai.77-216-203-35.sslip.io), o agente que trabalha por texto. Fechou? O terminal comum continua na mesma aba. Quem prefere o comum escolhe isso na primeira pergunta.
+- **Sem chave de API**: os modelos baixados na Batuta aparecem na ttyai sozinhos, sem baixar de novo. As chaves continuam valendo para quem usa, e você escolhe quais levar.
+- **Do editor para o terminal**: selecione um trecho e mande para a ttyai pela paleta ou pelo botão direito. Nada vai antes do seu Enter.
+- **Abertura**: uma linha acompanha o carregamento de verdade e diz em que etapa ele está; se demorar, o símbolo marca o compasso. Quem pediu menos movimento no sistema entra direto.
+- **Tino**: a conversa no navegador fica a um comando, com a mesma conta da ttyai.
+- **Aft 2.7**: redes neurais, modelos de linguagem e agentes feitos na linguagem, com 51 exercícios novos.
+
 # Batuta 1.2
 
 Os agentes saem da conversa e trabalham no editor inteiro.

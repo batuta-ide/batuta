@@ -7,6 +7,7 @@ const { EdicaoEmLinha, Completar } = require('./linha');
 const { Nuvem } = require('./nuvem');
 const { Central } = require('./central');
 const maquina = require('./nucleo/maquina');
+const ttyai = require('./nucleo/ttyai');
 const { semPerder } = require('./nucleo/estado');
 const { eSegredo, perigo } = require('./nucleo/politica');
 const { semChaves } = require('./nucleo/vigia');
@@ -109,6 +110,33 @@ async function activate(original) {
 	const perfil = () => ({ name: 'Conversa com a Batuta', iconPath: new vscode.ThemeIcon('comment-discussion'), pty: new Conversa(maestro) });
 	S.push(vscode.window.registerTerminalProfileProvider('batuta.conversa', { provideTerminalProfile: () => new vscode.TerminalProfile(perfil()) }));
 	comando('terminalDoAgente', () => vscode.window.createTerminal(perfil()).show());
+
+	/* a ttyai, o agente de terminal: abre com o terminal e usa os mesmos modelos */
+	const TINO = 'https://tino.77-216-203-35.sslip.io', casca = () => vscode.env.shell || '', exeTtyai = () => ttyai.acha(cfg().get('ttyai.caminho'));
+	const perfilTtyai = comum => new vscode.TerminalProfile(comum ? { name: 'Terminal', shellPath: casca() || undefined } : { name: 'ttyai', iconPath: vscode.Uri.joinPath(ctx.extensionUri, 'media', 'ttyai.svg'), ...ttyai.abre(exeTtyai(), casca()) });
+	S.push(vscode.window.registerTerminalProfileProvider('batuta.ttyai', { provideTerminalProfile: () => perfilTtyai(!ttyai.existe || !cfg().get('ttyai.abrirNoTerminal') || ttyai.comum()) }));
+	comando('ttyai', () => { soNoComputador(); ttyai.voltaAttyai(); vscode.window.createTerminal(perfilTtyai(false).options).show(); });
+	comando('terminalComum', () => { soNoComputador(); vscode.window.createTerminal(perfilTtyai(true).options).show(); });
+	comando('ttyaiPedir', async () => {
+		soNoComputador(); const ed = vscode.window.activeTextEditor; if (!ed) { return; }
+		if (!exeTtyai()) { const r = await vscode.window.showInformationMessage('A ttyai ainda não está neste computador.', 'Abrir o terminal e instalar'); if (r) { await vscode.commands.executeCommand('batuta.ttyai'); } return; }
+		const d = ed.document, pasta = vscode.workspace.getWorkspaceFolder(d.uri), texto = ttyai.trecho({ caminho: pasta && !d.isDirty ? vscode.workspace.asRelativePath(d.uri, false) : '', codigo: d.getText(ed.selection.isEmpty ? undefined : ed.selection), de: ed.selection.start.line + 1, ate: ed.selection.end.line + 1, inteiro: ed.selection.isEmpty });
+		const aberto = vscode.window.terminals.find(t => t.name === 'ttyai' && t.exitStatus === undefined), t = aberto ?? vscode.window.createTerminal(perfilTtyai(false).options); t.show();
+		if (!aberto) { await new Promise(o => setTimeout(o, 2500)); } t.sendText(texto, false);
+	});
+	comando('ttyaiChaves', async () => {
+		soNoComputador(); const exe = exeTtyai(); if (!exe) { const r = await vscode.window.showInformationMessage('A ttyai ainda não está neste computador.', 'Abrir o terminal e instalar'); if (r) { await vscode.commands.executeCommand('batuta.ttyai'); } return; }
+		const l = []; for (const p of maestro.provedores()) { if (p.interno || p.local) { continue; } const chave = await maestro.chaveDe(p); if (chave && ttyai.LEVA.has(p.id)) { l.push({ label: p.nome, id: p.id, chave, picked: true }); } }
+		if (!l.length) { vscode.window.showInformationMessage('Nenhuma chave guardada na Batuta para levar. Os modelos baixados já aparecem na ttyai sozinhos.'); return; }
+		const e = await vscode.window.showQuickPick(l.map(({ chave: _c, ...x }) => x), { title: 'Que chaves a ttyai também pode usar?', canPickMany: true, placeHolder: 'Elas ficam guardadas na ttyai, neste computador' }); if (!e?.length) { return; }
+		const n = await ttyai.leva(exe, l.filter(x => e.some(y => y.id === x.id))); vscode.window.showInformationMessage(n > 1 ? `${n} chaves levadas para a ttyai.` : 'Chave levada para a ttyai.');
+	});
+	comando('tino', () => vscode.env.openExternal(vscode.Uri.parse(`${TINO}/novo`)));
+	if (ttyai.existe && maestro.locais) {
+		const anota = () => { try { ttyai.anota(maestro.locais.pasta); } catch (e) { log.warn(`Modelos para a ttyai: ${e.message}`); } }; anota();
+		S.push(vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('batuta.locais.pasta')) { anota(); } }));
+		if (cfg().get('ttyai.abrirNoTerminal') && !ttyai.comum() && cfg().get('ttyai.deixarPronta')) { const t = setTimeout(() => { const exe = exeTtyai(); if (exe) { void ttyai.aquece(exe); } }, 4000); S.push({ dispose: () => clearTimeout(t) }); }
+	}
 	comando('navegador', async () => { soNoComputador(); const u = await vscode.window.showInputBox({ title: 'Navegador do agente', value: 'http://localhost:3000', prompt: 'Uma janela separada da sua. Entre aqui nos sites em que o agente precisa trabalhar.' }); if (u) { await maestro.navegador().vai(/^[a-z]+:/i.test(u) && !/^localhost:/i.test(u) ? u : `http${/^(localhost|127\.)/.test(u) ? '' : 's'}://${u}`); } });
 	comando('automacoes', () => central.abre('automacoes')); comando('integracoes', () => central.abre('mcp'));
 	comando('automacoesArquivo', async () => { if (!host.pasta) { vscode.window.showInformationMessage('Abra uma pasta primeiro.'); return; } if (await host.ler(ARQ) === null) { await host.escrever(ARQ, '{\n\t"automacoes": []\n}\n'); } await vscode.window.showTextDocument(host.uri(ARQ)); });

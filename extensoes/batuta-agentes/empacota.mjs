@@ -1,7 +1,7 @@
 // Junta tudo em um arquivo para a versao web, que so carrega um script. Sem dependencia.
 import fs from 'node:fs'; import path from 'node:path';
 // Estes mexem em arquivos e programas do computador: na web viram um vazio.
-const SO_NO_COMPUTADOR = new Set(['nucleo/baixa.js', 'nucleo/locais.js', 'nucleo/acp.js', 'nucleo/navegador.js', 'nucleo/computador.js', 'nucleo/oauth.js', 'externo.js', 'copias.js']);
+const SO_NO_COMPUTADOR = new Set(['nucleo/baixa.js', 'nucleo/locais.js', 'nucleo/acp.js', 'nucleo/navegador.js', 'nucleo/computador.js', 'nucleo/oauth.js', 'nucleo/ttyai.js', 'externo.js', 'copias.js']);
 const aqui = import.meta.dirname, vistos = new Map();
 function entra(arq) {
 	const id = path.relative(aqui, arq).split(path.sep).join('/');

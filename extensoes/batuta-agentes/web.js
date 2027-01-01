@@ -11,6 +11,7 @@ const { EdicaoEmLinha, Completar } = __pede('linha.js');
 const { Nuvem } = __pede('nuvem.js');
 const { Central } = __pede('central.js');
 const maquina = __pede('nucleo/maquina.js');
+const ttyai = __pede('nucleo/ttyai.js');
 const { semPerder } = __pede('nucleo/estado.js');
 const { eSegredo, perigo } = __pede('nucleo/politica.js');
 const { semChaves } = __pede('nucleo/vigia.js');
@@ -113,6 +114,33 @@ async function activate(original) {
 	const perfil = () => ({ name: 'Conversa com a Batuta', iconPath: new vscode.ThemeIcon('comment-discussion'), pty: new Conversa(maestro) });
 	S.push(vscode.window.registerTerminalProfileProvider('batuta.conversa', { provideTerminalProfile: () => new vscode.TerminalProfile(perfil()) }));
 	comando('terminalDoAgente', () => vscode.window.createTerminal(perfil()).show());
+
+	/* a ttyai, o agente de terminal: abre com o terminal e usa os mesmos modelos */
+	const TINO = 'https://tino.77-216-203-35.sslip.io', casca = () => vscode.env.shell || '', exeTtyai = () => ttyai.acha(cfg().get('ttyai.caminho'));
+	const perfilTtyai = comum => new vscode.TerminalProfile(comum ? { name: 'Terminal', shellPath: casca() || undefined } : { name: 'ttyai', iconPath: vscode.Uri.joinPath(ctx.extensionUri, 'media', 'ttyai.svg'), ...ttyai.abre(exeTtyai(), casca()) });
+	S.push(vscode.window.registerTerminalProfileProvider('batuta.ttyai', { provideTerminalProfile: () => perfilTtyai(!ttyai.existe || !cfg().get('ttyai.abrirNoTerminal') || ttyai.comum()) }));
+	comando('ttyai', () => { soNoComputador(); ttyai.voltaAttyai(); vscode.window.createTerminal(perfilTtyai(false).options).show(); });
+	comando('terminalComum', () => { soNoComputador(); vscode.window.createTerminal(perfilTtyai(true).options).show(); });
+	comando('ttyaiPedir', async () => {
+		soNoComputador(); const ed = vscode.window.activeTextEditor; if (!ed) { return; }
+		if (!exeTtyai()) { const r = await vscode.window.showInformationMessage('A ttyai ainda não está neste computador.', 'Abrir o terminal e instalar'); if (r) { await vscode.commands.executeCommand('batuta.ttyai'); } return; }
+		const d = ed.document, pasta = vscode.workspace.getWorkspaceFolder(d.uri), texto = ttyai.trecho({ caminho: pasta && !d.isDirty ? vscode.workspace.asRelativePath(d.uri, false) : '', codigo: d.getText(ed.selection.isEmpty ? undefined : ed.selection), de: ed.selection.start.line + 1, ate: ed.selection.end.line + 1, inteiro: ed.selection.isEmpty });
+		const aberto = vscode.window.terminals.find(t => t.name === 'ttyai' && t.exitStatus === undefined), t = aberto ?? vscode.window.createTerminal(perfilTtyai(false).options); t.show();
+		if (!aberto) { await new Promise(o => setTimeout(o, 2500)); } t.sendText(texto, false);
+	});
+	comando('ttyaiChaves', async () => {
+		soNoComputador(); const exe = exeTtyai(); if (!exe) { const r = await vscode.window.showInformationMessage('A ttyai ainda não está neste computador.', 'Abrir o terminal e instalar'); if (r) { await vscode.commands.executeCommand('batuta.ttyai'); } return; }
+		const l = []; for (const p of maestro.provedores()) { if (p.interno || p.local) { continue; } const chave = await maestro.chaveDe(p); if (chave && ttyai.LEVA.has(p.id)) { l.push({ label: p.nome, id: p.id, chave, picked: true }); } }
+		if (!l.length) { vscode.window.showInformationMessage('Nenhuma chave guardada na Batuta para levar. Os modelos baixados já aparecem na ttyai sozinhos.'); return; }
+		const e = await vscode.window.showQuickPick(l.map(({ chave: _c, ...x }) => x), { title: 'Que chaves a ttyai também pode usar?', canPickMany: true, placeHolder: 'Elas ficam guardadas na ttyai, neste computador' }); if (!e?.length) { return; }
+		const n = await ttyai.leva(exe, l.filter(x => e.some(y => y.id === x.id))); vscode.window.showInformationMessage(n > 1 ? `${n} chaves levadas para a ttyai.` : 'Chave levada para a ttyai.');
+	});
+	comando('tino', () => vscode.env.openExternal(vscode.Uri.parse(`${TINO}/novo`)));
+	if (ttyai.existe && maestro.locais) {
+		const anota = () => { try { ttyai.anota(maestro.locais.pasta); } catch (e) { log.warn(`Modelos para a ttyai: ${e.message}`); } }; anota();
+		S.push(vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('batuta.locais.pasta')) { anota(); } }));
+		if (cfg().get('ttyai.abrirNoTerminal') && !ttyai.comum() && cfg().get('ttyai.deixarPronta')) { const t = setTimeout(() => { const exe = exeTtyai(); if (exe) { void ttyai.aquece(exe); } }, 4000); S.push({ dispose: () => clearTimeout(t) }); }
+	}
 	comando('navegador', async () => { soNoComputador(); const u = await vscode.window.showInputBox({ title: 'Navegador do agente', value: 'http://localhost:3000', prompt: 'Uma janela separada da sua. Entre aqui nos sites em que o agente precisa trabalhar.' }); if (u) { await maestro.navegador().vai(/^[a-z]+:/i.test(u) && !/^localhost:/i.test(u) ? u : `http${/^(localhost|127\.)/.test(u) ? '' : 's'}://${u}`); } });
 	comando('automacoes', () => central.abre('automacoes')); comando('integracoes', () => central.abre('mcp'));
 	comando('automacoesArquivo', async () => { if (!host.pasta) { vscode.window.showInformationMessage('Abra uma pasta primeiro.'); return; } if (await host.ler(ARQ) === null) { await host.escrever(ARQ, '{\n\t"automacoes": []\n}\n'); } await vscode.window.showTextDocument(host.uri(ARQ)); });
@@ -2269,7 +2297,7 @@ module.exports = { ServidorMcp, leConfig, chaveDoCofre };
 
 },
 'package.json'(module, exports, __pede, require) {
-module.exports = { version: '1.2.0' };
+module.exports = { version: '1.3.0' };
 },
 'nucleo/skills.js'(module, exports, __pede, require) {
 'use strict';
@@ -3566,6 +3594,10 @@ async function entraOpenRouter(sinal) {
 module.exports = { entraOpenRouter };
 
 },
+'nucleo/ttyai.js'(module, exports, __pede, require) {
+'use strict';
+module.exports = { existe: false };
+},
 'nucleo/estado.js'(module, exports, __pede, require) {
 'use strict';
 /**
@@ -4010,11 +4042,11 @@ async function abrePaleta(M, painel) {
 		...(falha ? [sep('Agora'), ...c('error', `Explicar o que falhou: ${falha.comando.slice(0, 50)}`, 'batuta.explicarFalha', `código ${falha.codigo}`)] : []), ...(tem ? [] : [sep('Comece por aqui'), ...c('account', 'Conectar uma IA', 'batuta.contas', 'conta, chave ou modelo neste computador')]),
 		sep('Conversar'), ...c('comment-discussion', 'Abrir os agentes', 'batuta.abrir', `${atalho}I`), ...c('add', 'Nova conversa', 'batuta.nova'), ...c('mic', M.jarvis.ligado ? 'Encerrar a conversa por voz' : 'Falar com o Jarvis', 'batuta.jarvis', `${atalho}J`, !web), ...c('record', 'Ditar um pedido', 'batuta.ditar', '', !web), ...c('screen-full', 'Agentes em tela cheia', 'batuta.telaCheia', `${atalho}M`),
 		sep('Código'), ...c('sparkle', 'Editar o trecho com IA', 'batuta.editarEmLinha', process.platform === 'darwin' ? '⌘I' : 'Ctrl+I', !!ed), ...c('question', 'Explicar', 'batuta.explicar', '', !!ed), ...c('beaker', 'Escrever testes', 'batuta.testar', '', !!ed), ...c('wrench', 'Consertar os problemas deste arquivo', 'batuta.consertar', '', !!ed), ...c('checklist', 'Revisar as mudanças do Git', 'batuta.revisar', '', pasta && !web), ...(pasta ? [{ label: '$(shield) Procurar falhas de segurança', description: 'Guardião', faz: manda('Procure falhas de segurança e chaves expostas neste projeto. Traga só o que você confirmou no código, do mais grave ao menos grave.', 'Guardião') }] : []), ...c('git-commit', 'Escrever a mensagem de commit', 'batuta.mensagemDeCommit', '', pasta && !web),
-		sep('Terminal, navegador e automações'), ...c('terminal', 'Pedir um comando em português', 'batuta.comandoNoTerminal', 'escreve no terminal, sem rodar', !web), ...c('hubot', 'Conversar pelo terminal', 'batuta.terminalDoAgente', '', !web), ...c('browser', 'Abrir o navegador do agente', 'batuta.navegador', '', !web), ...M.automacoes.lista.map(a => ({ label: `$(run) Rodar: ${a.nome}`, description: 'automação', faz: () => M.automacoes.roda(a, {}, true) })), ...c('watch', 'Automações', 'batuta.central', 'criar, ligar e ver o que rodou', !web, ['automacoes']),
+		sep('Terminal, navegador e automações'), ...c('terminal', 'Abrir a ttyai', 'batuta.ttyai', 'o agente do terminal', !web), ...c('arrow-right', 'Mandar este trecho para a ttyai', 'batuta.ttyaiPedir', 'sem apertar Enter', !web && !!ed), ...c('terminal', 'Pedir um comando em português', 'batuta.comandoNoTerminal', 'escreve no terminal, sem rodar', !web), ...c('hubot', 'Conversar pelo terminal', 'batuta.terminalDoAgente', '', !web), ...c('browser', 'Abrir o navegador do agente', 'batuta.navegador', '', !web), ...M.automacoes.lista.map(a => ({ label: `$(run) Rodar: ${a.nome}`, description: 'automação', faz: () => M.automacoes.roda(a, {}, true) })), ...c('watch', 'Automações', 'batuta.central', 'criar, ligar e ver o que rodou', !web, ['automacoes']),
 		sep('Trabalho em paralelo'), ...c('split-horizontal', 'Comparar modelos na mesma tarefa', 'batuta.comparar', '', !web), ...c('repo-forked', 'Trabalhar numa cópia separada', 'batuta.separar', '', !web),
 		sep('Falar com um agente'), ...agentes.map(a => ({ label: `$(person) ${a.nome}`, description: a.descricao, faz: async () => { await painel.abre(); M.nova(a.nome); painel.posta({ t: 'foco' }); } })),
 		...(conversas.length ? [sep('Conversas'), ...conversas.map(x => ({ label: `$(history) ${x.titulo}`, description: `${x.nomeAgente}${x.trabalhando ? ', trabalhando' : ''}`, faz: () => painel.abre(x.id) }))] : []),
-		sep('Ajustar'), ...c('symbol-misc', 'Escolher o modelo', 'batuta.modelo', M.nomeDoModelo((await M.acha())?.nome)), ...c('plug', 'Integrações e servidores MCP', 'batuta.central', `${M.mcp.filter(s => s.estado === 'ligado').length} ligados`, true, ['mcp']), ...c('mortar-board', 'Skills e comandos', 'batuta.skills'), ...c('github', 'GitHub', 'batuta.github'), ...c('layout', 'Central da Batuta', 'batuta.central', `${atalho}B`), ...c('gear', 'Configurações dos agentes', 'batuta.ajustes'), ...c('book', 'Primeiros passos', 'batuta.primeirosPassos'), { label: '$(terminal-cmd) Todos os comandos do editor', faz: () => vscode.commands.executeCommand('workbench.action.showCommands') },
+		sep('Ajustar'), ...c('key', 'Levar chaves para a ttyai', 'batuta.ttyaiChaves', '', !web), ...c('comment', 'Abrir o Tino', 'batuta.tino', 'conversa no navegador'), ...c('terminal-bash', 'Abrir o terminal comum', 'batuta.terminalComum', '', !web), ...c('symbol-misc', 'Escolher o modelo', 'batuta.modelo', M.nomeDoModelo((await M.acha())?.nome)), ...c('plug', 'Integrações e servidores MCP', 'batuta.central', `${M.mcp.filter(s => s.estado === 'ligado').length} ligados`, true, ['mcp']), ...c('mortar-board', 'Skills e comandos', 'batuta.skills'), ...c('github', 'GitHub', 'batuta.github'), ...c('layout', 'Central da Batuta', 'batuta.central', `${atalho}B`), ...c('gear', 'Configurações dos agentes', 'batuta.ajustes'), ...c('book', 'Primeiros passos', 'batuta.primeirosPassos'), { label: '$(terminal-cmd) Todos os comandos do editor', faz: () => vscode.commands.executeCommand('workbench.action.showCommands') },
 	];
 	const q = vscode.window.createQuickPick(); q.title = 'Batuta'; q.placeholder = tem ? 'Procure uma ação, ou escreva o que você quer que o agente faça' : 'Procure uma ação'; q.matchOnDescription = true; q.items = fixos;
 	q.onDidChangeValue(v => {

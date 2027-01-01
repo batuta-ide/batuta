@@ -102,7 +102,7 @@ O que ainda exige o seu cuidado está escrito em [segurança](docs/guia/04-segur
 | [Configurações](docs/guia/09-configuracoes.md) | [Atalhos](docs/guia/10-atalhos.md) |
 | [Modelos no computador](docs/guia/12-modelos-locais.md) | [Skills e comandos](docs/guia/13-skills.md) |
 | [Jarvis e voz](docs/guia/16-jarvis.md) | [Automações](docs/guia/17-automacoes.md) |
-| [Navegador e computador](docs/guia/18-navegador.md) | [Início](README.md) |
+| [Navegador e computador](docs/guia/18-navegador.md) | [A ttyai no terminal](docs/guia/19-ttyai.md) |
 | [GitHub](docs/guia/14-github.md) | [Aft](docs/guia/15-aft.md) |
 | [Como é feita](docs/guia/11-desenvolver.md) | [Novidades](NOVIDADES.md) |
 

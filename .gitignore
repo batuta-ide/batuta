@@ -10,3 +10,6 @@ disco/
 
 # As extensoes da casa entram inteiras, mesmo com "vscode" no nome.
 !extensoes/**
+provas/casa-*/
+provas/dados-*/
+provas/loja-*/

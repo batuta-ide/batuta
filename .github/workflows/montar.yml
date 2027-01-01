@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       so:
-        description: "O que montar: tudo, linux, macos, windows ou web"
+        description: "O que montar: tudo, linux, macos, windows, web ou servidor"
         default: tudo
       versao:
         description: "Versao no formato 1.143.1XXXX (vazio: calcula)"
@@ -45,7 +45,10 @@ jobs:
           PEDIDA: ${{ github.event.inputs.versao }}
         run: |
           if [[ -n "$PEDIDA" ]]; then V="$PEDIDA"; else
-            V="$(jq -r .tag upstream/stable.json)$(printf '%04d' $(( ($(date +%-j) * 24 + $(date +%-H)) )))"; fi
+            # Horas desde 1º de janeiro de 2026. Contar pelo dia do ano faria a versão voltar a cada virada.
+            N=$(( ($(date +%s) - 1767225600) / 3600 + 24 ))
+            (( N <= 9999 )) || { echo "::error::A contagem de horas passou de 9999: informe a versão, maior que a última publicada."; exit 1; }
+            V="$(jq -r .tag upstream/stable.json)$(printf '%04d' $N)"; fi
           [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-5][0-9]+$ ]]
           echo "versao=$V" | tee -a "$GITHUB_OUTPUT"
 
@@ -292,6 +295,40 @@ jobs:
           cd .. && mkdir -p assets && tar czf "assets/batuta-web-${RELEASE_VERSION}.tar.gz" -C vscode-web .
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with: { name: pronto-web, path: assets/, retention-days: 7 }
+
+  # O editor inteiro rodando num servidor: é o que a Aft usa na IDE do site. Não entra na publicação e não a segura.
+  servidor:
+    needs: versao
+    if: contains(fromJSON('["tudo","servidor"]'), github.event.inputs.so)
+    continue-on-error: true
+    runs-on: ubuntu-22.04
+    env:
+      OS_NAME: linux
+      VSCODE_ARCH: x64
+      NODE_OPTIONS: --max-old-space-size=8192
+      RELEASE_VERSION: ${{ needs.versao.outputs.versao }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: egor-tensin/setup-gcc@a2861a8b8538f49cf2850980acccf6b05a1b2ae4 # v2.0
+        with: { version: 10, platform: x64 }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version-file: .nvmrc }
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -y && sudo apt-get install -y libkrb5-dev
+      - run: ./get_repo.sh
+      - name: Servidor
+        run: |
+          set -e
+          export MAX_OLD_SPACE_SIZE=8192
+          . version.sh
+          . prepare_vscode.sh
+          cd vscode
+          npm run gulp vscode-reh-web-linux-x64-min
+          cd .. && ls && mkdir -p assets && tar czf "assets/batuta-servidor-linux-x64-${RELEASE_VERSION}.tar.gz" -C vscode-reh-web-linux-x64 .
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with: { name: pronto-servidor, path: assets/, retention-days: 7 }
 
   publicar:
     needs: [versao, linux, appimage, arch, macos, windows, web]
