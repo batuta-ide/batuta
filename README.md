@@ -4,7 +4,7 @@
 
 # Batuta
 
-**O editor de código com uma equipe de agentes de IA.** A mesma interface do VS Code, as mesmas extensões e atalhos,
+**O editor de código com uma equipe de agentes de IA.** Base no código aberto do VS Code, com desenho próprio, os mesmos atalhos e as extensões do Open VSX,
 e ao lado uma equipe que lê, escreve, testa e revisa o seu projeto. Você rege.
 
 [![Site](https://img.shields.io/badge/site-Batuta-101435?style=for-the-badge)](https://batuta.77-216-203-35.sslip.io)
@@ -79,7 +79,7 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 |---|---|
 | <img src="docs/telas/diferenca.webp" alt="Antes e depois de um arquivo mudado pelo agente" /> Antes e depois, com Manter e Desfazer | <img src="docs/telas/linha.webp" alt="Edição no lugar, com o trecho novo marcado" /> Edição no lugar com `Ctrl+I` |
 | <img src="docs/telas/integracoes.webp" alt="Lista de integrações prontas" /> 92 integrações por assunto | <img src="docs/telas/automacoes.webp" alt="Modelos de automação" /> Automações em português |
-| <img src="docs/telas/jarvis.webp" alt="Configuração do Jarvis e da voz" /> Jarvis e voz | <img src="docs/telas/pronto-claro.webp" alt="Conversa pronta no tema claro" /> Tema claro |
+| <img src="docs/telas/jarvis.webp" alt="A tela do Jarvis, com a nuvem de pontos" /> Jarvis | <img src="docs/telas/pronto-claro.webp" alt="Conversa pronta no tema claro" /> Tema claro |
 
 ## Segurança
 
