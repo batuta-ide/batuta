@@ -1701,7 +1701,7 @@
 						"type": "string",
 						"default": "",
 						"scope": "application",
-						"markdownDescription": "Idioma da fala, por exemplo `pt-BR`. Vazio usa o do editor."
+						"markdownDescription": "Idioma da fala, por exemplo `pt-BR`. Vazio segue a língua da resposta."
 					},
 					"batuta.jarvis.silencio": {
 						"type": "number",

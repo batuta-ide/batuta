@@ -37,4 +37,5 @@ function opcao(t, l) {
 	if (!l.length) { return undefined; } const s = semAcento(t).replace(/[^a-z0-9 ]+/g, ' ').trim(), igual = l.filter(o => { const x = semAcento(o).replace(/[^a-z0-9 ]+/g, ' ').trim(); return x && (s === x || s.includes(x) || (s.length > 3 && x.includes(s))); }); if (igual.length === 1) { return igual[0]; }
 	const n = [/\b(1|um|uma|primeir[ao])\b/, /\b(2|dois|duas|segund[ao])\b/, /\b(3|tres|terceir[ao])\b/, /\b(4|quatro|quart[ao])\b/, /\b(5|cinco|quint[ao])\b/].findIndex(r => r.test(s)); return s.length < 30 && n >= 0 ? l[n] : undefined;
 }
-module.exports = { simOuNao, opcao, semMarcas, NUVEM, porServidor, limpa, paraFalar, chamou };
+const ePortugues = t => /[ãõ]|ção|\b(não|você|está|estou|olá|também|já|é|uma|para|pelo|pronto|feito|isso|aqui|projeto|arquivo)(?![\p{L}])/iu.test(String(t));
+module.exports = { ePortugues, simOuNao, opcao, semMarcas, NUVEM, porServidor, limpa, paraFalar, chamou };

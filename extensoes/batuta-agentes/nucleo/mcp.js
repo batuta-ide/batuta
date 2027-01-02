@@ -15,7 +15,7 @@ class ServidorMcp {
 		this.estado = 'ligando'; this.erro = ''; this.pedeEntrar = false; this.sessao = undefined;
 		try {
 			if (!this.cfg.url) {
-				if (!this.maquina?.processoMcp) { throw new Error('esta versão não roda programas locais'); }
+				if (!this.maquina?.processoMcp) { throw new Error(require('./maquina').existe ? 'esta pasta ainda não é de confiança. Confie nela para ligar programas deste computador' : 'a versão do navegador não roda programas locais'); }
 				this.p = this.maquina.processoMcp(this.raiz, this.cfg, { aoLer: m => this.chegou(m), aoFim: x => this.caiu(x) });
 			}
 			// Na primeira vez o npx e o uvx ainda baixam o programa.

@@ -61,7 +61,8 @@ class Externo {
 	constructor(nome, programa, raiz, h, versao = '1') { Object.assign(this, { nome, programa, raiz, h, versao, id: 0, espera: new Map(), vivo: false }); }
 
 	async liga() {
-		this.p = processoMcp(this.raiz, { ...this.programa, limpo: true }, { aoLer: m => this.chegou(m), aoFim: x => this.caiu(x) });
+		// Na primeira vez o npx e o uvx ainda baixam a integracao: 30 segundos, o limite do Claude, nao bastam.
+		this.p = processoMcp(this.raiz, { ...this.programa, env: { MCP_TIMEOUT: process.env.MCP_TIMEOUT || '120000', ...this.programa.env }, limpo: true }, { aoLer: m => this.chegou(m), aoFim: x => this.caiu(x) });
 		this.vivo = true;
 		const r = await this.pede('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: !!this.h.ler, writeTextFile: !!this.h.escrever }, terminal: false, auth: { terminal: true } }, clientInfo: { name: 'batuta', title: 'Batuta', version: this.versao } }, 240000);
 		this.pode = r.agentCapabilities ?? {}; this.entradas = r.authMethods ?? [];

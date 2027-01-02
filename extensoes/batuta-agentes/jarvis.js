@@ -12,13 +12,15 @@ const PESOS = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-sm
 class Jarvis {
 	constructor(ctx, maestro, painel, atividade, log) { Object.assign(this, { ctx, maestro, painel, atividade, log, estado: '', ligado: false }); this.vigia(); }
 	get nome() { return cfg().get('jarvis.nome') || 'Jarvis'; }
+	/** A voz segue a lingua do que ele diz, e nao a da interface, que na primeira abertura ainda esta em ingles. */
+	idioma(t = '') { const e = vscode.env.language || 'pt-BR'; return cfg().get('jarvis.idioma') || (/^pt/i.test(e) || V.ePortugues(t) || /portug/i.test(cfg().get('idiomaDasRespostas') ?? '') ? 'pt-BR' : e); }
 	diz(estado, texto = '') { this.estado = estado; this.painel.posta({ t: 'voz', estado: estado === 'erro' ? '' : estado, texto, ligado: this.ligado, nome: this.nome }); this.naTela('estado', { estado, texto, ligado: this.ligado, nome: this.nome }); void vscode.commands.executeCommand('setContext', 'batuta.ouvindo', estado === 'ouvindo'); }
 
 	/* ---- a tela no meio da janela, que mora no editor ---- */
 	naTela(o, ...a) { return vscode.commands.executeCommand(`_batuta.jarvis.${o}`, ...a).then(x => x, () => undefined); }
 	get daTela() { return this.maestro.conversa(this.ctx.workspaceState.get('jarvis')); }
 	telaMudou(aberta) {
-		this.tela = aberta; this.escuta?.dispose(); this.escuta = undefined; clearTimeout(this.relogioDaTela); if (!aberta) { return; }
+		this.tela = aberta; this.escuta?.dispose(); this.escuta = undefined; clearTimeout(this.relogioDaTela); if (!aberta) { this.leitura?.abort(new Error('parado')); this.leitura = undefined; return; }
 		// O texto chega em pedacinhos: a tela recebe no maximo sete vezes por segundo.
 		this.escuta = this.maestro.evento(m => { if (m.c && m.c === this.daTela?.id && !this.marcado) { this.marcado = true; this.relogioDaTela = setTimeout(() => { this.marcado = false; this.mostraConversa(); }, 150); } }); this.marcado = false;
 		this.mostraConversa(); this.diz(this.estado === 'erro' ? '' : this.estado);
@@ -30,8 +32,17 @@ class Jarvis {
 		const p = c.itens.find(i => i.tipo === 'ferramenta' && i.estado === 'esperando');
 		this.naTela('conversa', { falas, trabalhando: !!c.trabalhando, pede: p ? { id: p.id, rotulo: p.pergunta ? 'Ele tem uma pergunta' : p.rotulo, resumo: String(p.pergunta?.texto ?? p.resumo ?? '').slice(0, 600), pergunta: !!p.pergunta } : null });
 	}
-	async mandaDaTela(texto) { const t = String(texto ?? '').trim(); if (!t) { return; } const c = this.conversa(); if (this.estado === 'erro') { this.diz(''); } const r = this.maestro.manda(t, { conversa: c }); this.mostraConversa(); try { await r; } finally { this.mostraConversa(); } }
-	paraDaTela(soVoz) { if (this.ligado || this.estado) { this.desliga(); } if (!soVoz && this.daTela?.trabalhando) { this.maestro.para(this.daTela); } }
+	async mandaDaTela(texto) { const t = String(texto ?? '').trim(); if (!t) { return; } const c = this.conversa(); if (this.estado === 'erro') { this.diz(''); } const calar = this.calaDaTela(), antes = c.itens.length, r = this.maestro.manda(t, { conversa: c }); this.mostraConversa(); try { await r; } finally { this.mostraConversa(); } await this.leDaTela(c, antes, calar); }
+	/** Quem escreve tambem ouve a resposta. Mensagem nova, parar ou fechar a tela cala a anterior. */
+	calaDaTela() { this.leitura?.abort(new Error('parado')); this.leitura = undefined; if (this.ligado || !this.tela) { return undefined; } if (this.estado === 'falando') { this.calaVoz(); this.diz(''); } return this.leitura = new AbortController(); }
+	async leDaTela(c, antes, l) {
+		if (!l) { return; } const s = l.signal, ditas = new Set(), pede = () => { const i = c.itens.slice(antes).find(x => x.tipo === 'ferramenta' && x.estado === 'esperando' && !ditas.has(x.id)); if (i && !this.ligado) { ditas.add(i.id); void this.fala(i.pergunta ? `Tenho uma pergunta: ${i.pergunta.texto}` : `Preciso da sua licença na tela: ${i.rotulo}.`, s).then(() => { if (this.estado === 'falando' && !s.aborted) { this.diz(''); } }); } };
+		const d = this.maestro.evento(m => { if (m.c === c.id) { pede(); } }); pede(); try { await this.termina(c, s); } finally { d.dispose(); }
+		if (s.aborted || this.ligado || !this.tela || ['ouvindo', 'transcrevendo'].includes(this.estado)) { return; } this.calaVoz(); const x = this.ultimaFala(c, antes); if (x) { await this.fala(x, s); }
+		if (this.leitura === l) { this.leitura = undefined; if (this.estado === 'falando') { this.diz(''); } }
+	}
+	ultimaFala(c, antes) { const n = c.itens.slice(antes); return n.filter(i => i.tipo === 'texto' && String(i.texto).trim()).at(-1)?.texto ?? n.filter(i => ['erro', 'aviso', 'semchave'].includes(i.tipo)).at(-1)?.texto; }
+	paraDaTela(soVoz) { this.leitura?.abort(new Error('parado')); this.leitura = undefined; if (this.ligado || this.estado) { this.desliga(); } if (!soVoz && this.daTela?.trabalhando) { this.maestro.para(this.daTela); } }
 	respondeDaTela(id, sim) { if (this.daTela?.itens.some(i => i.id === id && i.estado === 'esperando' && !i.pergunta)) { this.maestro.responde(id, { sim: sim === true }); } }
 	async ajustaDaTela(id, v) {
 		if (id === 'acompanhar') { if (!!cfg().get('jarvis.acompanhar') !== !!v) { await vscode.commands.executeCommand('batuta.acompanhar'); } return; }
@@ -74,7 +85,7 @@ class Jarvis {
 	async transcreve(wav, sinal) {
 		const quer = cfg().get('jarvis.motor') || 'auto', l = await this.motores(), m = quer === 'auto' ? l[0] : l.includes(quer) ? quer : '';
 		if (!m) { throw Object.assign(new Error(quer === 'auto' ? 'Para ouvir você, o Jarvis precisa de um transcritor: a conta do Claude não transcreve. Escolha um em Voz e transcritor. O Whisper é grátis e roda neste computador.' : `${MOTORES[quer] ?? quer} não está pronto. Veja na Central, em Jarvis e voz.`), { semMotor: true }); }
-		const lingua = (cfg().get('jarvis.idioma') || vscode.env.language || 'pt').slice(0, 2).toLowerCase();
+		const lingua = this.idioma().slice(0, 2).toLowerCase();
 		if (m === 'local') { return this.peloWhisper(wav, lingua, sinal); } if (m === 'fish') { return V.limpa(await F.transcreve(wav, lingua, await this.chaveFish, sinal)); } if (m === 'openjarvis') { return V.porServidor({ url: 'http://localhost:8000/v1/speech/transcribe' }, wav, lingua, sinal); }
 		const p = this.maestro.provedores().find(x => x.id === m); return V.porServidor({ url: `${p.url}/audio/transcriptions`, chave: await this.maestro.chaveDe(p), modelo: V.NUVEM[m] }, wav, lingua, sinal);
 	}
@@ -124,7 +135,7 @@ class Jarvis {
 		const n = M.nova('Jarvis'); void this.ctx.workspaceState.update('jarvis', n.id); return n;
 	}
 	async liga() {
-		if (this.ligado) { this.desliga(); return; } if (!this.tela) { await this.painel.abre(); } this.ligado = true; const c = this.controle = new AbortController(), s = c.signal; let vazias = 0;
+		if (this.ligado) { this.desliga(); return; } this.calaDaTela(); if (!this.tela) { await this.painel.abre(); } this.ligado = true; const c = this.controle = new AbortController(), s = c.signal; let vazias = 0;
 		const palavra = cfg().get('jarvis.palavra');
 		try {
 			while (!s.aborted) {
@@ -134,7 +145,7 @@ class Jarvis {
 				this.diz('pensando', t); const conversa = this.conversa(), antes = conversa.itens.length, vistos = new Set(); let perguntando = Promise.resolve();
 				const ve = m => { const i = m.c === conversa.id && m.item?.estado === 'esperando' ? m.item : undefined; if (i && !vistos.has(i.id)) { vistos.add(i.id); perguntando = perguntando.then(() => this.respondePorVoz(conversa, i, s)); } }, aviso = this.maestro.evento(ve);
 				try { await this.maestro.manda(t, { conversa }); await this.termina(conversa, s); await perguntando; } finally { aviso.dispose(); } if (s.aborted) { break; }
-				const novos = conversa.itens.slice(antes), r = novos.filter(i => i.tipo === 'texto').at(-1)?.texto ?? novos.filter(i => ['erro', 'aviso', 'semchave'].includes(i.tipo)).at(-1)?.texto; if (r) { await this.fala(r, s); }
+				const r = this.ultimaFala(conversa, antes); if (r) { await this.fala(r, s); }
 			}
 		} catch (e) { this.falha(e); } finally { if (this.controle === c) { this.ligado = false; if (this.estado !== 'erro') { this.diz(''); } } }
 	}
@@ -146,7 +157,7 @@ class Jarvis {
 	}
 	async fala(t, sinal, sempre) {
 		const x = V.paraFalar(t, cfg().get('jarvis.falar') === 'tudo' ? 900 : 260); if (!x || (cfg().get('jarvis.falar') === 'nao' && !sempre)) { return; } this.diz('falando', x);
-		const lingua = cfg().get('jarvis.idioma') || vscode.env.language, ritmo = cfg().get('jarvis.ritmo') || 1.05, sistema = y => this.toca({ texto: y, lingua, voz: cfg().get('jarvis.voz') || '', ritmo }, sinal, 4000 + y.length * 120);
+		const lingua = this.idioma(x), ritmo = cfg().get('jarvis.ritmo') || 1.05, sistema = y => this.toca({ texto: y, lingua, voz: cfg().get('jarvis.voz') || '', ritmo }, sinal, 4000 + y.length * 120);
 		const chave = this.usaFish ? await this.chaveFish : ''; if (!chave) { return sistema(x); }
 		// Uma frase toca enquanto a seguinte e feita. Se o Fish Audio falhar no meio, o resto sai pela voz do sistema.
 		const l = F.emPartes(x), pede = i => { const p = i < l.length ? F.fala({ texto: l[i], voz: cfg().get('jarvis.vozFish') || '', modelo: cfg().get('jarvis.modeloFish'), ritmo, lingua: lingua.slice(0, 2).toLowerCase(), chave, sinal }) : undefined; p?.catch(() => { }); return p; };

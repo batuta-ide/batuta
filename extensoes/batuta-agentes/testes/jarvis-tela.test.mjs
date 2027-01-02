@@ -35,3 +35,15 @@ test('carregamento: cabe em qualquer terminal e le o ramo e os modelos de verdad
 test('tela do Jarvis: tabela vira uma linha por item, e barra no texto fica como está', () => {
 	assert.equal(semMarcas('Oi\n\n| Arquivo | Mudança |\n|---|---|\n| a.js | novo |\n\nFim'), 'Oi\n\na.js: novo\n\nFim'); assert.equal(semMarcas('a || b'), 'a || b');
 });
+test('tela do Jarvis: quem escreve ouve a resposta, e mensagem nova ou parar cala', async () => {
+	chamados.length = 0; const { j, c, mandados, avisa } = monta(); j.telaMudou(true); const falas = () => chamados.filter(x => x[0] === '_batuta.jarvis.fala').map(x => x[1].texto);
+	j.maestro.manda = async t => { mandados.push([t]); c.itens.push({ id: 'u' + mandados.length, tipo: 'usuario', texto: t }, { id: 'r' + mandados.length, tipo: 'texto', texto: `**Oi!** Resposta ${mandados.length}.` }); };
+	await j.mandaDaTela('oi'); assert.deepEqual(falas(), ['Oi! Resposta 1.']); assert.equal(daTela('estado').estado, '');
+	j.maestro.manda = async t => { c.trabalhando = true; c.itens.push({ id: 'u9', tipo: 'usuario', texto: t }, { id: 'f9', tipo: 'ferramenta', estado: 'esperando', rotulo: 'Rodar comando' }); };
+	const p = j.mandaDaTela('roda'); await new Promise(r => setTimeout(r, 30)); assert.match(falas().at(-1), /^Preciso da sua licença na tela: Rodar comando/); j.paraDaTela(true); c.itens.push({ id: 'r9', tipo: 'texto', texto: 'Feito.' }); c.trabalhando = false; avisa({ t: 'muda', c: 'c1' }); await p; assert.equal(falas().length, 2);
+	ajustes['jarvis.falar'] = 'nao'; j.maestro.manda = async () => { c.itens.push({ id: 'z', tipo: 'texto', texto: 'Quieto.' }); }; await j.mandaDaTela('oi'); assert.equal(falas().length, 2); delete ajustes['jarvis.falar']; j.telaMudou(false);
+});
+test('aviso interno de integracao sai da conversa e vai para o registro', () => {
+	const { semAvisos } = pede('../externo.js'), l = []; assert.equal(semAvisos('> MCP server "git" failed to start: Its tools are unavailable in this session. Run /mcp for the error.\n\nOi, tudo pronto.', a => l.push(a)), 'Oi, tudo pronto.'); assert.equal(l.length, 1); assert.equal(semAvisos('O MCP server do projeto sobe na porta 3.', () => l.push(1)), 'O MCP server do projeto sobe na porta 3.'); assert.equal(l.length, 1);
+});
+test('a voz acompanha a lingua da resposta', () => { const { ePortugues } = pede('../nucleo/voz.js'); for (const t of ['Olá. Estou pronto.', 'Feito.', 'A função soma']) { assert.ok(ePortugues(t), t); } for (const t of ['Hello, I am ready.', 'Done. All tests pass.', 'The para-site is up']) { assert.ok(!ePortugues(t) || /para-/.test(t), t); } });

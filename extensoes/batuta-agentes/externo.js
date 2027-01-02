@@ -12,6 +12,9 @@ function modoQuePergunta(l, atual) {
 	const pergunta = l.find(m => /^(default|manual|normal|agent)$/i.test(m.id)); if (pergunta) { return pergunta.id; }
 	if (atual && !LE.test(atual) && !/bypass|yolo|full|dont|never/i.test(atual)) { return undefined; } return l.find(m => !LE.test(m.id) && !SOLTO.test(m.id))?.id ?? l.find(m => !LE.test(m.id) && !/bypass|yolo|full|dont|never/i.test(m.id))?.id;
 }
+/** O Claude avisa de uma integracao que demorou no meio da resposta. Isso e do registro, nao da conversa: a falha ja aparece em Integracoes. */
+const AVISO = /^[ \t]*>?[ \t]*MCP servers? [^\n]*(?:failed to start|failed to connect|need(?:s)? authentication|unavailable in this session)[^\n]*(?:\n+|$)/gm;
+const semAvisos = (t, diz) => t.includes('MCP server') ? t.replace(AVISO, m => { diz(m.replace(/^[>\s]+/, '').trim().slice(0, 300)); return ''; }) : t;
 const texto = b => b?.type === 'text' ? b.text : b?.type === 'resource' ? b.resource?.text ?? '' : '';
 
 /** Programas abertos, um por conversa. Fecham sozinhos depois de um tempo sem uso. */
@@ -60,7 +63,7 @@ class Externos {
 			atualiza: (_id, u) => {
 				if (!ouvindo) { return; }
 				switch (u.sessionUpdate) {
-					case 'agent_message_chunk': return fala('texto', texto(u.content));
+					case 'agent_message_chunk': return fala('texto', semAvisos(texto(u.content), a => this.log.warn(`${d.conta.nome}: ${a}`)));
 					case 'agent_thought_chunk': return fala('pensando', texto(u.content));
 					case 'tool_call': case 'tool_call_update': if (daPonte(u)) { return; } cartao(u); return;
 					case 'plan': plano = true; return d.plano(u.entries.map(e => ({ text: e.content, status: { pending: 'todo', in_progress: 'doing', completed: 'done' }[e.status] ?? 'todo' })));
@@ -123,4 +126,4 @@ class Externos {
 		}
 	}
 }
-module.exports = { Externos, modoQuePergunta };
+module.exports = { semAvisos, Externos, modoQuePergunta };
