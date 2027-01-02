@@ -19,7 +19,7 @@ function instalados(qual, outros = []) {
 }
 /** Qual programa uma linha de comando abriu. */
 function reconhece(linha, todos = PROGRAMAS) {
-	const t = String(linha ?? '').trim().replace(/^(?:\w+=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, ''), p = /^(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(t); if (!p) { return null; }
+	const t = String(linha ?? '').trim().replace(/^&\s+/, '').replace(/^(?:\w+=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, ''), p = /^(?:"([^"]+)"|'([^']+)'|(\S+))/.exec(t); if (!p) { return null; }
 	const meu = todos.find(x => x.linha && (t === x.linha || t.startsWith(x.linha + ' '))); if (meu) { return meu; }
 	let n = (p[1] ?? p[2] ?? p[3]).split(/[\\/]/).pop().replace(/\.(exe|cmd|bat|ps1)$/i, ''); if (n === 'npx' || n === 'bunx') { n = (/^\S+\s+(?:-\S+\s+)*(\S+)/.exec(t)?.[1] ?? '').replace(/^@[^/]+\//, '').replace(/@.*$/, '').replace(/^claude-code$/, 'claude').replace(/^gemini-cli$/, 'gemini'); }
 	return todos.find(x => x.comando === n) ?? null;
@@ -31,6 +31,8 @@ function linhaDe(p, pedido, win = process.platform === 'win32') {
 	const t = String(pedido ?? '').trim(), junto = t && p.pedido && !(win && /[\r\n"%]/.test(t)) && !t.startsWith('-'), args = [...(p.args ?? []), ...(junto ? p.pedido(t) : [])];
 	return { linha: [p.comando, ...args].map(x => aspas(x, win)).join(' '), cola: junto ? '' : t };
 }
+/** No PowerShell, um programa entre aspas e so um texto: precisa do & na frente para abrir. */
+const noShell = (linha, shell) => /^["']/.test(linha) && /(?:^|[\\/])(?:pwsh|powershell)(?:-preview)?(?:\.exe)?$/i.test(shell ?? '') ? `& ${linha}` : linha;
 /** Tira tudo que o terminal trataria como ordem e embrulha como texto colado: nada e executado no meio do caminho. */
 const colado = t => `\x1b[200~${String(t).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '')}\x1b[201~`;
 
@@ -55,4 +57,4 @@ class Ouvido {
 	fim(codigo, agora = Date.now()) { this.codigo = codigo; return this.poe('fechado', agora); }
 }
 const limpo = t => String(t).replace(/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/^[^\p{L}\p{N}~/.]+/u, '').trim().slice(0, 80);
-module.exports = { existe: true, PROGRAMAS, instalados, reconhece, linhaDe, colado, Ouvido, limpo };
+module.exports = { existe: true, PROGRAMAS, instalados, reconhece, linhaDe, noShell, colado, Ouvido, limpo };

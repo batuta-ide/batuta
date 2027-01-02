@@ -86,7 +86,7 @@ class Trabalhos {
 		const noEditor = cfg().get('trabalhos.onde') !== 'painel', outro = [...this.agentes.values()].reverse().find(a => a.terminal.exitStatus === undefined && a.pasta === t.real)?.terminal, nome = programa ? `${programa.nome}: ${this.nomeDe(t)}` : this.nomeDe(t);
 		const o = { name: nome.slice(0, 60), cwd: vscode.Uri.file(t.pasta), shellPath: vscode.env.shell || undefined, iconPath: new Icone(programa ? 'hubot' : 'terminal'), isTransient: true, location: noEditor ? { viewColumn: outro ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, preserveFocus: !foco } : outro ? { parentTerminal: outro } : undefined };
 		const x = vscode.window.createTerminal(o); x.show(!foco); if (!programa) { return x; }
-		const { linha, cola } = G.linhaDe(programa, pedido); if (!x.shellIntegration) { await new Promise(ok => { const d = vscode.window.onDidChangeTerminalShellIntegration(e => { if (e.terminal === x) { fim(); } }), r = setTimeout(() => fim(), 7000), fim = () => { clearTimeout(r); d.dispose(); ok(); }; }); }
+		let { linha, cola } = G.linhaDe(programa, pedido); linha = G.noShell(linha, vscode.env.shell); if (!x.shellIntegration) { await new Promise(ok => { const d = vscode.window.onDidChangeTerminalShellIntegration(e => { if (e.terminal === x) { fim(); } }), r = setTimeout(() => fim(), 7000), fim = () => { clearTimeout(r); d.dispose(); ok(); }; }); }
 		if (x.shellIntegration) { x.shellIntegration.executeCommand(linha); } else { x.sendText(linha); }
 		if (cola) { void this.colaQuandoPronto(x, cola); } return x;
 	}

@@ -1789,7 +1789,18 @@
 			"terminal.integrated.defaultProfile.osx": "ttyai",
 			"terminal.integrated.defaultProfile.linux": "ttyai",
 			"terminal.integrated.defaultProfile.windows": "ttyai",
-			"comments.openView": "never"
+			"comments.openView": "never",
+			"terminal.integrated.commandsToSkipShell": [
+				"batuta.abrir",
+				"batuta.janela",
+				"batuta.telaCheia",
+				"batuta.central",
+				"batuta.paleta",
+				"batuta.jarvis",
+				"batuta.ditar",
+				"batuta.pular",
+				"batuta.trabalhoNovo"
+			]
 		},
 		"languages": [
 			{
