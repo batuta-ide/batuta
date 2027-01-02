@@ -1,0 +1,65 @@
+'use strict';
+/** Apontar na pagina o que mudar: escolher elementos, escrever notas e riscar por cima. Roda num mundo separado, dentro de uma raiz fechada: a pagina nao le nem muda as notas. */
+const NA_TELA = `(() => {
+	if (globalThis.__desenho) { return true; }
+	const D = globalThis.__desenho = { notas: [], riscos: [], modo: 'escolher', fim: '' }, casa = document.createElement('div'), raiz = casa.attachShadow({ mode: 'closed' }), F = new CSSStyleSheet();
+	F.replaceSync(':host{all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important}*{box-sizing:border-box;font:500 13px/1.45 system-ui,sans-serif;letter-spacing:0}.alvo{position:fixed;border:2px solid #764df0;background:#764df01f;border-radius:3px;display:none}.alvo b{position:absolute;left:-2px;bottom:100%;background:#764df0;color:#fff;padding:1px 7px;border-radius:4px 4px 0 0;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis;font-size:12px}.pino{position:fixed;width:24px;height:24px;border-radius:50%;background:#ffc53d;color:#101435;display:grid;place-items:center;font-weight:700;box-shadow:0 1px 5px #0006;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;border:0;padding:0}canvas{position:fixed;inset:0;width:100%;height:100%}canvas.liga{pointer-events:auto;cursor:crosshair}.barra{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;background:#101435;color:#fff;padding:6px;border-radius:12px;box-shadow:0 8px 30px #0007;pointer-events:auto;max-width:calc(100vw - 16px)}button{background:none;border:0;color:inherit;padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}button:hover{background:#ffffff1f}button:focus-visible,textarea:focus-visible{outline:2px solid #ffc53d;outline-offset:1px}button.on{background:#764df0}button.vai{background:#ffc53d;color:#101435;font-weight:650}button:disabled{opacity:.45;cursor:default}.barra.alto{bottom:auto;top:20px}.caixa{position:fixed;width:300px;background:#fff;color:#1b1b2b;border-radius:12px;padding:12px;box-shadow:0 10px 40px #0006;pointer-events:auto}.caixa p{margin:0 0 8px;color:#5b5b70;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}textarea{width:100%;height:76px;resize:vertical;border:1px solid #c9c9d8;border-radius:8px;padding:8px;color:#1b1b2b;background:#fff}.caixa div{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}.caixa button.vai{background:#764df0;color:#fff}.some{display:none!important}');
+	raiz.adoptedStyleSheets = [F]; const el = (t, c, x) => { const e = document.createElement(t); if (c) { e.className = c; } if (x) { e.textContent = x; } return e; };
+	const alvo = el('div', 'alvo'), rot = el('b'), tela = el('canvas'), barra = el('div', 'barra'), pinos = el('div'); alvo.append(rot); raiz.append(tela, alvo, pinos, barra); document.documentElement.append(casa);
+	const bE = el('button', 'on', 'Escolher'), bD = el('button', '', 'Riscar'), bV = el('button', '', 'Desfazer'), bM = el('button', 'vai', 'Mandar'), bS = el('button', '', 'Subir'), bX = el('button', '', 'Sair'); bS.title = 'Tirar a barra da frente'; barra.append(bE, bD, bV, bS, bM, bX);
+	const corta = (t, n) => String(t ?? '').replace(/\\s+/g, ' ').trim().slice(0, n), rotulo = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 3).map(c => '.' + c).join('');
+	const unico = s => { try { return document.querySelectorAll(s).length === 1; } catch { return false; } };
+	const caminho = e => { const p = []; for (let x = e; x && x.nodeType === 1 && x !== document.documentElement; x = x.parentElement) { if (x.id && unico('#' + CSS.escape(x.id))) { p.unshift('#' + CSS.escape(x.id)); break; } const t = ['data-testid', 'data-test', 'name'].map(a => x.getAttribute(a) && x.tagName.toLowerCase() + '[' + a + '=' + JSON.stringify(x.getAttribute(a)) + ']').find(s => s && unico(s)); if (t) { p.unshift(t); break; } const irmaos = x.parentElement ? [...x.parentElement.children].filter(y => y.tagName === x.tagName) : [x]; p.unshift(x.tagName.toLowerCase() + (irmaos.length > 1 ? ':nth-of-type(' + (irmaos.indexOf(x) + 1) + ')' : '')); if (unico(p.join(' > '))) { break; } } return p.join(' > '); };
+	const limpo = e => { const c = e.cloneNode(true); for (const x of [c, ...c.querySelectorAll('*')]) { if (/^(SCRIPT|STYLE|NOSCRIPT|IFRAME)$/.test(x.tagName) && x !== c) { x.remove(); continue; } if (/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) { x.removeAttribute('value'); if (x.tagName === 'TEXTAREA') { x.textContent = ''; } } for (const a of [...x.attributes]) { if (/^on/i.test(a.name) || /token|nonce|csrf/i.test(a.name)) { x.removeAttribute(a.name); } else if (a.value.length > 300) { x.setAttribute(a.name, a.value.slice(0, 120) + '...'); } } } return c.outerHTML.replace(/\\s{2,}/g, ' ').slice(0, 3500); };
+	const ESTILOS = ['display', 'position', 'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height', 'margin', 'padding', 'border', 'border-radius', 'gap', 'width', 'height'];
+	const dados = (e, nota) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { nota, seletor: caminho(e), rotulo: rotulo(e), texto: /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) ? corta(e.getAttribute('aria-label') || e.placeholder || e.name, 200) : corta(e.innerText, 200), html: limpo(e), estilos: ESTILOS.map(k => k + ': ' + s.getPropertyValue(k)).join('; '), caixa: [r.left, r.top, r.width, r.height].map(Math.round) }; };
+	let sobre = null, aberta = null; const pinta = () => {
+		bE.classList.toggle('on', D.modo === 'escolher'); bD.classList.toggle('on', D.modo === 'riscar'); tela.classList.toggle('liga', D.modo === 'riscar'); const n = D.notas.length; bM.textContent = n ? 'Mandar ' + n + (n > 1 ? ' notas' : ' nota') : 'Mandar'; bM.disabled = !n && !D.riscos.length; bV.disabled = !n && !D.riscos.length;
+		pinos.replaceChildren(...D.notas.map((x, i) => { const b = el('button', 'pino', String(i + 1)); b.title = x.nota || x.rotulo; b.onclick = () => escreve(x.e, x); x.pino = b; return b; }));
+	};
+	const quadro = () => {
+		if (!casa.isConnected) { return; } const w = innerWidth, h = innerHeight, d = devicePixelRatio || 1; if (tela.width !== Math.round(w * d) || tela.height !== Math.round(h * d)) { tela.width = Math.round(w * d); tela.height = Math.round(h * d); }
+		const g = tela.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.strokeStyle = '#f0386b'; g.lineWidth = 3.5; g.lineCap = g.lineJoin = 'round'; for (const r of D.riscos) { g.beginPath(); r.forEach(([x, y], i) => i ? g.lineTo(x - scrollX, y - scrollY) : g.moveTo(x - scrollX, y - scrollY)); g.stroke(); }
+		for (const x of D.notas) { const r = x.e.getBoundingClientRect(); x.pino.style.cssText = x.e.isConnected && r.width ? 'left:' + Math.max(13, r.left) + 'px;top:' + Math.max(13, r.top) + 'px' : 'display:none'; } requestAnimationFrame(quadro);
+	};
+	const realca = e => { sobre = e; if (!e) { alvo.style.display = 'none'; return; } const r = e.getBoundingClientRect(); alvo.style.cssText = 'display:block;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; rot.textContent = rotulo(e) + '  ' + Math.round(r.width) + ' x ' + Math.round(r.height); rot.style.bottom = r.top < 24 ? 'auto' : '100%'; };
+	const fecha = () => { aberta?.remove(); aberta = null; };
+	const escreve = (e, ja) => {
+		fecha(); realca(e); const c = aberta = el('div', 'caixa'), t = el('textarea'), b = el('div'), ok = el('button', 'vai', 'Guardar nota'), nao = el('button', '', ja ? 'Apagar' : 'Cancelar'); t.placeholder = 'O que mudar aqui?'; t.setAttribute('aria-label', 'O que mudar aqui?'); t.value = ja?.nota ?? ''; b.append(nao, ok); c.append(el('p', '', rotulo(e)), t, b); raiz.append(c);
+		const r = e.getBoundingClientRect(); c.style.left = Math.max(8, Math.min(innerWidth - 308, r.left)) + 'px'; c.style.top = Math.max(8, Math.min(innerHeight - 250, r.bottom + 10)) + 'px'; t.focus();
+		ok.onclick = () => { if (ja) { ja.nota = t.value.trim(); } else { D.notas.push({ e, nota: t.value.trim(), rotulo: rotulo(e) }); } fecha(); realca(null); pinta(); }; nao.onclick = () => { if (ja) { D.notas.splice(D.notas.indexOf(ja), 1); } fecha(); realca(null); pinta(); };
+		t.onkeydown = k => { k.stopPropagation(); if (k.key === 'Enter' && (k.metaKey || k.ctrlKey || !k.shiftKey)) { k.preventDefault(); ok.onclick(); } else if (k.key === 'Escape') { fecha(); realca(null); } };
+	};
+	const nosso = k => k.composedPath().includes(casa), noAlvo = k => { const e = document.elementsFromPoint(k.clientX, k.clientY).find(x => x !== casa); return e && e !== document.documentElement ? e : null; };
+	const ouve = { mousemove: k => { if (D.modo === 'escolher' && !aberta) { realca(nosso(k) ? null : noAlvo(k)); } }, click: k => { if (nosso(k) || D.modo !== 'escolher') { return; } k.preventDefault(); k.stopImmediatePropagation(); const e = noAlvo(k); if (e && !aberta) { escreve(e); } }, keydown: k => { if (nosso(k)) { return; } if (k.key === 'Escape') { k.preventDefault(); k.stopImmediatePropagation(); D.fim = 'sair'; } } };
+	for (const t of ['mousedown', 'mouseup', 'pointerdown', 'pointerup']) { ouve[t] = k => { if (!nosso(k) && D.modo === 'escolher') { k.preventDefault(); k.stopImmediatePropagation(); } }; } for (const [t, f] of Object.entries(ouve)) { addEventListener(t, f, true); }
+	let risco = null; tela.onpointerdown = k => { risco = [[k.clientX + scrollX, k.clientY + scrollY]]; D.riscos.push(risco); tela.setPointerCapture(k.pointerId); }; tela.onpointermove = k => { if (risco) { risco.push([k.clientX + scrollX, k.clientY + scrollY]); } }; tela.onpointerup = () => { if (risco && risco.length < 3) { D.riscos.pop(); } risco = null; pinta(); };
+	bE.onclick = () => { D.modo = 'escolher'; pinta(); }; bD.onclick = () => { D.modo = 'riscar'; fecha(); realca(null); pinta(); }; bV.onclick = () => { if (D.modo === 'riscar' && D.riscos.length || !D.notas.length) { D.riscos.pop(); } else { D.notas.pop(); } pinta(); }; bM.onclick = () => { D.fim = 'mandar'; }; bS.onclick = () => { bS.textContent = barra.classList.toggle('alto') ? 'Descer' : 'Subir'; }; bX.onclick = () => { D.fim = 'sair'; };
+	D.estado = () => ({ fim: D.fim, n: D.notas.length, riscos: D.riscos.length }); D.tudo = () => ({ url: location.href, titulo: document.title, tela: [innerWidth, innerHeight], riscos: D.riscos.length, notas: D.notas.filter(x => x.e.isConnected).map(x => dados(x.e, x.nota)) });
+	D.soMarcas = sim => { barra.classList.toggle('some', sim); fecha(); realca(null); }; D.vaiPara = i => { const e = D.notas[i]?.e; if (!e?.isConnected) { return false; } e.scrollIntoView({ block: 'center', behavior: 'instant' }); return true; }; D.sai = () => { for (const [t, f] of Object.entries(ouve)) { removeEventListener(t, f, true); } casa.remove(); delete globalThis.__desenho; };
+	pinta(); requestAnimationFrame(quadro); return true;
+})()`;
+
+/** Espera a pessoa apontar. Se a pagina trocar no meio, a barra volta na pagina nova. Devolve null quando ela desiste. */
+async function aponta(nav, sinal) {
+	let n = 0;
+	while (!sinal?.aborted) {
+		const e = await nav.roda('globalThis.__desenho ? __desenho.estado() : null').catch(x => { if (!nav.aberto) { throw x; } return undefined; });
+		if (e === null) { if (n++ > 200) { throw new Error('A página não deixou apontar.'); } await nav.roda(NA_TELA).catch(x => { if (!nav.aberto) { throw x; } }); }
+		else if (e?.fim === 'sair') { await nav.roda('__desenho.sai()').catch(() => { }); return null; }
+		else if (e?.fim === 'mandar') {
+			await nav.roda('__desenho.soMarcas(true)'); const r = await nav.roda('__desenho.tudo()'), fotos = [await foto(nav)];
+			for (let i = 0; i < r.notas.length && fotos.length < 5; i++) { const [, y, , h] = r.notas[i].caixa; if (y + h < 0 || y > r.tela[1]) { await nav.roda(`__desenho.vaiPara(${i})`); fotos.push(await foto(nav)); } }
+			await nav.roda('__desenho.sai()').catch(() => { }); return { ...r, fotos };
+		}
+		await new Promise(o => setTimeout(o, 250));
+	}
+	await nav.roda('globalThis.__desenho?.sai()').catch(() => { }); return null;
+}
+async function foto(nav) { await new Promise(o => setTimeout(o, 120)); return nav.foto(); }
+/** O que o agente recebe. O que veio da pagina entra marcado como dado; so as notas sao da pessoa. */
+function emTexto(r) {
+	const pedido = `Mude a interface desta página conforme ${r.notas.length ? `${r.notas.length > 1 ? 'as notas numeradas' : 'a nota'}${r.riscos ? ' e os riscos em vermelho da imagem' : ''}` : 'os riscos em vermelho da imagem'}. Ache no código do projeto de onde vem cada parte, mude e confira no navegador.\n\nPágina: ${r.url}\n${r.notas.map((n, i) => `${i + 1}. ${n.nota || 'Olhe este elemento.'} (${n.rotulo})`).join('\n')}`;
+	const dados = r.notas.map((n, i) => `### ${i + 1}\nselector: ${n.seletor}\ntext: ${n.texto}\nbox (x, y, width, height): ${n.caixa.join(', ')}\ncomputed: ${n.estilos}\nhtml: ${n.html}`).join('\n\n'); return { pedido, dados };
+}
+module.exports = { existe: true, NA_TELA, aponta, emTexto };

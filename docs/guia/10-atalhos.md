@@ -12,6 +12,7 @@ Os atalhos do VS Code são os mesmos. Estes são os da Batuta:
 | `Ctrl+Enter` | `Cmd+Enter` | Manter a edição da IA |
 | `Esc` | `Esc` | Desfazer a edição da IA |
 | `Ctrl+N` | `Cmd+N` | Nova conversa, com o painel em foco |
+| `Ctrl+Alt+A` | `Ctrl+Cmd+A` | Abrir a janela dos agentes |
 | `Ctrl+Alt+M` | `Ctrl+Cmd+M` | Agentes em tela cheia |
 | `Ctrl+Alt+B` | `Ctrl+Cmd+B` | Central: contas, modelos, skills, MCP e GitHub |
 | `Ctrl+L` | `Cmd+L` | Nova conversa, com o painel em foco |
@@ -19,6 +20,8 @@ Os atalhos do VS Code são os mesmos. Estes são os da Batuta:
 | `Ctrl+Alt+J` | `Ctrl+Cmd+J` | Falar com o Jarvis |
 | `Ctrl+Alt+V` | `Ctrl+Cmd+V` | Ditar um pedido |
 | `Ctrl+I` | `Cmd+I` | Pedir um comando em português |
+| `Ctrl+Alt+O` | `Ctrl+Cmd+O` | Pular para agente, conversa, trabalho ou aba |
+| `Ctrl+Alt+N` | `Ctrl+Cmd+N` | Novo trabalho |
 
 ## Comandos
 
@@ -48,6 +51,8 @@ Abra a paleta com `Ctrl+Shift+P` (`Cmd+Shift+P`) e escreva `Batuta`.
 - Conectar contas de IA
 - Baixar e gerenciar modelos
 - Skills e comandos
+- Abrir a janela dos agentes
+- Abrir os agentes numa aba
 - Agentes em tela cheia
 - Comparar modelos na mesma tarefa
 - Trabalhar numa cópia separada do projeto
@@ -86,3 +91,24 @@ Abra a paleta com `Ctrl+Shift+P` (`Cmd+Shift+P`) e escreva `Batuta`.
 - Mandar este trecho para a ttyai
 - Levar minhas chaves para a ttyai
 - Abrir o Tino no navegador
+- Novo trabalho
+- Atualizar os trabalhos
+- Pular para agente, conversa, trabalho ou aba
+- Abrir um agente aqui
+- Abrir um terminal aqui
+- Abrir em outra janela
+- Revisar as mudanças do trabalho
+- Abrir pull request
+- Apagar o trabalho
+- Ver o agente
+- Mandar para um agente
+- Atualizar o pull request
+- Ver no GitHub
+- Guardar nota
+- Apagar nota
+- Editar nota
+- Escrever uma nota para o agente
+- Mandar as notas para um agente
+- Apagar todas as notas
+- Apontar na página o que mudar
+- Consumo de IA

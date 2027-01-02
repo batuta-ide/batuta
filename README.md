@@ -1,35 +1,196 @@
-<div align="center">
+<h1 align="center">
+  <a href="https://batuta.77-216-203-35.sslip.io"><img src="marca/batuta.svg" alt="Batuta" width="64" valign="middle" /></a> Batuta
+</h1>
 
-<img src="marca/batuta.svg" alt="Batuta" width="104" />
+<p align="center">
+  <a href="https://github.com/estevam5s/batuta/releases/latest"><img src="https://img.shields.io/github/v/release/estevam5s/batuta?style=flat&amp;label=vers%C3%A3o&amp;color=764DF0" alt="Versão mais nova" /></a>
+  <a href="https://github.com/estevam5s/batuta/releases"><img src="https://img.shields.io/github/downloads/estevam5s/batuta/total?style=flat&amp;label=downloads&amp;color=764DF0" alt="Downloads de todas as versões" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-FFC53D?style=flat" alt="Licença MIT" /></a>
+  <img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Arch-101435?style=flat" alt="Sistemas: macOS, Windows, Linux e Arch" />
+</p>
 
-# Batuta
+<h2 align="center">O editor de código em que os agentes trabalham ao mesmo tempo</h2>
 
-**O editor de código com uma equipe de agentes de IA.** Base no código aberto do VS Code, com desenho próprio, os mesmos atalhos e as extensões do Open VSX,
-e ao lado uma equipe que lê, escreve, testa e revisa o seu projeto. Você rege.
+<p align="center">
+  Código aberto, em português, com os atalhos do VS Code e as extensões do Open VSX.<br />
+  Use a equipe da Batuta, o Claude Code, o Codex ou o modelo do seu computador. Você rege.
+</p>
 
-[![Site](https://img.shields.io/badge/site-Batuta-101435?style=for-the-badge)](https://batuta.77-216-203-35.sslip.io)
-[![Baixar](https://img.shields.io/badge/baixar-macOS_·_Windows_·_Linux_·_Arch-764DF0?style=for-the-badge&labelColor=101435)](https://github.com/estevam5s/batuta/releases/latest)
-[![Licença](https://img.shields.io/badge/licença-MIT-FFC53D?style=for-the-badge&labelColor=101435)](LICENSE)
+<h3 align="center"><a href="https://batuta.77-216-203-35.sslip.io"><ins>Baixar a Batuta</ins></a> &nbsp;·&nbsp; <a href="https://batuta.77-216-203-35.sslip.io/web/"><ins>Abrir no navegador</ins></a> &nbsp;·&nbsp; <a href="docs/guia/02-comecar.md"><ins>Primeiros passos →</ins></a></h3>
 
-[O que faz](#o-que-faz) · [Baixar](#baixar) · [Em números](#em-números) · [Agentes](#agentes) · [Segurança](#segurança) ·
-[Documentação](#documentação) · [Como é feita](#como-é-feita) · [Perguntas](#perguntas)
-
-<img src="docs/telas/pronto.webp" alt="A Batuta depois de um conserto: três agentes leram o código, o Regente mudou o arquivo e rodou os testes" />
-
-</div>
-
----
+<p align="center">
+  <img src="docs/telas/pronto.webp" alt="A Batuta depois de um conserto: três agentes leram o código, o Regente mudou o arquivo e rodou os testes" width="960" />
+</p>
 
 ## O que faz
 
-| Agentes | IA | Código | Controle |
-|---|---|---|---|
-| Doze prontos, que trabalham ao mesmo tempo, e os seus | Entre com a conta que você já tem: Claude, ChatGPT, Gemini, Grok | Edição no lugar com `Ctrl+I` | Antes e depois de cada arquivo |
-| Terminal integrado, navegador e 92 integrações | Ou cole uma chave: 25 provedores na nuvem | Conserto de erro pela lâmpada | Voltar a conversa e os arquivos a qualquer mensagem |
-| Comparar modelos na mesma tarefa | Ou baixe um modelo e use sem internet | Completar enquanto digita (opcional) | Licença antes de comandos, segredos e publicações |
-| Automações e o Jarvis, com voz | Uma Central para cuidar de tudo isso | Mensagem de commit no estilo do repositório | Projetos e configurações guardados no seu GitHub |
+<table>
+<tr>
+<td width="50%" valign="middle">
 
-<img src="docs/telas/modelos.webp" alt="A Central da Batuta procurando modelos para baixar" />
+### Trabalhos em paralelo
+
+Cada trabalho ganha um ramo e uma pasta próprios. Ponha a equipe da Batuta num, o Claude Code em outro e o Codex em um terceiro, e veja numa lista só quem trabalha e quem espera você.
+
+[Guia →](docs/guia/21-trabalhos.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/trabalhos.webp" alt="A lista de trabalhos, com um agente de terminal esperando resposta" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Uma equipe que divide a tarefa
+
+Doze agentes prontos, e os que você criar. O Regente divide o pedido, os outros leem, escrevem, testam e revisam ao mesmo tempo, e a resposta volta para uma conversa só.
+
+[Guia →](docs/guia/03-agentes.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/equipe.webp" alt="Três agentes lendo o projeto ao mesmo tempo" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### A conta que você já tem
+
+Entre com Claude, ChatGPT, Gemini ou Grok, cole a chave de um provedor, ou baixe um modelo e trabalhe sem internet. São 28 origens de IA, e dá para comparar modelos na mesma tarefa.
+
+[Provedores →](docs/guia/08-provedores.md) · [Modelos no computador →](docs/guia/12-modelos-locais.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/modelos.webp" alt="A Central procurando modelos para baixar" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Revisar o que a IA fez
+
+Antes e depois de cada arquivo, com manter e desfazer. Escreva notas nas linhas e mande todas de uma vez para quem vai consertar.
+
+[Guia →](docs/guia/21-trabalhos.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/notas.webp" alt="Uma nota presa a uma linha do código" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Do commit ao pull request
+
+A mensagem de commit segue o estilo do repositório, e o texto do pull request sai das mudanças. Verificação que falhou e comentário de revisão voltam para o agente com um clique.
+
+[Guia →](docs/guia/14-github.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/pull-request.webp" alt="O pull request com uma verificação que falhou e um comentário" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Apontar na página
+
+Abra o seu site, clique no elemento, escreva o que mudar, risque por cima e mande. O agente recebe a imagem e sabe de que parte da página você fala.
+
+[Navegador →](docs/guia/18-navegador.md) · [Guia →](docs/guia/21-trabalhos.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/apontar.webp" alt="Uma nota presa a um campo da página, com a barra de ferramentas" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Edição no lugar
+
+Selecione, aperte `Ctrl+I` e descreva a mudança. Há também conserto pela lâmpada e, se você ligar, o completar enquanto digita.
+
+[Guia →](docs/guia/05-editor.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/linha.webp" alt="Edição no lugar, com o trecho novo marcado" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Jarvis
+
+Um assistente com voz que abre telas, muda ajustes, roda comandos e usa o navegador. Ele pede licença, e você pode responder falando.
+
+[Guia →](docs/guia/16-jarvis.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/jarvis.webp" alt="A tela do Jarvis, com a nuvem de pontos" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Automações
+
+Trabalho que roda sozinho enquanto o projeto está aberto: ao salvar, no horário marcado, depois de um commit ou quando um comando falha.
+
+[Guia →](docs/guia/17-automacoes.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/automacoes.webp" alt="Modelos de automação" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### 92 integrações
+
+GitHub, bancos de dados, design, tarefas e documentação, por MCP. Um projeto baixado não liga nenhuma sozinho.
+
+[Guia →](docs/guia/07-mcp.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/integracoes.webp" alt="Lista de integrações prontas por assunto" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Pular para qualquer lugar
+
+Um atalho para qualquer agente, conversa, trabalho, aba ou terminal, com quem espera você em primeiro.
+
+[Atalhos →](docs/guia/10-atalhos.md)
+
+</td>
+<td width="50%">
+  <img src="docs/telas/pular.webp" alt="A busca com agentes, conversas, trabalhos e abas" width="100%" />
+</td>
+</tr>
+</table>
+
+E ainda: o comando [`batuta-ctl`](docs/guia/21-trabalhos.md#batuta-ctl) para scripts e agentes, [consumo de IA](docs/guia/21-trabalhos.md#pular-e-acompanhar) por conta,
+[skills](docs/guia/13-skills.md), a [ttyai](docs/guia/19-ttyai.md) no terminal, [criação e prova de agentes](docs/guia/20-agentes-de-ia.md),
+[projetos e ajustes guardados](docs/guia/14-github.md) no seu GitHub e a [linguagem Aft](docs/guia/15-aft.md) embutida.
+
+## Funciona com o seu agente de terminal
+
+Claude Code · Codex · ttyai · Gemini · Grok · GitHub Copilot · Cursor · OpenCode · Qwen Code · Aider · Goose · Amp · Crush · Droid ·
+Auggie · Cline · Kilo Code · Kimi · Kiro · Mistral Vibe · Continue · Hermes · Pi · Plandex
+
+Se ele roda num terminal, roda na Batuta: [acrescente o seu](docs/guia/21-trabalhos.md#agentes-de-terminal).
 
 ## Baixar
 
@@ -43,18 +204,10 @@ e ao lado uma equipe que lê, escreve, testa e revisa o seu projeto. Você rege.
 | Qualquer Linux | `.AppImage`, `.tar.gz` |
 | iPhone, iPad e navegador | [versão web](https://batuta.77-216-203-35.sslip.io/web/), sem terminal |
 
-Os arquivos ficam nas [versões](https://github.com/estevam5s/batuta/releases/latest), com SHA-256. O macOS e o Windows
-avisam na primeira abertura, porque a Batuta ainda não tem os certificados pagos: veja [como instalar](docs/guia/01-instalar.md).
+Os arquivos ficam nas [versões](https://github.com/estevam5s/batuta/releases/latest), com SHA-256. O macOS e o Windows avisam na primeira abertura, porque a Batuta ainda não tem os
+certificados pagos: veja [como instalar](docs/guia/01-instalar.md).
 
-## Em números
-
-| | |
-|---|---|
-| **12** agentes e **10** skills prontos, e quantos você criar | **25** ferramentas dos agentes, mais as do MCP |
-| **28** origens de IA prontas, **3** delas no seu computador | **58** configurações próprias em JSON |
-| **92** integrações prontas e até **8** agentes ao mesmo tempo | **0** servidores nossos entre você e a IA |
-
-## Agentes
+## Os doze agentes
 
 | Agente | O que faz |
 |---|---|
@@ -70,16 +223,6 @@ avisam na primeira abertura, porque a Batuta ainda não tem os certificados pago
 | Guardião | procura falhas de segurança |
 | Navegador | usa e testa sites de verdade |
 | Engenheiro | cria e melhora agentes de IA |
-
-<img src="docs/telas/equipe.webp" alt="Três agentes lendo o projeto ao mesmo tempo" />
-
-## Por dentro da 1.2
-
-| | |
-|---|---|
-| <img src="docs/telas/diferenca.webp" alt="Antes e depois de um arquivo mudado pelo agente" /> Antes e depois, com Manter e Desfazer | <img src="docs/telas/linha.webp" alt="Edição no lugar, com o trecho novo marcado" /> Edição no lugar com `Ctrl+I` |
-| <img src="docs/telas/integracoes.webp" alt="Lista de integrações prontas" /> 92 integrações por assunto | <img src="docs/telas/automacoes.webp" alt="Modelos de automação" /> Automações em português |
-| <img src="docs/telas/jarvis.webp" alt="A tela do Jarvis, com a nuvem de pontos" /> Jarvis | <img src="docs/telas/pronto-claro.webp" alt="Conversa pronta no tema claro" /> Tema claro |
 
 ## Segurança
 
@@ -104,7 +247,7 @@ O que ainda exige o seu cuidado está escrito em [segurança](docs/guia/04-segur
 | [Modelos no computador](docs/guia/12-modelos-locais.md) | [Skills e comandos](docs/guia/13-skills.md) |
 | [Jarvis e voz](docs/guia/16-jarvis.md) | [Automações](docs/guia/17-automacoes.md) |
 | [Navegador e computador](docs/guia/18-navegador.md) | [A ttyai no terminal](docs/guia/19-ttyai.md) |
-| [Criar agentes de IA](docs/guia/20-agentes-de-ia.md) | |
+| [Criar agentes de IA](docs/guia/20-agentes-de-ia.md) | [Trabalhos em paralelo](docs/guia/21-trabalhos.md) |
 | [GitHub](docs/guia/14-github.md) | [Aft](docs/guia/15-aft.md) |
 | [Como é feita](docs/guia/11-desenvolver.md) | [Novidades](NOVIDADES.md) |
 

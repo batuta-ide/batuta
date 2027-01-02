@@ -148,7 +148,7 @@ ${E ? `<h3>Mais</h3><div class="sug">${[['batuta.integracoes', 'plug', 'Integra�
 		const f = [];
 		if (!E.confia) { f.push(`<p>Pasta no modo restrito: sem comandos, sem MCP e sem os agentes do projeto. <a href="#" data-confia="1">Confiar na pasta</a></p>`); }
 		if (E.erroAgentes) { f.push(`<p class="erro">${esc(E.erroAgentes)}</p>`); }
-		if (c.copia) { f.push(`<p>Trabalha numa c처pia separada. <a href="#" data-cmd="batuta.trazer">Trazer para o projeto</a> <a href="#" data-cmd="batuta.abrirCopia">Abrir a c처pia</a></p>`); }
+		if (c.copia?.fica) { f.push(`<p>Trabalha no ramo <b>${esc(c.copia.ramo)}</b>, em pasta pr처pria. <a href="#" data-cmd="batuta.abrirCopia">Abrir a pasta</a></p>`); } else if (c.copia) { f.push(`<p>Trabalha numa c처pia separada. <a href="#" data-cmd="batuta.trazer">Trazer para o projeto</a> <a href="#" data-cmd="batuta.abrirCopia">Abrir a c처pia</a></p>`); }
 		if (c.meta) { f.push(`<p>${ic('alvo')} S처 termina quando <code>${esc(c.meta)}</code> passar. <a href="#" data-meta="1">Tirar</a></p>`); }
 		if (E.mcpEspera) { f.push(`<p>O projeto tem servidores MCP desligados. <a href="#" data-cmd="batuta.mcp">Ver e ligar</a></p>`); }
 		for (const m of E.mcp.filter(x => x.estado === 'erro')) { f.push(`<p class="erro">MCP ${esc(m.nome)}: ${esc(m.erro.slice(0, 160))}</p>`); }

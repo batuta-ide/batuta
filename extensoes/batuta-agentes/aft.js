@@ -1,4 +1,5 @@
 'use strict';
+const { poeNoCaminho } = require('./rota');
 const vscode = require('vscode');
 const maquina = require('./nucleo/maquina');
 const J = vscode.Uri.joinPath;
@@ -26,7 +27,7 @@ class Aft {
 		if (!this.programa) { return; }
 		// A extensao da linguagem le este nome; o terminal e os comandos dos agentes recebem a pasta no PATH.
 		process.env.BATUTA_AFT = this.programa;
-		const d = path.dirname(this.programa); this.ctx.environmentVariableCollection.description = 'Deixa o comando aft disponível'; if (this.propria) { this.ctx.environmentVariableCollection.prepend('PATH', d + path.delimiter, { applyAtProcessCreation: true, applyAtShellIntegration: true }); } else { this.ctx.environmentVariableCollection.append('PATH', path.delimiter + d); }
+		const d = path.dirname(this.programa); poeNoCaminho(this.ctx, d, this.propria);
 		const k = Object.keys(process.env).find(x => x.toUpperCase() === 'PATH') ?? 'PATH'; if (!(process.env[k] ?? '').split(path.delimiter).includes(d)) { process.env[k] = this.propria ? `${d}${path.delimiter}${process.env[k] ?? ''}` : `${process.env[k] ?? ''}${path.delimiter}${d}`; }
 	}
 	pergunta(p) { return this.roda(['--version'], { programa: p, limite: 8000 }).then(r => /v(\d+\.\d+\.\d+)/.exec(r.saida)?.[1] ?? '', () => ''); }

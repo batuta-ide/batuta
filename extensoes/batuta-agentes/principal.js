@@ -20,6 +20,13 @@ const { Provas } = require('./provas');
 const { rastro } = require('./nucleo/rastro');
 const { cria: criaMolde, MOLDES } = require('./moldes');
 const { abrePaleta } = require('./paleta');
+const { Trabalhos, deFora } = require('./trabalhos');
+const { Notas } = require('./notas');
+const { Uso } = require('./uso');
+const desenho = require('./nucleo/desenho');
+const { poeNoCaminho } = require('./rota');
+const { Porta } = require('./nucleo/porta');
+const { resolve } = require('./nucleo/caminhos');
 
 const MODELOS = {
 	'agentes.json': `{
@@ -71,6 +78,27 @@ Este projeto mora dentro deste navegador. Limpar os dados do site apaga tudo, en
 `);
 	await poe('index.html', '<!doctype html>\n<html lang="pt-BR">\n<meta charset="utf-8">\n<title>Olá</title>\n<h1>Olá, mundo</h1>\n</html>\n');
 	await vscode.commands.executeCommand('workbench.files.action.refreshFilesExplorer');
+}
+
+/** O comando batuta-ctl nos terminais da Batuta. Abrir agente e falar com agente passam pelo sim da pessoa. */
+async function ligaPorta({ ctx, trabalhos: T, notas, log, host }) {
+	let livre = false; const sim = async (o, detalhe) => { if (livre || cfg().get('ctl.perguntar') === false) { return; } const r = await vscode.window.showWarningMessage(o, { modal: true, detail: `${detalhe}\n\nO pedido veio do comando batuta-ctl, num terminal desta janela.` }, 'Permitir', 'Permitir até fechar a janela'); if (!r) { throw new Error('A pessoa não permitiu.'); } livre = r !== 'Permitir'; };
+	const abertos = () => [...T.agentes.values()], ramo = a => T.lista.find(x => x.real === a.pasta)?.ramo ?? '', de = d => resolve(String(d.cwd ?? host.raiz), String(d.arquivo ?? '')); let avisou = 0;
+	const atende = async (c, d) => {
+		switch (c) {
+			case 'trabalhos': await T.le(); return T.lista.map(x => ({ ramo: x.ramo, pasta: x.pasta, aqui: x.real === T.aqui, mais: x.mais, menos: x.menos, soltos: x.soltos, frente: x.frente, quem: T.dentro(x).map(y => y.a ? y.a.programa.nome : y.c.titulo) }));
+			case 'agentes': return { abertos: abertos().map((a, i) => ({ n: i + 1, nome: a.programa.nome, titulo: a.ouvido.titulo, estado: a.ouvido.estado, ramo: ramo(a) })), instalados: T.programas().map(p => ({ id: p.id, nome: p.nome })) };
+			case 'novo': { const p = d.agente && T.programas().find(x => x.id === d.agente || x.nome.toLowerCase() === String(d.agente).toLowerCase()); if (d.agente && !p) { throw new Error(`O agente "${d.agente}" não está instalado. Veja batuta-ctl agentes.`); } if (p) { await sim(`Abrir ${p.nome} num trabalho novo, ${d.nome}?`, String(d.pedido ?? 'Sem pedido.').slice(0, 800)); } const t = await T.novo({ ramo: String(d.nome), base: d.base && String(d.base).replace(/^-+/, ''), quem: p ? [{ p }] : [], pedido: String(d.pedido ?? '') }); return `Trabalho ${t.ramo} em ${t.pasta}`; }
+			case 'diz': { const a = abertos()[d.n - 1]; if (!a || !String(d.texto ?? '').trim()) { throw new Error('Diga o número do agente e o texto. Veja batuta-ctl agentes.'); } await sim(`Mandar um texto para ${a.programa.nome}${ramo(a) ? ` em ${ramo(a)}` : ''}?`, String(d.texto).slice(0, 800)); await T.manda(a, String(d.texto)); return 'Mandado.'; }
+			case 'abrir': { const l = Math.max(0, (d.linha || 1) - 1); await vscode.window.showTextDocument(vscode.Uri.file(de(d)), { selection: new vscode.Range(l, 0, l, 0) }); return 'Aberto.'; }
+			case 'nota': { if (!d.linha || !String(d.texto ?? '').trim()) { throw new Error('Use: batuta-ctl nota arquivo:linha "texto"'); } const u = vscode.Uri.file(de(d)); await vscode.workspace.fs.stat(u); notas.poe(u, new vscode.Range(d.linha - 1, 0, d.linha - 1, 0), String(d.texto)); notas.guarda(); return 'Nota guardada.'; }
+			case 'avisa': { if (Date.now() - avisou < 3000) { throw new Error('Espere um pouco entre um aviso e outro.'); } avisou = Date.now(); vscode.window.showInformationMessage(`Terminal: ${String(d.texto ?? '').replace(/\s+/g, ' ').slice(0, 300)}`); return 'Avisado.'; }
+			case 'pr': { await T.le(); const x = T.lista.filter(y => String(d.cwd).startsWith(y.pasta) || String(d.cwd).startsWith(y.real)).sort((a, b) => b.pasta.length - a.pasta.length)[0] ?? T.lista.find(y => y.real === T.aqui); if (!x?.ramo) { return null; } const a = await T.api(), p = await a.doRamo(x.ramo); return p && { ...p, corpo: undefined, verificacoes: await a.verificacoes(p.ponto) }; }
+		} throw new Error(`Não conheço "${c}".`);
+	};
+	const p = await new Porta(atende).liga(), bin = await p.instala(vscode.Uri.joinPath(ctx.globalStorageUri, 'bin').fsPath, vscode.Uri.joinPath(ctx.extensionUri, 'cli', 'batuta-ctl.js').fsPath), v = ctx.environmentVariableCollection; ctx.subscriptions.push({ dispose: () => p.fecha() });
+	v.replace('BATUTA_PORTA', p.onde); v.replace('BATUTA_SENHA', p.senha); poeNoCaminho(ctx, bin);
+	log.info('batuta-ctl pronto nos terminais');
 }
 
 async function activate(original) {
@@ -280,6 +308,18 @@ async function activate(original) {
 		});
 	});
 
+	/* trabalhos em paralelo, pull request, notas na revisao, apontar na pagina, consumo e o comando batuta-ctl */
+	const trabalhos = maestro.trabalhos = new Trabalhos(ctx, maestro, painel, nuvem, log), notas = new Notas(ctx, trabalhos), uso = new Uso(ctx, maestro); trabalhos.comandos(comando); notas.comandos(comando); comando('uso', () => uso.abre());
+	comando('apontar', async endereco => {
+		soNoComputador(); if (cfg().get('navegador.mostrar') === false) { throw new Error('Para apontar na página, o navegador do agente precisa aparecer: ligue batuta.navegador.mostrar.'); }
+		const nav = maestro.navegador(), antes = nav.aberto && /^https?:/.test(nav.url) ? nav.url : ctx.workspaceState.get('apontou', 'http://localhost:3000'), u = typeof endereco === 'string' ? endereco : await vscode.window.showInputBox({ title: 'Que página você quer mudar?', value: antes, prompt: 'Ela abre no navegador do agente. Clique nos elementos, escreva as notas e escolha Mandar.' }); if (!u?.trim()) { return; }
+		await nav.liga(); if (nav.url !== u.trim()) { await nav.vai(u.trim()); } await ctx.workspaceState.update('apontou', nav.url || u.trim()); await nav.na('Page.bringToFront').catch(() => { });
+		const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Aponte na página o que mudar', cancellable: true }, (_p, t) => { const c = new AbortController(); t.onCancellationRequested(() => c.abort()); return desenho.aponta(nav, c.signal); }); if (!r) { return; }
+		const { pedido, dados } = desenho.emTexto(r), d = await trabalhos.destino('Mandar para quem?'), anexos = [...r.fotos.map((f, i) => ({ tipo: 'imagem', nome: i ? `página, nota fora da tela ${i}` : 'página com as marcas', formato: f.formato, dados: f.dados })), ...(dados ? [{ tipo: 'texto', nome: 'elementos da página', texto: deFora('page elements', dados) }] : [])];
+		await trabalhos.entrega(d, pedido, { anexos, titulo: r.notas[0]?.nota.slice(0, 60) || 'Mudanças na página' });
+	});
+	if (Porta && maquina.existe && vscode.workspace.isTrusted) { ligaPorta({ ctx, trabalhos, notas, log, host }).catch(e => log.warn(`batuta-ctl: ${e.message}`)); }
+
 	/* barra de baixo */
 	const barra = vscode.window.createStatusBarItem('batuta.estado', vscode.StatusBarAlignment.Right, 90); barra.name = 'Batuta'; barra.command = 'batuta.abrir';
 	const pintaBarra = () => { const n = maestro.conversas.filter(c => c.trabalhando).length, e = maestro.esperas.size; barra.text = e ? '$(bell-dot) Agente espera você' : n ? `$(sync~spin) ${n} ${n > 1 ? 'agentes trabalhando' : 'agente trabalhando'}` : '$(comment-discussion) Agentes'; barra.tooltip = 'Abrir os agentes da Batuta'; barra.backgroundColor = e ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined; };
@@ -297,6 +337,6 @@ async function activate(original) {
 	if (vscode.env.uiKind === vscode.UIKind.Web && !ctx.globalState.get('abriuNaWeb')) { await ctx.globalState.update('abriuNaWeb', true); setTimeout(() => painel.abre().catch(() => { }), 900); }
 	// O idioma do sistema so e lido quando o programa abre: na primeira vez ele ainda esta em ingles.
 	if (vscode.env.language === 'en' && /^pt/i.test(Intl.DateTimeFormat().resolvedOptions().locale) && !ctx.globalState.get('falouIdioma') && maquina.existe) { await ctx.globalState.update('falouIdioma', true); vscode.window.showInformationMessage('A interface fica em português na próxima vez que você abrir a Batuta.'); }
-	return { maestro, host, painel, linha, nuvem, central, terminais, automacoes, jarvis, atividade };
+	return { maestro, host, painel, linha, nuvem, central, terminais, automacoes, jarvis, atividade, trabalhos, notas, uso };
 }
 module.exports = { activate, deactivate() { } };

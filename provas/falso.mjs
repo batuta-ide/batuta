@@ -14,6 +14,7 @@ export const srv = http.createServer((q, r) => {
 		const usa = l => l.forEach(([name, a], index) => { p({ choices: [{ delta: { tool_calls: [{ index, id: `c${pedidos.length}_${index}`, function: { name, arguments: JSON.stringify(a) } }] } }] }); });
 		const n = b.messages.slice(b.messages.findLastIndex(m => m.role === 'user') + 1).filter(m => m.role === 'assistant').length;
 		if (/edit code inside an editor/.test(sis)) { await fala('```js\nexport function soma(a, b) {\n\treturn Number(a) + Number(b);\n}\n```'); }
+		else if (/GitHub pull request/.test(sis)) { await fala('Mostra o preço em reais\n\n## O que muda\n\n- `src/preco.js` formata o valor em reais.\n\n## Por quê\n\nA loja mostrava o número cru.'); }
 		else if (/commit messages/.test(sis)) { await fala('Corrige a soma de textos'); }
 		else if (/You are Explorador/.test(sis)) { if (n === 0) { usa([['read_file', { path: 'src/soma.js' }]]); } else { await dorme(600); await fala('A soma fica em `src/soma.js:1` e só o teste a usa.'); } }
 		else if (/You are Revisor/.test(sis)) { if (n === 0) { usa([['search', { query: 'soma' }]]); } else { await dorme(900); await fala('Risco: texto no lugar de número junta em vez de somar.'); } }

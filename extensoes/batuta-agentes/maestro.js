@@ -227,7 +227,7 @@ class Maestro {
 		this.diz({
 			t: 'estado', cheio: !!cheio, atual: this.atual,
 			conversas: this.conversas.map(x => ({ id: x.id, titulo: x.titulo, agente: x.nomeAgente, trabalhando: !!x.trabalhando, espera: x.itens.some(i => i.estado === 'esperando'), quando: x.quando, vazia: !x.itens.length, copia: !!x.copia, feita: !!x.feita, arquivos: new Set(x.voltas.flatMap(v => Object.entries(v.arquivos).filter(([, a]) => !a.aceito).map(([k]) => k))).size })),
-			conversa: c && { id: c.id, titulo: c.titulo, agente: c.nomeAgente, modo: c.modo, trabalhando: !!c.trabalhando, passo: c.passo ?? '', uso: c.uso, plano: c.plano, mudancas: this.mudancas(c), itens: cheio ? c.itens : undefined, modelo: c.modelo, fila: c.fila.length, copia: c.copia && { ramo: c.copia.ramo, pasta: c.copia.pasta }, meta: c.meta ?? '' },
+			conversa: c && { id: c.id, titulo: c.titulo, agente: c.nomeAgente, modo: c.modo, trabalhando: !!c.trabalhando, passo: c.passo ?? '', uso: c.uso, plano: c.plano, mudancas: this.mudancas(c), itens: cheio ? c.itens : undefined, modelo: c.modelo, fila: c.fila.length, copia: c.copia && { ramo: c.copia.ramo, pasta: c.copia.pasta, fica: !!c.copia.fica }, meta: c.meta ?? '' },
 			agentes: agentes.map(a => ({ nome: a.nome, cor: a.cor, descricao: a.descricao })), erroAgentes: this.erroAgentes, modos: MODOS, modelo: m?.nome ?? '', modeloNome: this.nomeDoModelo(m?.nome), temChave: !!m, externo: !!m?.externo, eu: this.eu && { login: this.eu.login, foto: this.eu.foto }, podeCopiar: this.host.podeRodar,
 			atalhos: [...acervo.comandos.map(x => ['/' + x.nome, x.descricao]), ...acervo.skills.filter(x => x.ligada).map(x => ['/' + x.nome, x.descricao.slice(0, 160)]), ...this.mcp.flatMap(s => s.estado === 'ligado' ? s.pedidos.map(p => [`/${s.nome}:${p.name}`, (p.description ?? p.title ?? '').slice(0, 160)]) : [])].slice(0, 200),
 			esforco: cfg().get('esforco'), aprovacao: cfg().get('aprovacao.modo'), pasta: this.host.pasta?.name ?? '', confia: vscode.workspace.isTrusted,
@@ -579,8 +579,8 @@ class Maestro {
 	}
 	async apaga(id) {
 		const c = this.conversa(id); if (!c) { return; }
-		if (c.copia && await vscode.window.showWarningMessage('Apagar esta conversa e a cópia separada dela?', { modal: true, detail: `${this.mudancas(c).length ? 'O que não foi trazido para o projeto se perde.\n' : ''}${c.copia.pasta}` }, 'Apagar') !== 'Apagar') { return; }
-		this.para(c); this.fechaNavegador(c); this.externos.solta(c.id, true); if (c.copia) { await apagaCopia(c.copia); this.copias.delete(c.copia.pasta); }
+		if (c.copia && !c.copia.fica && await vscode.window.showWarningMessage('Apagar esta conversa e a cópia separada dela?', { modal: true, detail: `${this.mudancas(c).length ? 'O que não foi trazido para o projeto se perde.\n' : ''}${c.copia.pasta}` }, 'Apagar') !== 'Apagar') { return; }
+		this.para(c); this.fechaNavegador(c); this.externos.solta(c.id, true); if (c.copia && !c.copia.fica) { await apagaCopia(c.copia); this.copias.delete(c.copia.pasta); }
 		this.conversas = this.conversas.filter(x => x.id !== id);
 		if (this.atual === id) { this.atual = this.conversas[0]?.id ?? ''; }
 		if (!this.conversas.length) { this.nova(); }
@@ -617,7 +617,7 @@ class Maestro {
 		await this.guarda(); await this.resumo(); return c;
 	}
 	async traz(c) {
-		if (!c.copia || c.trabalhando) { return 0; }
+		if (!c.copia || c.trabalhando) { return 0; } if (c.copia.fica) { throw new Error(`Esta conversa trabalha no ramo ${c.copia.ramo}, que continua existindo. Junte pelo Git ou abra um pull request em Trabalhos.`); }
 		await vscode.workspace.saveAll(false); const n = await trazCopia(c.copia);
 		await this.aceita(c); await apagaCopia(c.copia); this.copias.delete(c.copia.pasta); c.copia = undefined; c.sessaoExterna = undefined; c.externoAte = 0; this.externos.solta(c.id, true);
 		c.mensagens.push({ role: 'user', content: [{ type: 'text', text: '<note>Your changes were merged into the main project folder. From now on you work there.</note>' }] });

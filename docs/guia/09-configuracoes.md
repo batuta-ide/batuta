@@ -82,6 +82,7 @@ Tudo é JSON. Abra com **Preferências: Abrir as Configurações do Usuário (JS
 | `batuta.navegador.programa` | vazio | Caminho do Chrome, Edge, Brave ou Chromium. Vazio procura sozinho. |
 | `batuta.computador.ligado` | false | Deixa os agentes abrirem programas, verem a tela, digitarem e clicarem fora do editor. **Toda** ação pede aprovação. |
 | `batuta.ttyai.abrirNoTerminal` | true | Todo terminal novo já abre com a ttyai, o agente de IA do terminal. Quando ela fecha, o shell continua na mesma aba. |
+| `batuta.ttyai.carregamento` | true | Mostra a tela de carregamento enquanto a ttyai fica pronta no terminal. Qualquer tecla pula. |
 | `batuta.ttyai.deixarPronta` | true | Liga o motor da ttyai em segundo plano quando a Batuta abre, para ela aparecer na hora. |
 | `batuta.ttyai.caminho` | vazio | Onde está o programa da ttyai. Vazio usa o que o instalador colocou. |
 
@@ -89,16 +90,28 @@ Tudo é JSON. Abra com **Preferências: Abrir as Configurações do Usuário (JS
 
 | Configuração | Padrão | O que faz |
 |---|---|---|
-| `batuta.jarvis.motor` | "auto" | Quem transforma a sua fala em texto. Valores: `auto`, `local`, `groq`, `openai`, `mistral`, `openjarvis`. |
+| `batuta.jarvis.motor` | "auto" | Quem transforma a sua fala em texto. Valores: `auto`, `local`, `groq`, `openai`, `mistral`, `fish`, `openjarvis`. |
 | `batuta.jarvis.falar` | "curto" | Se o Jarvis lê a resposta em voz alta. Valores: `nao`, `curto`, `tudo`. |
 | `batuta.jarvis.palavra` | false | Na conversa por voz, só atende quando você diz o nome dele. O microfone fica aberto até você encerrar. |
 | `batuta.jarvis.nome` | "Jarvis" | O nome que ele atende. |
 | `batuta.jarvis.voz` | vazio | Nome da voz do sistema, por exemplo `Luciana`. Vazio escolhe a do idioma. |
+| `batuta.jarvis.vozDe` | "sistema" | De onde vem a voz do Jarvis. Valores: `sistema`, `fish`. |
+| `batuta.jarvis.vozFish` | vazio | Identificador da voz do Fish Audio. Escolha pela Central, em Jarvis e voz. |
+| `batuta.jarvis.modeloFish` | "s3-pro-free" | Modelo que gera a voz no Fish Audio. Valores: `s3-pro-free`, `s3-pro`, `s2.1-pro`. |
 | `batuta.jarvis.ritmo` | 1.05 | Velocidade da fala. |
 | `batuta.jarvis.idioma` | vazio | Idioma da fala, por exemplo `pt-BR`. Vazio usa o do editor. |
 | `batuta.jarvis.silencio` | 1.4 | Segundos de silêncio que encerram a gravação. |
 | `batuta.jarvis.acompanhar` | false | O Jarvis olha os trechos que você acabou de mudar e aponta defeitos em Problemas. Usa o modelo e gasta tokens. |
 | `batuta.jarvis.modelo` | vazio | Modelo que acompanha o código. Prefira um rápido e barato. Vazio usa o dos agentes. |
+
+## Trabalhos em paralelo
+
+| Configuração | Padrão | O que faz |
+|---|---|---|
+| `batuta.trabalhos.onde` | "editor" | Onde os agentes de terminal abrem. Valores: `editor`, `painel`. |
+| `batuta.trabalhos.copiar` | vazio | Arquivos locais que o Git não leva e que cada trabalho novo precisa, por exemplo `.env.local`. São copiados da pasta aberta para a nova. Vazio não copia nada. |
+| `batuta.trabalhos.programas` | vazio | Outros agentes de terminal, além dos que a Batuta já conhece: `{ "nome": "Meu agente", "comando": "meu-agente --chat" }`. |
+| `batuta.ctl.perguntar` | true | Pedir o seu sim quando o comando `batuta-ctl` quiser abrir um agente ou falar com um. |
 
 ## Exemplo
 

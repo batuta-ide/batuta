@@ -2,7 +2,7 @@
 	"name": "batuta-agentes",
 	"displayName": "Batuta: agentes",
 	"description": "Agentes de IA que leem, escrevem, testam e revisam o seu projeto",
-	"version": "1.5.0",
+	"version": "1.6.0",
 	"publisher": "batuta",
 	"license": "MIT",
 	"private": true,
@@ -408,6 +408,130 @@
 				"title": "Abrir o Tino no navegador",
 				"category": "Batuta",
 				"icon": "$(globe)"
+			},
+			{
+				"command": "batuta.trabalhoNovo",
+				"title": "Novo trabalho",
+				"category": "Batuta",
+				"icon": "$(add)"
+			},
+			{
+				"command": "batuta.trabalhosLer",
+				"title": "Atualizar os trabalhos",
+				"category": "Batuta",
+				"icon": "$(refresh)"
+			},
+			{
+				"command": "batuta.pular",
+				"title": "Pular para agente, conversa, trabalho ou aba",
+				"category": "Batuta",
+				"icon": "$(arrow-swap)"
+			},
+			{
+				"command": "batuta.trabalhoAgente",
+				"title": "Abrir um agente aqui",
+				"category": "Batuta",
+				"icon": "$(hubot)"
+			},
+			{
+				"command": "batuta.trabalhoTerminal",
+				"title": "Abrir um terminal aqui",
+				"category": "Batuta",
+				"icon": "$(terminal)"
+			},
+			{
+				"command": "batuta.trabalhoJanela",
+				"title": "Abrir em outra janela",
+				"category": "Batuta",
+				"icon": "$(multiple-windows)"
+			},
+			{
+				"command": "batuta.trabalhoRevisar",
+				"title": "Revisar as mudanças do trabalho",
+				"category": "Batuta",
+				"icon": "$(diff-multiple)"
+			},
+			{
+				"command": "batuta.trabalhoPr",
+				"title": "Abrir pull request",
+				"category": "Batuta",
+				"icon": "$(git-pull-request-create)"
+			},
+			{
+				"command": "batuta.trabalhoApagar",
+				"title": "Apagar o trabalho",
+				"category": "Batuta",
+				"icon": "$(trash)"
+			},
+			{
+				"command": "batuta.trabalhoVer",
+				"title": "Ver o agente",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.prMandar",
+				"title": "Mandar para um agente",
+				"category": "Batuta",
+				"icon": "$(send)"
+			},
+			{
+				"command": "batuta.prAtualizar",
+				"title": "Atualizar o pull request",
+				"category": "Batuta",
+				"icon": "$(refresh)"
+			},
+			{
+				"command": "batuta.prAbrir",
+				"title": "Ver no GitHub",
+				"category": "Batuta",
+				"icon": "$(link-external)"
+			},
+			{
+				"command": "batuta.notaGuardar",
+				"title": "Guardar nota",
+				"category": "Batuta"
+			},
+			{
+				"command": "batuta.notaApagar",
+				"title": "Apagar nota",
+				"category": "Batuta",
+				"icon": "$(trash)"
+			},
+			{
+				"command": "batuta.notaEditar",
+				"title": "Editar nota",
+				"category": "Batuta",
+				"icon": "$(edit)"
+			},
+			{
+				"command": "batuta.notaNova",
+				"title": "Escrever uma nota para o agente",
+				"category": "Batuta",
+				"icon": "$(comment-draft)"
+			},
+			{
+				"command": "batuta.notasMandar",
+				"title": "Mandar as notas para um agente",
+				"category": "Batuta",
+				"icon": "$(send)"
+			},
+			{
+				"command": "batuta.notasLimpar",
+				"title": "Apagar todas as notas",
+				"category": "Batuta",
+				"icon": "$(clear-all)"
+			},
+			{
+				"command": "batuta.apontar",
+				"title": "Apontar na página o que mudar",
+				"category": "Batuta",
+				"icon": "$(inspect)"
+			},
+			{
+				"command": "batuta.uso",
+				"title": "Consumo de IA",
+				"category": "Batuta",
+				"icon": "$(graph)"
 			}
 		],
 		"viewsContainers": {
@@ -416,6 +540,13 @@
 					"id": "batuta",
 					"title": "Agentes",
 					"icon": "media/barra.svg"
+				}
+			],
+			"activitybar": [
+				{
+					"id": "batuta-trabalhos",
+					"title": "Trabalhos",
+					"icon": "media/trabalhos.svg"
 				}
 			]
 		},
@@ -426,6 +557,20 @@
 					"id": "batuta.painel",
 					"name": "Agentes",
 					"icon": "media/barra.svg"
+				}
+			],
+			"batuta-trabalhos": [
+				{
+					"id": "batuta.trabalhos",
+					"name": "Trabalhos",
+					"when": "!isWeb",
+					"icon": "media/trabalhos.svg"
+				},
+				{
+					"id": "batuta.pedido",
+					"name": "Pull request",
+					"when": "!isWeb",
+					"icon": "media/trabalhos.svg"
 				}
 			]
 		},
@@ -520,6 +665,31 @@
 					"command": "batuta.provas",
 					"when": "view == batuta.painel",
 					"group": "2@7"
+				},
+				{
+					"command": "batuta.trabalhoNovo",
+					"when": "view == batuta.trabalhos",
+					"group": "navigation@1"
+				},
+				{
+					"command": "batuta.trabalhosLer",
+					"when": "view == batuta.trabalhos",
+					"group": "navigation@2"
+				},
+				{
+					"command": "batuta.pular",
+					"when": "view == batuta.trabalhos",
+					"group": "1@1"
+				},
+				{
+					"command": "batuta.uso",
+					"when": "view == batuta.trabalhos",
+					"group": "1@2"
+				},
+				{
+					"command": "batuta.prAtualizar",
+					"when": "view == batuta.pedido",
+					"group": "navigation@1"
 				}
 			],
 			"editor/context": [
@@ -553,6 +723,10 @@
 					"command": "batuta.ttyaiPedir",
 					"group": "3@1",
 					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.notaNova",
+					"group": "2@4"
 				}
 			],
 			"explorer/context": [
@@ -681,6 +855,154 @@
 				{
 					"command": "batuta.acompanhar",
 					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trabalhoVer",
+					"when": "false"
+				},
+				{
+					"command": "batuta.prMandar",
+					"when": "false"
+				},
+				{
+					"command": "batuta.notaGuardar",
+					"when": "false"
+				},
+				{
+					"command": "batuta.notaApagar",
+					"when": "false"
+				},
+				{
+					"command": "batuta.notaEditar",
+					"when": "false"
+				},
+				{
+					"command": "batuta.trabalhoNovo",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trabalhosLer",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.pular",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trabalhoAgente",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trabalhoTerminal",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trabalhoRevisar",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trabalhoPr",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.prAtualizar",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.prAbrir",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.apontar",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.uso",
+					"when": "!isWeb"
+				},
+				{
+					"command": "batuta.trabalhoApagar",
+					"when": "false"
+				},
+				{
+					"command": "batuta.trabalhoJanela",
+					"when": "false"
+				}
+			],
+			"view/item/context": [
+				{
+					"command": "batuta.trabalhoAgente",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho/",
+					"group": "inline@1"
+				},
+				{
+					"command": "batuta.trabalhoRevisar",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho/",
+					"group": "inline@2"
+				},
+				{
+					"command": "batuta.trabalhoAgente",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho/",
+					"group": "1@1"
+				},
+				{
+					"command": "batuta.trabalhoTerminal",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho/",
+					"group": "1@2"
+				},
+				{
+					"command": "batuta.trabalhoJanela",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho(?!.*aqui)/",
+					"group": "1@3"
+				},
+				{
+					"command": "batuta.trabalhoRevisar",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho/",
+					"group": "2@1"
+				},
+				{
+					"command": "batuta.trabalhoPr",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho(?!.*principal)/",
+					"group": "2@2"
+				},
+				{
+					"command": "batuta.trabalhoApagar",
+					"when": "view == batuta.trabalhos && viewItem =~ /^trabalho(?!.*(principal|aqui))/",
+					"group": "9@1"
+				},
+				{
+					"command": "batuta.prAbrir",
+					"when": "view == batuta.pedido && viewItem == pr",
+					"group": "inline@1"
+				},
+				{
+					"command": "batuta.prMandar",
+					"when": "view == batuta.pedido && viewItem =~ /^(fala|falha|falhas)$/",
+					"group": "inline@1"
+				}
+			],
+			"comments/commentThread/context": [
+				{
+					"command": "batuta.notaGuardar",
+					"when": "commentController == batuta.notas && !commentThreadIsEmpty || commentController == batuta.notas && commentThreadIsEmpty",
+					"group": "inline"
+				}
+			],
+			"comments/commentThread/title": [
+				{
+					"command": "batuta.notaEditar",
+					"when": "commentController == batuta.notas && commentThread == guardada",
+					"group": "navigation@1"
+				},
+				{
+					"command": "batuta.notaApagar",
+					"when": "commentController == batuta.notas && commentThread == guardada",
+					"group": "navigation@2"
+				},
+				{
+					"command": "batuta.notasMandar",
+					"when": "commentController == batuta.notas && commentThread == guardada",
+					"group": "navigation@0"
 				}
 			]
 		},
@@ -768,6 +1090,18 @@
 				"key": "ctrl+i",
 				"mac": "cmd+i",
 				"when": "terminalFocus && !isWeb"
+			},
+			{
+				"command": "batuta.pular",
+				"key": "ctrl+alt+o",
+				"mac": "ctrl+cmd+o",
+				"when": "!isWeb"
+			},
+			{
+				"command": "batuta.trabalhoNovo",
+				"key": "ctrl+alt+n",
+				"mac": "ctrl+cmd+n",
+				"when": "!isWeb"
 			}
 		],
 		"configuration": [
@@ -1390,6 +1724,61 @@
 						"markdownDescription": "Modelo que acompanha o código. Prefira um rápido e barato. Vazio usa o dos agentes."
 					}
 				}
+			},
+			{
+				"title": "Trabalhos em paralelo",
+				"order": 8,
+				"properties": {
+					"batuta.trabalhos.onde": {
+						"type": "string",
+						"enum": [
+							"editor",
+							"painel"
+						],
+						"enumDescriptions": [
+							"No espaço do editor, lado a lado",
+							"No painel de baixo, dividindo o terminal"
+						],
+						"default": "editor",
+						"markdownDescription": "Onde os agentes de terminal abrem."
+					},
+					"batuta.trabalhos.copiar": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"default": [],
+						"markdownDescription": "Arquivos locais que o Git não leva e que cada trabalho novo precisa, por exemplo `.env.local`. São copiados da pasta aberta para a nova. Vazio não copia nada.",
+						"scope": "machine-overridable"
+					},
+					"batuta.trabalhos.programas": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"nome": {
+									"type": "string"
+								},
+								"comando": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"nome",
+								"comando"
+							]
+						},
+						"default": [],
+						"markdownDescription": "Outros agentes de terminal, além dos que a Batuta já conhece: `{ \"nome\": \"Meu agente\", \"comando\": \"meu-agente --chat\" }`.",
+						"scope": "application"
+					},
+					"batuta.ctl.perguntar": {
+						"type": "boolean",
+						"default": true,
+						"markdownDescription": "Pedir o seu sim quando o comando `batuta-ctl` quiser abrir um agente ou falar com um.",
+						"scope": "application"
+					}
+				}
 			}
 		],
 		"configurationDefaults": {
@@ -1399,7 +1788,8 @@
 			"workbench.tree.indent": 14,
 			"terminal.integrated.defaultProfile.osx": "ttyai",
 			"terminal.integrated.defaultProfile.linux": "ttyai",
-			"terminal.integrated.defaultProfile.windows": "ttyai"
+			"terminal.integrated.defaultProfile.windows": "ttyai",
+			"comments.openView": "never"
 		},
 		"languages": [
 			{
@@ -1572,6 +1962,23 @@
 				"label": "Batuta Claro",
 				"uiTheme": "vs",
 				"path": "./themes/batuta-claro.json"
+			}
+		],
+		"viewsWelcome": [
+			{
+				"view": "batuta.trabalhos",
+				"contents": "Abra uma pasta para ver os trabalhos.\n[Abrir pasta](command:workbench.action.files.openFolder)",
+				"when": "workspaceFolderCount == 0"
+			},
+			{
+				"view": "batuta.trabalhos",
+				"contents": "Cada trabalho ganha um ramo e uma pasta próprios, e vários agentes andam juntos sem se atrapalhar. Para isso o projeto precisa do Git.\n[Inicializar o Git](command:git.init)",
+				"when": "workspaceFolderCount != 0 && batuta.semGit"
+			},
+			{
+				"view": "batuta.pedido",
+				"contents": "Este ramo ainda não tem pull request.\n[Abrir pull request](command:batuta.trabalhoPr)",
+				"when": "batuta.pr == nenhum"
 			}
 		]
 	}

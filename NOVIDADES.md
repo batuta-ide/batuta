@@ -1,3 +1,16 @@
+# Batuta 1.6
+
+Vários agentes no mesmo projeto, cada um no seu ramo, e o caminho inteiro até o pull request sem sair do editor.
+
+- **Trabalhos**: uma lista na barra da esquerda. Cada trabalho tem ramo e pasta próprios, e mostra quem está nele, o que mudou e quem espera você. Comece de um nome, de uma tarefa do GitHub, de um pull request ou de um ramo.
+- **Agentes de terminal lado a lado**: Claude Code, Codex, ttyai, Gemini e mais 20, com a conta que você já usa em cada um. A Batuta avisa quando um deles para e precisa de você.
+- **Notas na revisão**: escreva em qualquer linha, junte quantas quiser e mande todas de uma vez para um agente.
+- **Pull request**: a IA escreve o título e o texto, você confere e confirma. Verificação que falhou e comentário de revisão voltam para o agente com um clique.
+- **Apontar na página**: clique num elemento do seu site, escreva o que mudar, risque por cima e mande.
+- **Pular para qualquer lugar**: `Ctrl+Alt+O`, ou `Ctrl+Cmd+O` no Mac.
+- **Consumo de IA**: tokens de hoje e da semana pela Batuta, pelo Claude Code e os limites do Codex, lidos só no seu computador.
+- **batuta-ctl**: um comando nos terminais da Batuta para criar trabalhos, falar com agentes, deixar notas e ver o pull request.
+
 # Batuta 1.5
 
 Os agentes ganharam uma janela só deles, e o Jarvis passou a agir na Batuta inteira.
