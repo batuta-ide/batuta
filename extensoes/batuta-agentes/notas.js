@@ -7,7 +7,7 @@ const limpa = t => String(t).replace(/[\x00-\x08\x0b-\x1f]/g, '').slice(0, 4000)
 class Notas {
 	constructor(ctx, trabalhos) {
 		Object.assign(this, { ctx, trabalhos, l: new Map() }); const S = ctx.subscriptions, k = this.k = vscode.comments.createCommentController('batuta.notas', 'Notas para o agente'); k.options = { prompt: 'O que o agente deve fazer aqui?', placeHolder: 'Escreva a nota. Ela fica guardada até você mandar.' };
-		k.commentingRangeProvider = { provideCommentingRanges: d => ['file', 'git', 'batuta-antes', 'batuta-ponto', 'vscode-vfs'].includes(d.uri.scheme) && d.lineCount ? [new vscode.Range(0, 0, d.lineCount - 1, 0)] : [] };
+		k.commentingRangeProvider = { provideCommentingRanges: d => !/^(output|comment|vscode-terminal|walkThrough|vscode-settings|vscode-interactive.*|batuta-agente)$/.test(d.uri.scheme) && d.lineCount ? [new vscode.Range(0, 0, d.lineCount - 1, 0)] : [] };
 		const b = this.barra = vscode.window.createStatusBarItem('batuta.notas', vscode.StatusBarAlignment.Left, -40); b.name = 'Notas para o agente'; b.command = 'batuta.notasMandar'; S.push(k, b);
 		for (const x of ctx.workspaceState.get('notas', [])) { try { this.poe(vscode.Uri.parse(x.u), new vscode.Range(x.a, 0, x.b, 0), x.t); } catch { /* nota antiga */ } } this.pinta();
 	}
@@ -19,7 +19,7 @@ class Notas {
 	/** Cada nota com o arquivo, a linha e o codigo que ela aponta. */
 	async texto() {
 		const o = []; for (const [t, x] of [...this.l].sort(([a], [b]) => a.uri.path.localeCompare(b.uri.path) || a.range.start.line - b.range.start.line)) {
-			const d = await vscode.workspace.openTextDocument(t.uri).then(y => y, () => null), a = t.range.start.line, b = t.range.end.line, antes = t.uri.scheme !== 'file' && t.uri.scheme !== 'vscode-vfs'; let c = vscode.workspace.asRelativePath(t.uri, false); if (t.uri.scheme === 'batuta-antes' || t.uri.scheme === 'batuta-ponto') { c = t.uri.path.slice(1); }
+			const d = await vscode.workspace.openTextDocument(t.uri).then(y => y, () => null), a = t.range.start.line, b = t.range.end.line, antes = ['git', 'batuta-antes', 'batuta-ponto'].includes(t.uri.scheme); let c = vscode.workspace.asRelativePath(t.uri, false); if (t.uri.scheme === 'batuta-antes' || t.uri.scheme === 'batuta-ponto') { c = t.uri.path.slice(1); }
 			const tr = this.trabalhos.lista.find(y => t.uri.fsPath.startsWith(y.pasta)); if (tr && /^([\\/]|[a-z]:)/i.test(c)) { c = t.uri.fsPath.slice(tr.pasta.length + 1); }
 			o.push(`${o.length + 1}. ${c}, ${a === b ? `linha ${a + 1}` : `linhas ${a + 1} a ${b + 1}`}${antes ? ' (na versão anterior)' : ''}: ${x}${d && a < d.lineCount ? `\n\`\`\`\n${d.getText(new vscode.Range(a, 0, Math.min(b, a + 30, d.lineCount - 1), 9999)).slice(0, 2500)}\n\`\`\`` : ''}`);
 		} return o.join('\n\n');
