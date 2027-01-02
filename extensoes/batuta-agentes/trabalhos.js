@@ -71,9 +71,10 @@ class Trabalhos {
 	programas() { return G.instalados(maquina.qual, cfg().get('trabalhos.programas')); }
 	async comecou(e) {
 		const todos = [...G.PROGRAMAS, ...this.programas().filter(x => x.meu)], p = G.reconhece(e.execution.commandLine.value, todos); if (!p) { return; }
+		const saida = e.execution.read(); // antes de qualquer espera: o que o programa escreve enquanto isso se perderia
 		const pasta = e.execution.cwd?.fsPath ?? e.terminal.creationOptions?.cwd?.fsPath ?? e.terminal.creationOptions?.cwd ?? this.raiz; if (!pasta) { return; }
 		const topo = await maquina.git(String(pasta), ['rev-parse', '--show-toplevel']).then(x => R.caminho(x.trim()), () => ''); const a = { terminal: e.terminal, programa: p, pasta: topo, execucao: e.execution, ouvido: new G.Ouvido(), visto: true, desde: Date.now() }; this.agentes.set(e.terminal, a); this.pinta();
-		try { for await (const d of e.execution.read()) { if (this.agentes.get(e.terminal) !== a) { return; } const antes = a.ouvido.estado; if (a.ouvido.chega(d)) { if (a.ouvido.estado === 'esperando' && antes !== 'esperando') { this.chama(a); } this.pinta(); } } } catch { /* o terminal fechou */ }
+		try { for await (const d of saida) { if (this.agentes.get(e.terminal) !== a) { return; } const antes = a.ouvido.estado; if (a.ouvido.chega(d)) { if (a.ouvido.estado === 'esperando' && antes !== 'esperando') { this.chama(a); } this.pinta(); } } } catch { /* o terminal fechou */ }
 	}
 	terminou(e) { const a = this.agentes.get(e.terminal); if (a && a.execucao === e.execution) { a.ouvido.fim(e.exitCode); this.agentes.delete(e.terminal); this.logo(200); this.pinta(); } }
 	chama(a) {
@@ -91,7 +92,7 @@ class Trabalhos {
 		if (cola) { void this.colaQuandoPronto(x, cola); } return x;
 	}
 	/** Espera o programa desenhar a tela dele e cola o pedido, sem apertar Enter. */
-	async colaQuandoPronto(x, texto) { for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); const a = this.agentes.get(x); if (x.exitStatus !== undefined) { return; } if (a && a.ouvido.ultimo && ['pronto', 'esperando'].includes(a.ouvido.estado)) { x.sendText(G.colado(texto), false); return; } } }
+	async colaQuandoPronto(x, texto) { for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); const a = this.agentes.get(x); if (x.exitStatus !== undefined) { return; } if (a && (a.ouvido.ultimo ? ['pronto', 'esperando'].includes(a.ouvido.estado) : i > 20)) { x.sendText(G.colado(texto), false); return; } } }
 	/** So um agente que esta aberto recebe texto: num terminal comum, o mesmo texto viraria comando. */
 	async manda(a, texto) { if (this.agentes.get(a.terminal) !== a || a.ouvido.estado === 'fechado') { throw new Error('Este agente já fechou.'); } a.terminal.show(); a.terminal.sendText(G.colado(texto), false); await new Promise(r => setTimeout(r, 250)); a.terminal.sendText('\r', false); a.visto = true; }
 	/** Para quem mandar: a conversa da Batuta ou um agente de terminal. */
