@@ -32,7 +32,7 @@ class Janela {
 	}
 	diz(j, x) { this.p?.webview.postMessage({ t: 'j', j, ...x }); }
 	logo() { clearTimeout(this.relogio); this.relogio = setTimeout(() => void this.situacao(), 150); }
-	async abre({ aqui } = {}) {
+	async abre({ aqui, deNovo } = {}) {
 		if (this.p) { this.p.reveal(); this.painel.posta({ t: 'foco' }); return; }
 		const p = this.p = vscode.window.createWebviewPanel('batuta.janela', 'Agentes', { viewColumn: vscode.ViewColumn.Active, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(this.ctx.extensionUri, 'media')] });
 		p.iconPath = vscode.Uri.joinPath(this.ctx.extensionUri, 'media', 'icone.png'); // Depois de fechada, ler p.webview da erro: a tela fica guardada aqui para a limpeza.
@@ -40,7 +40,9 @@ class Janela {
 		p.onDidDispose(() => { this.p = undefined; clearInterval(this.olhaTerminal); this.painel.tira(w); });
 		if (aqui) { return; }
 		// A mesma tela, numa janela so dela e sem as abas. Se o sistema nao deixar abrir outra janela, fica como aba.
-		try { await new Promise(r => setTimeout(r, 120)); await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow'); await vscode.commands.executeCommand('workbench.action.enableCompactAuxiliaryWindow'); } catch (e) { this.log.warn(`janela dos agentes: ${e.message}`); }
+		try { await new Promise(r => setTimeout(r, 120)); this.desenhou = false; await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow'); await vscode.commands.executeCommand('workbench.action.enableCompactAuxiliaryWindow'); } catch (e) { this.log.warn(`janela dos agentes: ${e.message}`); return; }
+		// Muito raro: a janela abre e a tela não carrega. Fecha e abre uma vez, em vez de deixar tudo escuro.
+		if (!deNovo) { setTimeout(() => { if (this.p !== p || this.desenhou) { return; } this.log.warn('janela dos agentes: a tela não carregou, abrindo de novo'); p.dispose(); void this.abre({ deNovo: true }); }, 8000); }
 	}
 	git() { try { const g = vscode.extensions.getExtension('vscode.git'); return g?.isActive ? g.exports.getAPI(1).repositories[0] : undefined; } catch { return undefined; } }
 	async situacao() {
@@ -69,7 +71,7 @@ class Janela {
 	async ouve(m) {
 		const M = this.maestro, h = M.host, c = (m.c ? M.conversa(m.c) : undefined) ?? M.conversa();
 		switch (m.j) {
-			case 'pronto': await this.situacao(); return;
+			case 'pronto': this.desenhou = true; await this.situacao(); return;
 			case 'pasta': {
 				const k = m.caminho ? dentro(String(m.caminho)) : ''; if (!h.pasta || (m.caminho && !k)) { this.diz('pasta', { caminho: m.caminho ?? '', lista: [] }); return; }
 				const l = (await vscode.workspace.fs.readDirectory(k ? h.uri(k) : h.pasta.uri)).filter(([n]) => !/^(\.git|\.DS_Store|\._.*|Thumbs\.db)$/.test(n)).map(([n, t]) => [n, t & vscode.FileType.Directory ? 1 : 0]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR', { numeric: true })); this.diz('pasta', { caminho: k, lista: l.slice(0, 1500), mais: Math.max(0, l.length - 1500) }); return;
