@@ -14,9 +14,9 @@ class Painel {
 	resolveWebviewView(v) {
 		this.v = v;
 		v.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.ctx.extensionUri, 'media')] };
-		v.onDidDispose(() => { this.tira(v.webview); this.v = undefined; });
+		const w = v.webview; v.onDidDispose(() => { if (this.v === v) { this.v = undefined; } this.tira(w); });
 		v.onDidChangeVisibility(() => { if (v.visible) { v.badge = undefined; } });
-		this.acrescenta(v.webview);
+		this.acrescenta(w);
 	}
 	tira(w) { this.telas.delete(w); if (this.alvo === w) { this.alvo = undefined; } }
 	/** A mesma interface serve ao painel do lado e a janela dos agentes. */

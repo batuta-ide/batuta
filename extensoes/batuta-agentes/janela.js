@@ -35,8 +35,9 @@ class Janela {
 	async abre({ aqui } = {}) {
 		if (this.p) { this.p.reveal(); this.painel.posta({ t: 'foco' }); return; }
 		const p = this.p = vscode.window.createWebviewPanel('batuta.janela', 'Agentes', { viewColumn: vscode.ViewColumn.Active, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.joinPath(this.ctx.extensionUri, 'media')] });
-		p.iconPath = vscode.Uri.joinPath(this.ctx.extensionUri, 'media', 'icone.png'); this.painel.acrescenta(p.webview, true);
-		p.onDidDispose(() => { this.painel.tira(p.webview); this.p = undefined; clearInterval(this.olhaTerminal); });
+		p.iconPath = vscode.Uri.joinPath(this.ctx.extensionUri, 'media', 'icone.png'); // Depois de fechada, ler p.webview da erro: a tela fica guardada aqui para a limpeza.
+		const w = p.webview; this.painel.acrescenta(w, true);
+		p.onDidDispose(() => { this.p = undefined; clearInterval(this.olhaTerminal); this.painel.tira(w); });
 		if (aqui) { return; }
 		// A mesma tela, numa janela so dela e sem as abas. Se o sistema nao deixar abrir outra janela, fica como aba.
 		try { await new Promise(r => setTimeout(r, 120)); await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow'); await vscode.commands.executeCommand('workbench.action.enableCompactAuxiliaryWindow'); } catch (e) { this.log.warn(`janela dos agentes: ${e.message}`); }

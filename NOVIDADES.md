@@ -10,6 +10,7 @@ Vários agentes no mesmo projeto, cada um no seu ramo, e o caminho inteiro até 
 - **Pular para qualquer lugar**: `Ctrl+Alt+O`, ou `Ctrl+Cmd+O` no Mac.
 - **Consumo de IA**: tokens de hoje e da semana pela Batuta, pelo Claude Code e os limites do Codex, lidos só no seu computador.
 - **batuta-ctl**: um comando nos terminais da Batuta para criar trabalhos, falar com agentes, deixar notas e ver o pull request.
+- **Conserto na janela dos agentes**: depois de fechada, o botão Agentes mostrava "Webview is disposed" e não abria mais. Agora ela abre quantas vezes você quiser.
 
 # Batuta 1.5
 
