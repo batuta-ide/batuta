@@ -7,7 +7,9 @@
 	const ix = (n, c = '') => I[n] ? `<svg class="ic ${c}" viewBox="0 0 16 16" aria-hidden="true"><path d="${I[n]}"/></svg>` : ic(n, c);
 	const api = { le: k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } }, poe: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* sem memoria */ } } };
 	let S = {}, V = { esq: true, dir: innerWidth > 1000, baixo: false, aba: 'mudancas', filtro: 'todas', busca: null, feitas: false, extras: [], ...api.le('janela') }, pastas = new Map(), abertas = new Set(api.le('pastas') ?? []), docs = new Map(), nav = {}, term = { linhas: [] }, antes = [], depois = [], ultima = '', andando = false, comandos = [], iC = 0, linhaPedida = 0;
-	V.busca = null; const guarda = () => { api.poe('janela', V); api.poe('pastas', [...abertas]); };
+	V.busca = null;
+	// A janela nasce pequena e cresce em seguida: o que estiver escondido por falta de espaço volta quando ela abre de verdade.
+	let nasceu = null; const guarda = () => { api.poe('janela', nasceu ? { ...V, ...nasceu } : V); api.poe('pastas', [...abertas]); };
 	const bt = (id, icone, dica, x = '') => `<button class="bt" id="${id}" title="${dica}" aria-label="${dica}" ${x}>${ix(icone)}</button>`, tecla = mac ? '⌘N' : 'Ctrl+N';
 
 	$('#jan').outerHTML = `<div id="topo">${bt('bEsq', 'esq', 'Mostrar ou esconder as conversas')}<span class="vao"></span>${bt('bAntes', 'voltar', 'Conversa anterior')}${bt('bDepois', 'ir', 'Próxima conversa')}
@@ -23,11 +25,12 @@
 
 	/** Em janela estreita cabe uma lateral de cada vez. */
 	function molda() {
+		if (nasceu && innerWidth >= 620) { V.esq = nasceu.esq; V.dir = nasceu.dir ?? innerWidth > 1000; nasceu = null; }
 		const v = { ...V, esq: V.esq && !(innerWidth < 900 && V.dir) }; for (const k of ['esq', 'dir', 'baixo']) { document.body.classList.toggle(`com-${k}`, !!v[k]); } $('#bEsq').setAttribute('aria-pressed', v.esq); $('#bDir').setAttribute('aria-pressed', V.dir); $('#bBaixo').setAttribute('aria-pressed', V.baixo); $('#bTerm').setAttribute('aria-pressed', V.baixo);
 		$('#bBaixo').hidden = $('#bTerm').hidden = $('#bRoda').hidden = S.computador === false; guarda();
 	}
 	addEventListener('resize', molda);
-	function poeVer(k, v) { V[k] = v; if (k === 'esq' && v && innerWidth < 900) { V.dir = false; } if (k === 'baixo') { j('verTerminal', { sim: v }); } molda(); }
+	function poeVer(k, v) { if (k !== 'baixo') { nasceu = null; } V[k] = v; if (k === 'esq' && v && innerWidth < 900) { V.dir = false; } if (k === 'baixo') { j('verTerminal', { sim: v }); } molda(); }
 	const nomeDe = k => k.split('/').pop();
 
 	/* ---------- conversas ---------- */
@@ -139,5 +142,5 @@
 		else if (m.j === 'navegador') { nav = m.abrindo ? { ...nav, abrindo: true, erro: '' } : { ...nav, abrindo: false, ...m }; if (V.aba === 'navegador') { direita(); } } else if (m.j === 'terminal') { term = m; terminal(); }
 		else if (m.j === 'scripts' && dono) { abreMenu(dono, m.lista.length ? m.lista.map(s => ({ texto: s.nome, sub: s.sub, faz: () => { if (!s.tarefa) { poeVer('baixo', true); } j('roda', { comando: s.comando, tarefa: s.tarefa }); } })) : [{ texto: 'Este projeto não tem scripts', sub: 'Use o terminal desta janela', faz: () => { poeVer('baixo', true); $('#cTerm').focus(); } }]); }
 	});
-	if (innerWidth < 620) { V.esq = V.dir = false; } molda(); direita(); terminal(); if (V.baixo) { j('verTerminal', { sim: true }); } j('pronto');
+	if (innerWidth < 620) { nasceu = { esq: V.esq, dir: api.le('janela') ? V.dir : undefined }; V.esq = V.dir = false; } molda(); direita(); terminal(); if (V.baixo) { j('verTerminal', { sim: true }); } j('pronto');
 })();
