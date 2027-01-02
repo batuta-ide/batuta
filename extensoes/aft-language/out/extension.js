@@ -1,7 +1,11 @@
 "use strict";
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __commonJS = (cb, mod) => function __require() {
-  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
 };
 
 // out/aft.js
@@ -11139,7 +11143,7 @@ var require_minimatch = __commonJS({
     module2.exports = minimatch;
     var path = require_path();
     minimatch.sep = path.sep;
-    var GLOBSTAR = Symbol("globstar **");
+    var GLOBSTAR = /* @__PURE__ */ Symbol("globstar **");
     minimatch.GLOBSTAR = GLOBSTAR;
     var expand = require_brace_expansion();
     var plTypes = {
@@ -11203,7 +11207,7 @@ var require_minimatch = __commonJS({
         throw new TypeError("pattern is too long");
       }
     };
-    var SUBPARSE = Symbol("subparse");
+    var SUBPARSE = /* @__PURE__ */ Symbol("subparse");
     minimatch.makeRe = (pattern, options) => new Minimatch(pattern, options || {}).makeRe();
     minimatch.match = (list, pattern, options = {}) => {
       const mm = new Minimatch(pattern, options);
@@ -18788,7 +18792,7 @@ var require_cmp = __commonJS({
 var require_comparator = __commonJS({
   "node_modules/semver/classes/comparator.js"(exports2, module2) {
     "use strict";
-    var ANY = Symbol("SemVer ANY");
+    var ANY = /* @__PURE__ */ Symbol("SemVer ANY");
     var Comparator = class _Comparator {
       static get ANY() {
         return ANY;
@@ -22376,12 +22380,12 @@ ${trecho}
           fazer: () => (0, tarefas_1.executar)("atualizar", ["atualizar"], raiz)
         },
         { label: "Instalar outra ao lado\u2026", description: "n\xE3o mexe na atual", fazer: async () => {
-          const n = await perguntar("Qual vers\xE3o? Vazio pega a mais nova", "2.8.0", /^$|^\d+\.\d+(\.\d+)?$/, "algo como 2.8.0");
+          const n = await perguntar("Qual vers\xE3o? Vazio pega a mais nova", "2.8.1", /^$|^\d+\.\d+(\.\d+)?$/, "algo como 2.8.1");
           if (n !== void 0)
             await (0, tarefas_1.executar)("upgrade", n ? ["upgrade", n] : ["upgrade"], raiz);
         } },
         { label: "Fixar neste projeto\u2026", description: "grava no aft.toml", fazer: async () => {
-          const n = await perguntar("Vers\xE3o que este projeto exige", "2.8.0", VERSAO, "algo como 2.8.0");
+          const n = await perguntar("Vers\xE3o que este projeto exige", "2.8.1", VERSAO, "algo como 2.8.1");
           if (n)
             await (0, tarefas_1.executar)("use", ["use", n], raiz);
         } }
@@ -22444,10 +22448,10 @@ ${trecho}
         description,
         fazer: () => vscode2.commands.executeCommand(comando)
       });
-      await escolher("Novidades da 2.8.0", [
+      await escolher("Novidades da 2.8.1", [
         {
           label: "O que mudou na 2.8",
-          description: "o motor em todo programa e a transa\xE7\xE3o corrigida",
+          description: "seguran\xE7a do Kiln, motor em todo programa e transa\xE7\xE3o corrigida",
           fazer: () => vscode2.env.openExternal(vscode2.Uri.parse("https://aft-lang.com.br/docs/versoes"))
         },
         {
