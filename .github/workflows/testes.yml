@@ -11,7 +11,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: node --test testes/agente.test.mjs testes/markdown.test.mjs testes/novos.test.mjs testes/avancado.test.mjs testes/ttyai.test.mjs
+      - run: node --test testes/agente.test.mjs testes/markdown.test.mjs testes/novos.test.mjs testes/avancado.test.mjs testes/ttyai.test.mjs testes/trabalhos.test.mjs
         working-directory: extensoes/batuta-agentes
   # Teclado, mouse, área de transferência e foto da tela, numa máquina descartável.
   computador:
