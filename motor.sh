@@ -2,11 +2,11 @@
 # Põe a linguagem Aft dentro do aplicativo já empacotado, conferindo a soma de cada arquivo.
 # Onde não há pacote pronto (Mac com Intel, Linux ARM) a Batuta segue sem ela e avisa na Central.
 set -euo pipefail
-VERSAO=2.7.0
+VERSAO=2.8.0
 case "${OS_NAME}-${VSCODE_ARCH}" in
-  osx-arm64)   ARQ=aft-macos-arm64.tar.gz;  SOMA=31acfab40e677f74614fea247afc072c85292f706f99a24c515fd163de101108 ;;
-  linux-x64)   ARQ=aft-linux-x64.tar.gz;    SOMA=21b52613bc35f70564bd8e524cab1bf14b48a94652ef3ab4677628de3ae72e3e ;;
-  windows-x64) ARQ=aft-windows-x64.zip;     SOMA=27375bbb4cec27440e36b4b1d1f70d2bbc366a8fa7fda6773d40fede1bea9a13 ;;
+  osx-arm64)   ARQ=aft-macos-arm64.tar.gz;  SOMA=a7fd32a70530ecfa50cbb7ad747d91d8e3f1ddad2ea6c968427a24018058dbf6 ;;
+  linux-x64)   ARQ=aft-linux-x64.tar.gz;    SOMA=196b90189d7bb0da16e7b6f3eeb877bdda95a9dbc60ef112183f44c2e944fd4e ;;
+  windows-x64) ARQ=aft-windows-x64.zip;     SOMA=b1338934ed03a5250d4711d85d4f0dc1459adf4f14e523593bb31b79bdc47074 ;;
   *) echo "Sem pacote da Aft para ${OS_NAME}-${VSCODE_ARCH}"; exit 0 ;;
 esac
 RAIZ="${1:-.}"
