@@ -8,6 +8,7 @@ Os agentes ganharam uma janela só deles, e o Jarvis passou a agir na Batuta int
 - **Tela do Jarvis refeita**: pedidos separados por assunto, cada ação com o seu estado, o que falta configurar com o botão que resolve, e a chave para agir no computador.
 - **Vozes do Fish Audio**: o catálogo abre na Central, com amostra de cada voz. Com a sua chave, o Jarvis fala com a voz escolhida e também transcreve por lá.
 - **Segurança**: o programa do Claude agora pede licença à Batuta antes de mudar arquivos e rodar comandos. Antes, ele podia agir sem perguntar.
+- **Aft 2.8 embutida**: o motor em Rust agora trabalha também dentro de servidor web, painel e bot, e a transação de banco com várias threads foi corrigida.
 
 # Batuta 1.4
 
